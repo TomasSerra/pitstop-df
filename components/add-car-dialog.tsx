@@ -1,6 +1,8 @@
 "use client";
 
 import { createClient } from "@/lib/supabase/client";
+import { useMutation, useQueryClient } from "@tanstack/react-query";
+import { queryKeys } from "@/lib/query-keys";
 import { Button } from "@/components/ui/button";
 import {
   Dialog,
@@ -21,53 +23,58 @@ interface AddCarDialogProps {
 }
 
 export function AddCarDialog({ open, onOpenChange, onSuccess }: AddCarDialogProps) {
+  const queryClient = useQueryClient();
   const [name, setName] = useState("");
   const [brand, setBrand] = useState("");
   const [model, setModel] = useState("");
   const [year, setYear] = useState("");
   const [currentKm, setCurrentKm] = useState("");
-  const [isLoading, setIsLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
-  const handleSubmit = async (e: React.FormEvent) => {
-    e.preventDefault();
-    setIsLoading(true);
-    setError(null);
+  // Mutation for adding a new car
+  const addCarMutation = useMutation({
+    mutationFn: async (carData: {
+      name: string;
+      brand: string;
+      model: string;
+      year: number;
+      current_km: number;
+    }) => {
+      const supabase = createClient();
 
-    const supabase = createClient();
-
-    try {
       const { data: { user } } = await supabase.auth.getUser();
       if (!user) throw new Error("No user found");
 
-      const { data: carData, error: carError } = await supabase
+      const { data: newCar, error: carError } = await supabase
         .from("cars")
         .insert({
           user_id: user.id,
-          name: name.trim(),
-          brand: brand.trim(),
-          model: model.trim(),
-          year: parseInt(year),
-          current_km: parseInt(currentKm),
+          name: carData.name,
+          brand: carData.brand,
+          model: carData.model,
+          year: carData.year,
+          current_km: carData.current_km,
         })
         .select()
         .single();
 
       if (carError) throw carError;
 
-      // Set as current car if it's the first one
-      const { data: carsCount } = await supabase
-        .from("cars")
-        .select("id", { count: "exact", head: true })
-        .eq("user_id", user.id);
-
-      if (carsCount && carData) {
+      // Set the newly created car as current car
+      if (newCar) {
         await supabase.from("user_preferences").upsert({
           user_id: user.id,
-          current_car_id: carData.id,
+          current_car_id: newCar.id,
           updated_at: new Date().toISOString(),
         });
       }
+
+      return newCar;
+    },
+    onSuccess: () => {
+      // Invalidate cars and preferences cache to trigger refetch
+      queryClient.invalidateQueries({ queryKey: queryKeys.cars.all });
+      queryClient.invalidateQueries({ queryKey: queryKeys.user.preferences('current') });
 
       // Reset form
       setName("");
@@ -75,14 +82,27 @@ export function AddCarDialog({ open, onOpenChange, onSuccess }: AddCarDialogProp
       setModel("");
       setYear("");
       setCurrentKm("");
-      
+      setError(null);
+
       onSuccess();
-    } catch (err) {
+    },
+    onError: (err) => {
       console.error("[v0] Error adding car:", err);
       setError(err instanceof Error ? err.message : "Error al agregar el auto");
-    } finally {
-      setIsLoading(false);
-    }
+    },
+  });
+
+  const handleSubmit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setError(null);
+
+    addCarMutation.mutate({
+      name: name.trim(),
+      brand: brand.trim(),
+      model: model.trim(),
+      year: parseInt(year),
+      current_km: parseInt(currentKm),
+    });
   };
 
   return (
@@ -160,8 +180,8 @@ export function AddCarDialog({ open, onOpenChange, onSuccess }: AddCarDialogProp
             >
               Cancelar
             </Button>
-            <Button type="submit" disabled={isLoading}>
-              {isLoading ? "Guardando..." : "Agregar"}
+            <Button type="submit" disabled={addCarMutation.isPending}>
+              {addCarMutation.isPending ? "Guardando..." : "Agregar"}
             </Button>
           </DialogFooter>
         </form>

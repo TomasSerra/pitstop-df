@@ -1,11 +1,7 @@
 /** @type {import('next').NextConfig} */
 const nextConfig = {
-  typescript: {
-    ignoreBuildErrors: true,
-  },
-  images: {
-    unoptimized: true,
-  },
+  // Removed ignoreBuildErrors to ensure TypeScript errors are caught during build
+  // Removed unoptimized images to enable Next.js image optimization
  
 }
 

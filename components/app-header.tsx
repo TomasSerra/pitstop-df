@@ -9,6 +9,7 @@ import {
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
 import { useCar } from "@/lib/hooks/use-car";
+import { Car } from "@/lib/types";
 
 export function AppHeader() {
   const { currentCar, cars, setCurrentCar, isLoading } = useCar();
@@ -38,7 +39,7 @@ export function AppHeader() {
               </Button>
             </DropdownMenuTrigger>
             <DropdownMenuContent align="end">
-              {cars.map((car) => (
+              {cars.map((car: Car) => (
                 <DropdownMenuItem
                   key={car.id}
                   onClick={() => setCurrentCar(car.id)}

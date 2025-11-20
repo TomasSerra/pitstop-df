@@ -1,11 +1,11 @@
 "use client";
 
-import { createClient } from "@/lib/supabase/client";
 import { Card, CardContent } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { ChevronLeft, ChevronRight } from 'lucide-react';
 import { useCar } from "@/lib/hooks/use-car";
-import { useEffect, useState } from "react";
+import { useMaintenanceRecords } from "@/lib/hooks/use-maintenance-records";
+import { useState } from "react";
 import { MaintenanceRecord } from "@/lib/types";
 import {
   Dialog,
@@ -25,37 +25,9 @@ interface DateWithMaintenance {
 
 export default function CalendarPage() {
   const { currentCar } = useCar();
+  const { records: maintenance, isLoading } = useMaintenanceRecords(currentCar?.id);
   const [currentMonth, setCurrentMonth] = useState(new Date());
-  const [maintenance, setMaintenance] = useState<MaintenanceRecord[]>([]);
-  const [isLoading, setIsLoading] = useState(true);
   const [selectedDate, setSelectedDate] = useState<DateWithMaintenance | null>(null);
-
-  useEffect(() => {
-    if (currentCar) {
-      loadMaintenance();
-    }
-  }, [currentCar]);
-
-  const loadMaintenance = async () => {
-    if (!currentCar) return;
-
-    const supabase = createClient();
-    setIsLoading(true);
-
-    try {
-      const { data, error } = await supabase
-        .from("maintenance_records")
-        .select("*")
-        .eq("car_id", currentCar.id);
-
-      if (error) throw error;
-      setMaintenance(data || []);
-    } catch (error) {
-      console.error("[v0] Error loading maintenance:", error);
-    } finally {
-      setIsLoading(false);
-    }
-  };
 
   const getDaysInMonth = () => {
     const start = startOfMonth(currentMonth);
@@ -64,11 +36,11 @@ export default function CalendarPage() {
   };
 
   const getMaintenanceForDate = (date: Date): DateWithMaintenance => {
-    const completed = maintenance.filter((m) =>
+    const completed = maintenance.filter((m: MaintenanceRecord) =>
       isSameDay(new Date(m.service_date), date)
     );
 
-    const upcoming = maintenance.filter((m) => {
+    const upcoming = maintenance.filter((m: MaintenanceRecord) => {
       if (!m.next_service_date) return false;
       return isSameDay(new Date(m.next_service_date), date);
     });
@@ -83,22 +55,22 @@ export default function CalendarPage() {
 
   const getDateStatus = (date: Date) => {
     const data = getMaintenanceForDate(date);
-    
+
     if (data.upcoming.length > 0) {
       const today = new Date();
       const hasOverdue = data.upcoming.some((m) => {
         const nextDate = m.next_service_date ? new Date(m.next_service_date) : null;
         return nextDate && nextDate < today;
       });
-      
+
       if (hasOverdue) return "overdue";
       return "upcoming";
     }
-    
+
     if (data.completed.length > 0) {
       return "completed";
     }
-    
+
     return null;
   };
 
@@ -187,7 +159,7 @@ export default function CalendarPage() {
                   `}
                 >
                   <span className="block">{format(day, "d")}</span>
-                  
+
                   {hasMaintenance && (
                     <div className="absolute bottom-1 left-1/2 flex -translate-x-1/2 gap-0.5">
                       {status === "completed" && (

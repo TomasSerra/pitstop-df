@@ -1,93 +1,25 @@
 "use client";
 
-import { createClient } from "@/lib/supabase/client";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import { AlertCircle, Plus } from 'lucide-react';
 import { useCar } from "@/lib/hooks/use-car";
-import { useEffect, useState } from "react";
-import { MaintenanceRecord, UpcomingMaintenance, MaintenanceStatus } from "@/lib/types";
+import { useMaintenanceRecords } from "@/lib/hooks/use-maintenance-records";
+import { useState } from "react";
+import { MaintenanceRecord } from "@/lib/types";
 import { AddMaintenanceDialog } from "@/components/add-maintenance-dialog";
 import { format } from "date-fns";
 import { es } from "date-fns/locale";
 
 export default function HomePage() {
   const { currentCar } = useCar();
-  const [upcomingMaintenance, setUpcomingMaintenance] = useState<UpcomingMaintenance[]>([]);
-  const [allMaintenance, setAllMaintenance] = useState<MaintenanceRecord[]>([]);
-  const [isLoading, setIsLoading] = useState(true);
+  const {
+    records: allMaintenance,
+    upcomingMaintenance,
+    isLoading,
+    refreshRecords,
+  } = useMaintenanceRecords(currentCar?.id, currentCar?.current_km);
   const [showAddDialog, setShowAddDialog] = useState(false);
-
-  useEffect(() => {
-    if (currentCar) {
-      loadMaintenance();
-    }
-  }, [currentCar]);
-
-  const loadMaintenance = async () => {
-    if (!currentCar) return;
-    
-    const supabase = createClient();
-    setIsLoading(true);
-
-    try {
-      const { data, error } = await supabase
-        .from("maintenance_records")
-        .select("*")
-        .eq("car_id", currentCar.id)
-        .order("next_service_date", { ascending: true });
-
-      if (error) throw error;
-
-      const records = data || [];
-      
-      // Calculate upcoming maintenance with status
-      const today = new Date();
-      const upcoming = records
-        .filter(record => record.next_service_date || record.next_service_km)
-        .map(record => {
-          const nextDate = record.next_service_date ? new Date(record.next_service_date) : null;
-          const daysRemaining = nextDate ? Math.ceil((nextDate.getTime() - today.getTime()) / (1000 * 60 * 60 * 24)) : null;
-          const kmRemaining = record.next_service_km ? record.next_service_km - currentCar.current_km : null;
-
-          let status: MaintenanceStatus = "ok";
-          if ((kmRemaining !== null && kmRemaining <= 0) || (daysRemaining !== null && daysRemaining < 0)) {
-            status = "overdue";
-          } else if ((kmRemaining !== null && kmRemaining <= 500) || (daysRemaining !== null && daysRemaining <= 7)) {
-            status = "due-soon";
-          }
-
-          return {
-            ...record,
-            status,
-            km_remaining: kmRemaining,
-            days_remaining: daysRemaining,
-          };
-        })
-        .sort((a, b) => {
-          // Sort overdue first
-          if (a.status === "overdue" && b.status !== "overdue") return -1;
-          if (a.status !== "overdue" && b.status === "overdue") return 1;
-          
-          // Then by km or days remaining
-          if (a.km_remaining !== null && b.km_remaining !== null) {
-            return a.km_remaining - b.km_remaining;
-          }
-          if (a.days_remaining !== null && b.days_remaining !== null) {
-            return a.days_remaining - b.days_remaining;
-          }
-          return 0;
-        })
-        .slice(0, 5); // Show top 5
-
-      setUpcomingMaintenance(upcoming);
-      setAllMaintenance(records);
-    } catch (error) {
-      console.error("[v0] Error loading maintenance:", error);
-    } finally {
-      setIsLoading(false);
-    }
-  };
 
   if (!currentCar) {
     return (
@@ -215,7 +147,7 @@ export default function HomePage() {
 
             {allMaintenance.length > 0 ? (
               <div className="space-y-3">
-                {allMaintenance.map((maintenance) => (
+                {allMaintenance.map((maintenance: MaintenanceRecord) => (
                   <Card key={maintenance.id}>
                     <CardContent className="p-4">
                       <div className="flex items-start justify-between">
@@ -261,7 +193,7 @@ export default function HomePage() {
         onOpenChange={setShowAddDialog}
         carId={currentCar.id}
         currentKm={currentCar.current_km}
-        onSuccess={loadMaintenance}
+        onSuccess={refreshRecords}
       />
     </div>
   );

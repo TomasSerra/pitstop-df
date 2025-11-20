@@ -87,7 +87,7 @@ export default function ProfilePage() {
         <CardContent>
           {cars.length > 0 ? (
             <div className="space-y-3">
-              {cars.map((car) => (
+              {cars.map((car: Car) => (
                 <div
                   key={car.id}
                   className={`rounded-lg border p-4 transition-colors ${
