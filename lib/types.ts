@@ -1,6 +1,5 @@
 export interface Car {
   id: string;
-  user_id: string;
   name: string;
   brand: string;
   model: string;
@@ -12,14 +11,12 @@ export interface Car {
 
 export interface Collection {
   id: string;
-  car_id: string;
   name: string;
   created_at: string;
 }
 
 export interface MaintenanceItem {
   id: string;
-  collection_id: string;
   title: string;
   type: string | null;
   brand: string | null;
@@ -29,7 +26,6 @@ export interface MaintenanceItem {
 
 export interface MaintenanceRecord {
   id: string;
-  car_id: string;
   maintenance_type: string;
   service_date: string;
   km_at_service: number;
@@ -49,7 +45,17 @@ export interface UserPreference {
   updated_at: string;
 }
 
-export type MaintenanceStatus = "overdue" | "due-soon" | "ok";
+export interface UserSettings {
+  critical_km: number;
+  critical_days: number;
+}
+
+export const DEFAULT_USER_SETTINGS: UserSettings = {
+  critical_km: 5000,
+  critical_days: 60,
+};
+
+export type MaintenanceStatus = "overdue" | "critical" | "ok";
 
 export interface UpcomingMaintenance extends MaintenanceRecord {
   status: MaintenanceStatus;

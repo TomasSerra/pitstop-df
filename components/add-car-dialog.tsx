@@ -1,6 +1,7 @@
 "use client";
 
-import { createClient } from "@/lib/supabase/client";
+import { collection, addDoc, doc, setDoc, serverTimestamp } from "firebase/firestore";
+import { db, auth } from "@/lib/firebase/config";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { queryKeys } from "@/lib/query-keys";
 import { Button } from "@/components/ui/button";
@@ -40,36 +41,28 @@ export function AddCarDialog({ open, onOpenChange, onSuccess }: AddCarDialogProp
       year: number;
       current_km: number;
     }) => {
-      const supabase = createClient();
-
-      const { data: { user } } = await supabase.auth.getUser();
+      const user = auth.currentUser;
       if (!user) throw new Error("No user found");
 
-      const { data: newCar, error: carError } = await supabase
-        .from("cars")
-        .insert({
-          user_id: user.id,
-          name: carData.name,
-          brand: carData.brand,
-          model: carData.model,
-          year: carData.year,
-          current_km: carData.current_km,
-        })
-        .select()
-        .single();
-
-      if (carError) throw carError;
+      // Add car to Firestore subcollection
+      const carRef = await addDoc(collection(db, "users", user.uid, "cars"), {
+        name: carData.name,
+        brand: carData.brand,
+        model: carData.model,
+        year: carData.year,
+        current_km: carData.current_km,
+        created_at: serverTimestamp(),
+        updated_at: serverTimestamp(),
+      });
 
       // Set the newly created car as current car
-      if (newCar) {
-        await supabase.from("user_preferences").upsert({
-          user_id: user.id,
-          current_car_id: newCar.id,
-          updated_at: new Date().toISOString(),
-        });
-      }
+      const userDocRef = doc(db, "users", user.uid);
+      await setDoc(userDocRef, {
+        current_car_id: carRef.id,
+        updated_at: serverTimestamp(),
+      }, { merge: true });
 
-      return newCar;
+      return { id: carRef.id, ...carData };
     },
     onSuccess: () => {
       // Invalidate cars and preferences cache to trigger refetch

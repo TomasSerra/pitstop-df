@@ -2,7 +2,8 @@
 
 import type React from "react"
 
-import { createClient } from "@/lib/supabase/client"
+import { signInWithEmailAndPassword } from "firebase/auth"
+import { auth } from "@/lib/firebase/config"
 import { Button } from "@/components/ui/button"
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card"
 import { Input } from "@/components/ui/input"
@@ -23,20 +24,20 @@ export default function LoginPage() {
     setIsLoading(true)
     setError(null)
 
-    const supabase = createClient()
-
     try {
-      const { error } = await supabase.auth.signInWithPassword({
-        email,
-        password,
-      })
-
-      if (error) throw error
-
-      router.refresh()
+      await signInWithEmailAndPassword(auth, email, password)
       router.push("/")
     } catch (error: unknown) {
-      setError(error instanceof Error ? error.message : "Error al iniciar sesión")
+      const firebaseError = error as { code?: string; message?: string }
+      // Mapear errores de Firebase a mensajes en español
+      const errorMessages: Record<string, string> = {
+        "auth/user-not-found": "Usuario no encontrado",
+        "auth/wrong-password": "Contraseña incorrecta",
+        "auth/invalid-email": "Email inválido",
+        "auth/invalid-credential": "Credenciales inválidas",
+        "auth/too-many-requests": "Demasiados intentos. Intenta más tarde",
+      }
+      setError(errorMessages[firebaseError.code || ""] || firebaseError.message || "Error al iniciar sesión")
       setIsLoading(false)
     }
   }

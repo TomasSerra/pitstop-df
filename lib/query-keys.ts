@@ -15,6 +15,7 @@ export const queryKeys = {
     all: ['user'] as const,
     current: () => [...queryKeys.user.all, 'current'] as const,
     preferences: (userId: string) => [...queryKeys.user.all, 'preferences', userId] as const,
+    settings: (userId: string) => [...queryKeys.user.all, 'settings', userId] as const,
   },
 
   // Car-related queries

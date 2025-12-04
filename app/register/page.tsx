@@ -2,7 +2,8 @@
 
 import type React from "react"
 
-import { createClient } from "@/lib/supabase/client"
+import { createUserWithEmailAndPassword, updateProfile } from "firebase/auth"
+import { auth } from "@/lib/firebase/config"
 import { Button } from "@/components/ui/button"
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card"
 import { Input } from "@/components/ui/input"
@@ -31,25 +32,25 @@ export default function RegisterPage() {
       return
     }
 
-    const supabase = createClient()
-
     try {
-      const { error } = await supabase.auth.signUp({
-        email,
-        password,
-        options: {
-          data: {
-            name: name,
-          },
-        },
+      const userCredential = await createUserWithEmailAndPassword(auth, email, password)
+
+      // Guardar el nombre en el perfil del usuario
+      await updateProfile(userCredential.user, {
+        displayName: name,
       })
 
-      if (error) throw error
-
-      router.refresh()
       router.push("/")
     } catch (error: unknown) {
-      setError(error instanceof Error ? error.message : "Error al crear la cuenta")
+      const firebaseError = error as { code?: string; message?: string }
+      // Mapear errores de Firebase a mensajes en español
+      const errorMessages: Record<string, string> = {
+        "auth/email-already-in-use": "Este email ya está registrado",
+        "auth/invalid-email": "Email inválido",
+        "auth/weak-password": "La contraseña debe tener al menos 6 caracteres",
+        "auth/operation-not-allowed": "Operación no permitida",
+      }
+      setError(errorMessages[firebaseError.code || ""] || firebaseError.message || "Error al crear la cuenta")
       setIsLoading(false)
     }
   }

@@ -1,53 +1,50 @@
 "use client";
 
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
-import { createClient } from "@/lib/supabase/client";
+import {
+  collection,
+  query,
+  orderBy,
+  getDocs,
+  doc,
+  getDoc,
+  setDoc,
+  serverTimestamp,
+} from 'firebase/firestore';
+import { db } from "@/lib/firebase/config";
+import { useAuth } from "@/lib/firebase/auth-context";
 import { Car } from "@/lib/types";
 import { queryKeys } from '@/lib/query-keys';
-import { handleSupabaseError } from '@/lib/supabase/query-helpers';
 
 /**
- * Fetches all cars for the current user
+ * Fetches all cars for a user from subcollection users/{userId}/cars
  */
-async function fetchUserCars() {
-  const supabase = createClient();
+async function fetchUserCars(userId: string): Promise<Car[]> {
+  const q = query(
+    collection(db, "users", userId, "cars"),
+    orderBy("created_at", "desc")
+  );
 
-  const { data: { user } } = await supabase.auth.getUser();
-  if (!user) {
-    throw new Error('User not authenticated');
-  }
-
-  const { data, error } = await supabase
-    .from("cars")
-    .select("*")
-    .eq("user_id", user.id)
-    .order("created_at", { ascending: false });
-
-  return handleSupabaseError(data, error);
+  const snapshot = await getDocs(q);
+  return snapshot.docs.map(d => ({
+    id: d.id,
+    ...d.data()
+  })) as Car[];
 }
 
 /**
- * Fetches the current car preference for the user
+ * Fetches the current car preference for a user by userId
  */
-async function fetchCurrentCarPreference() {
-  const supabase = createClient();
+async function fetchCurrentCarPreference(userId: string) {
+  const userDocRef = doc(db, "users", userId);
+  const userDoc = await getDoc(userDocRef);
 
-  const { data: { user } } = await supabase.auth.getUser();
-  if (!user) return null;
-
-  const { data, error } = await supabase
-    .from("user_preferences")
-    .select("current_car_id")
-    .eq("user_id", user.id)
-    .maybeSingle();
-
-  // Don't throw on error for preferences - just return null
-  if (error) {
-    console.error('[use-car] Error fetching preferences:', error);
+  if (!userDoc.exists()) {
     return null;
   }
 
-  return data;
+  const data = userDoc.data();
+  return { current_car_id: data.current_car_id || null };
 }
 
 /**
@@ -61,16 +58,18 @@ async function fetchCurrentCarPreference() {
  */
 export function useCar() {
   const queryClient = useQueryClient();
+  const { user } = useAuth();
 
-  // Query 1: Fetch all user cars
+  // Query 1: Fetch all user cars - only when user is authenticated
   const {
     data: cars = [],
     isLoading: carsLoading,
     error: carsError,
   } = useQuery({
-    queryKey: queryKeys.cars.list('current'), // 'current' represents current user
-    queryFn: fetchUserCars,
-    staleTime: 1000 * 60 * 2, // Cars list stays fresh for 2 minutes
+    queryKey: queryKeys.cars.list(user?.uid || ''),
+    queryFn: () => fetchUserCars(user!.uid),
+    staleTime: 1000 * 60 * 2,
+    enabled: !!user, // Only run when user is authenticated
   });
 
   // Query 2: Fetch current car preference
@@ -78,10 +77,10 @@ export function useCar() {
     data: preference,
     isLoading: preferenceLoading,
   } = useQuery({
-    queryKey: queryKeys.user.preferences('current'),
-    queryFn: fetchCurrentCarPreference,
-    enabled: cars.length > 0, // Only run when we have cars
-    staleTime: 1000 * 60 * 5, // Preferences stay fresh for 5 minutes
+    queryKey: queryKeys.user.preferences(user?.uid || ''),
+    queryFn: () => fetchCurrentCarPreference(user!.uid),
+    enabled: !!user && cars.length > 0,
+    staleTime: 1000 * 60 * 5,
   });
 
   // Derive current car from cars and preference
@@ -94,46 +93,40 @@ export function useCar() {
   // Mutation for setting current car
   const setCurrentCarMutation = useMutation({
     mutationFn: async (carId: string) => {
-      const supabase = createClient();
-
-      const { data: { user } } = await supabase.auth.getUser();
       if (!user) throw new Error('User not authenticated');
 
-      const { error } = await supabase
-        .from("user_preferences")
-        .upsert({
-          user_id: user.id,
-          current_car_id: carId,
-          updated_at: new Date().toISOString(),
-        });
+      const userDocRef = doc(db, "users", user.uid);
+      await setDoc(userDocRef, {
+        current_car_id: carId,
+        updated_at: serverTimestamp(),
+      }, { merge: true });
 
-      if (error) throw error;
       return carId;
     },
     onMutate: async (carId) => {
       // Cancel outgoing refetches
       await queryClient.cancelQueries({
-        queryKey: queryKeys.user.preferences('current')
+        queryKey: queryKeys.user.preferences(user?.uid || '')
       });
 
       // Snapshot previous value
       const previousPreference = queryClient.getQueryData(
-        queryKeys.user.preferences('current')
+        queryKeys.user.preferences(user?.uid || '')
       );
 
       // Optimistically update to new value
       queryClient.setQueryData(
-        queryKeys.user.preferences('current'),
+        queryKeys.user.preferences(user?.uid || ''),
         { current_car_id: carId }
       );
 
       return { previousPreference };
     },
-    onError: (err, carId, context) => {
+    onError: (err, _carId, context) => {
       // Rollback on error
       if (context?.previousPreference) {
         queryClient.setQueryData(
-          queryKeys.user.preferences('current'),
+          queryKeys.user.preferences(user?.uid || ''),
           context.previousPreference
         );
       }
@@ -142,14 +135,14 @@ export function useCar() {
     onSuccess: () => {
       // Invalidate to ensure sync with server
       queryClient.invalidateQueries({
-        queryKey: queryKeys.user.preferences('current')
+        queryKey: queryKeys.user.preferences(user?.uid || '')
       });
     },
   });
 
   const refreshCars = () => {
     queryClient.invalidateQueries({ queryKey: queryKeys.cars.all });
-    queryClient.invalidateQueries({ queryKey: queryKeys.user.preferences('current') });
+    queryClient.invalidateQueries({ queryKey: queryKeys.user.preferences(user?.uid || '') });
   };
 
   return {

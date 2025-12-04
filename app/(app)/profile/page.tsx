@@ -1,49 +1,57 @@
 "use client";
 
-import { createClient } from "@/lib/supabase/client";
+import { signOut } from "firebase/auth";
+import { auth } from "@/lib/firebase/config";
+import { useAuth } from "@/lib/firebase/auth-context";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
-import { LogOut, Plus, CarIcon, Edit } from 'lucide-react';
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
+import { LogOut, Plus, CarIcon, Edit, Settings } from 'lucide-react';
 import { useCar } from "@/lib/hooks/use-car";
+import { useUserSettings } from "@/lib/hooks/use-user-settings";
 import { useRouter } from 'next/navigation';
-import { useEffect, useState } from "react";
+import { useState, useEffect } from "react";
 import { AddCarDialog } from "@/components/add-car-dialog";
 import { EditCarDialog } from "@/components/edit-car-dialog";
 import { Car } from "@/lib/types";
 
 export default function ProfilePage() {
   const router = useRouter();
+  const { user } = useAuth();
   const { currentCar, cars, setCurrentCar, refreshCars } = useCar();
-  const [user, setUser] = useState<{ name: string; email: string } | null>(null);
+  const { settings, updateSettings, isUpdating } = useUserSettings();
   const [showAddCar, setShowAddCar] = useState(false);
   const [editingCar, setEditingCar] = useState<Car | null>(null);
 
-  useEffect(() => {
-    loadUser();
-  }, []);
+  // Settings form state
+  const [criticalKm, setCriticalKm] = useState(settings.critical_km.toString());
+  const [criticalDays, setCriticalDays] = useState(settings.critical_days.toString());
+  const [settingsChanged, setSettingsChanged] = useState(false);
 
-  const loadUser = async () => {
-    const supabase = createClient();
-    
-    try {
-      const { data: { user: authUser } } = await supabase.auth.getUser();
-      
-      if (authUser) {
-        setUser({
-          name: authUser.user_metadata?.name || "Usuario",
-          email: authUser.email || "",
-        });
-      }
-    } catch (error) {
-      console.error("[v0] Error loading user:", error);
-    }
+  // Sync form with settings when loaded
+  useEffect(() => {
+    setCriticalKm(settings.critical_km.toString());
+    setCriticalDays(settings.critical_days.toString());
+    setSettingsChanged(false);
+  }, [settings]);
+
+  // Track if settings have changed
+  useEffect(() => {
+    const kmChanged = criticalKm !== settings.critical_km.toString();
+    const daysChanged = criticalDays !== settings.critical_days.toString();
+    setSettingsChanged(kmChanged || daysChanged);
+  }, [criticalKm, criticalDays, settings]);
+
+  const handleSaveSettings = () => {
+    const km = parseInt(criticalKm) || settings.critical_km;
+    const days = parseInt(criticalDays) || settings.critical_days;
+    updateSettings({ critical_km: km, critical_days: days });
   };
 
   const handleLogout = async () => {
-    const supabase = createClient();
-    
     try {
-      await supabase.auth.signOut();
+      await signOut(auth);
       router.push("/login");
     } catch (error) {
       console.error("[v0] Error logging out:", error);
@@ -61,7 +69,7 @@ export default function ProfilePage() {
         <CardContent className="space-y-3">
           <div>
             <p className="text-sm text-muted-foreground">Nombre</p>
-            <p className="font-medium">{user?.name || "Cargando..."}</p>
+            <p className="font-medium">{user?.displayName || "Usuario"}</p>
           </div>
           <div>
             <p className="text-sm text-muted-foreground">Email</p>
@@ -148,6 +156,56 @@ export default function ProfilePage() {
         </CardContent>
       </Card>
 
+      <Card className="mt-6">
+        <CardHeader>
+          <div className="flex items-center gap-2">
+            <Settings className="h-5 w-5 text-muted-foreground" />
+            <CardTitle className="text-lg">Configuración</CardTitle>
+          </div>
+        </CardHeader>
+        <CardContent className="space-y-4">
+          <p className="text-sm text-muted-foreground">
+            Define los umbrales para alertas de mantenimiento. Los mantenimientos
+            dentro de estos valores se mostrarán como próximos.
+          </p>
+          <div className="grid grid-cols-2 gap-4">
+            <div className="grid gap-2">
+              <Label htmlFor="critical-km">Kms críticos</Label>
+              <Input
+                id="critical-km"
+                type="number"
+                placeholder="5000"
+                value={criticalKm}
+                onChange={(e) => setCriticalKm(e.target.value)}
+              />
+              <p className="text-xs text-muted-foreground">
+                Alertar cuando falten estos km
+              </p>
+            </div>
+            <div className="grid gap-2">
+              <Label htmlFor="critical-days">Días críticos</Label>
+              <Input
+                id="critical-days"
+                type="number"
+                placeholder="60"
+                value={criticalDays}
+                onChange={(e) => setCriticalDays(e.target.value)}
+              />
+              <p className="text-xs text-muted-foreground">
+                Alertar cuando falten estos días
+              </p>
+            </div>
+          </div>
+          <Button
+            onClick={handleSaveSettings}
+            disabled={!settingsChanged || isUpdating}
+            className="w-full"
+          >
+            {isUpdating ? "Guardando..." : "Guardar Configuración"}
+          </Button>
+        </CardContent>
+      </Card>
+
       <Button
         variant="outline"
         className="mt-6 w-full gap-2 text-destructive"
@@ -166,11 +224,12 @@ export default function ProfilePage() {
         }}
       />
 
-      {editingCar && (
+      {editingCar && user && (
         <EditCarDialog
           open={!!editingCar}
           onOpenChange={(open) => !open && setEditingCar(null)}
           car={editingCar}
+          userId={user.uid}
           onSuccess={() => {
             refreshCars();
             setEditingCar(null);

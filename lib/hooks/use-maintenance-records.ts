@@ -1,39 +1,55 @@
 "use client";
 
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
-import { createClient } from "@/lib/supabase/client";
-import { MaintenanceRecord, UpcomingMaintenance, MaintenanceStatus } from "@/lib/types";
+import {
+  collection,
+  query,
+  orderBy,
+  getDocs,
+  doc,
+  addDoc,
+  updateDoc,
+  deleteDoc,
+  serverTimestamp,
+} from 'firebase/firestore';
+import { parseISO } from 'date-fns';
+import { db } from "@/lib/firebase/config";
+import { useAuth } from "@/lib/firebase/auth-context";
+import { MaintenanceRecord, UpcomingMaintenance, MaintenanceStatus, UserSettings, DEFAULT_USER_SETTINGS } from "@/lib/types";
 import { queryKeys } from '@/lib/query-keys';
-import { handleSupabaseError } from '@/lib/supabase/query-helpers';
 
 /**
- * Fetches all maintenance records for a specific car
+ * Fetches all maintenance records for a specific car from subcollection
  */
-async function fetchMaintenanceRecords(carId: string) {
-  const supabase = createClient();
+async function fetchMaintenanceRecords(userId: string, carId: string): Promise<MaintenanceRecord[]> {
+  const q = query(
+    collection(db, "users", userId, "cars", carId, "maintenances"),
+    orderBy("next_service_date", "asc")
+  );
 
-  const { data, error } = await supabase
-    .from("maintenance_records")
-    .select("*")
-    .eq("car_id", carId)
-    .order("next_service_date", { ascending: true });
-
-  return handleSupabaseError(data, error);
+  const snapshot = await getDocs(q);
+  return snapshot.docs.map(doc => ({
+    id: doc.id,
+    ...doc.data()
+  })) as MaintenanceRecord[];
 }
 
 /**
  * Calculates upcoming maintenance with status and remaining days/km
+ * Only returns maintenances that are overdue or within critical thresholds
  */
 function calculateUpcomingMaintenance(
   records: MaintenanceRecord[],
-  currentKm: number
+  currentKm: number,
+  settings: UserSettings = DEFAULT_USER_SETTINGS
 ): UpcomingMaintenance[] {
   const today = new Date();
+  const { critical_km, critical_days } = settings;
 
   return records
     .filter((record: MaintenanceRecord) => record.next_service_date || record.next_service_km)
     .map((record: MaintenanceRecord) => {
-      const nextDate = record.next_service_date ? new Date(record.next_service_date) : null;
+      const nextDate = record.next_service_date ? parseISO(record.next_service_date) : null;
       const daysRemaining = nextDate
         ? Math.ceil((nextDate.getTime() - today.getTime()) / (1000 * 60 * 60 * 24))
         : null;
@@ -41,11 +57,15 @@ function calculateUpcomingMaintenance(
         ? record.next_service_km - currentKm
         : null;
 
+      // Calculate status based on thresholds
       let status: MaintenanceStatus = "ok";
       if ((kmRemaining !== null && kmRemaining <= 0) || (daysRemaining !== null && daysRemaining < 0)) {
         status = "overdue";
-      } else if ((kmRemaining !== null && kmRemaining <= 500) || (daysRemaining !== null && daysRemaining <= 7)) {
-        status = "due-soon";
+      } else if (
+        (kmRemaining !== null && kmRemaining <= critical_km) ||
+        (daysRemaining !== null && daysRemaining <= critical_days)
+      ) {
+        status = "critical";
       }
 
       return {
@@ -55,6 +75,8 @@ function calculateUpcomingMaintenance(
         days_remaining: daysRemaining,
       };
     })
+    // Filter: only show overdue or critical (within threshold)
+    .filter((m: UpcomingMaintenance) => m.status === "overdue" || m.status === "critical")
     .sort((a: UpcomingMaintenance, b: UpcomingMaintenance) => {
       // Sort overdue first
       if (a.status === "overdue" && b.status !== "overdue") return -1;
@@ -80,8 +102,13 @@ function calculateUpcomingMaintenance(
  * - Automatic calculation of upcoming maintenance with status
  * - Mutations for add/update/delete operations
  */
-export function useMaintenanceRecords(carId: string | undefined, currentKm?: number) {
+export function useMaintenanceRecords(
+  carId: string | undefined,
+  currentKm?: number,
+  settings?: UserSettings
+) {
   const queryClient = useQueryClient();
+  const { user } = useAuth();
 
   // Query: Fetch all maintenance records for the car
   const {
@@ -90,29 +117,32 @@ export function useMaintenanceRecords(carId: string | undefined, currentKm?: num
     error,
   } = useQuery({
     queryKey: queryKeys.maintenance.list(carId || ''),
-    queryFn: () => fetchMaintenanceRecords(carId!),
-    enabled: !!carId, // Only run when carId exists
+    queryFn: () => fetchMaintenanceRecords(user!.uid, carId!),
+    enabled: !!carId && !!user, // Only run when carId and user exist
     staleTime: 1000 * 60 * 2, // Data stays fresh for 2 minutes
   });
 
   // Calculate upcoming maintenance (only if we have currentKm)
+  // Uses provided settings or defaults
   const upcomingMaintenance = currentKm !== undefined
-    ? calculateUpcomingMaintenance(records, currentKm).slice(0, 5) // Top 5
+    ? calculateUpcomingMaintenance(records, currentKm, settings || DEFAULT_USER_SETTINGS)
     : [];
 
   // Mutation for adding a new maintenance record
   const addRecordMutation = useMutation({
-    mutationFn: async (newRecord: Omit<MaintenanceRecord, 'id' | 'created_at'>) => {
-      const supabase = createClient();
+    mutationFn: async (newRecord: Omit<MaintenanceRecord, 'id' | 'created_at' | 'updated_at'>) => {
+      if (!user || !carId) throw new Error('User or car not found');
 
-      const { data, error } = await supabase
-        .from('maintenance_records')
-        .insert(newRecord)
-        .select()
-        .single();
+      const docRef = await addDoc(
+        collection(db, 'users', user.uid, 'cars', carId, 'maintenances'),
+        {
+          ...newRecord,
+          created_at: serverTimestamp(),
+          updated_at: serverTimestamp(),
+        }
+      );
 
-      if (error) throw error;
-      return data;
+      return { id: docRef.id, ...newRecord };
     },
     onSuccess: () => {
       // Invalidate maintenance records cache to trigger refetch
@@ -123,14 +153,8 @@ export function useMaintenanceRecords(carId: string | undefined, currentKm?: num
   // Mutation for deleting a maintenance record
   const deleteRecordMutation = useMutation({
     mutationFn: async (recordId: string) => {
-      const supabase = createClient();
-
-      const { error } = await supabase
-        .from('maintenance_records')
-        .delete()
-        .eq('id', recordId);
-
-      if (error) throw error;
+      if (!user || !carId) throw new Error('User or car not found');
+      await deleteDoc(doc(db, 'users', user.uid, 'cars', carId, 'maintenances', recordId));
       return recordId;
     },
     onMutate: async (recordId) => {
@@ -154,7 +178,7 @@ export function useMaintenanceRecords(carId: string | undefined, currentKm?: num
 
       return { previousRecords };
     },
-    onError: (err, recordId, context) => {
+    onError: (err, _recordId, context) => {
       // Rollback on error
       if (context?.previousRecords) {
         queryClient.setQueryData(
@@ -172,6 +196,24 @@ export function useMaintenanceRecords(carId: string | undefined, currentKm?: num
     },
   });
 
+  // Mutation for updating a maintenance record
+  const updateRecordMutation = useMutation({
+    mutationFn: async ({ recordId, updates }: { recordId: string; updates: Partial<MaintenanceRecord> }) => {
+      if (!user || !carId) throw new Error('User or car not found');
+
+      const recordRef = doc(db, 'users', user.uid, 'cars', carId, 'maintenances', recordId);
+      await updateDoc(recordRef, {
+        ...updates,
+        updated_at: serverTimestamp(),
+      });
+
+      return { id: recordId, ...updates };
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: queryKeys.maintenance.all });
+    },
+  });
+
   const refreshRecords = () => {
     queryClient.invalidateQueries({ queryKey: queryKeys.maintenance.all });
   };
@@ -184,11 +226,17 @@ export function useMaintenanceRecords(carId: string | undefined, currentKm?: num
     error,
 
     // Mutations
-    addRecord: (record: Omit<MaintenanceRecord, 'id' | 'created_at'>) =>
+    addRecord: (record: Omit<MaintenanceRecord, 'id' | 'created_at' | 'updated_at'>) =>
       addRecordMutation.mutate(record),
-    addRecordAsync: (record: Omit<MaintenanceRecord, 'id' | 'created_at'>) =>
+    addRecordAsync: (record: Omit<MaintenanceRecord, 'id' | 'created_at' | 'updated_at'>) =>
       addRecordMutation.mutateAsync(record),
     isAddingRecord: addRecordMutation.isPending,
+
+    updateRecord: (recordId: string, updates: Partial<MaintenanceRecord>) =>
+      updateRecordMutation.mutate({ recordId, updates }),
+    updateRecordAsync: (recordId: string, updates: Partial<MaintenanceRecord>) =>
+      updateRecordMutation.mutateAsync({ recordId, updates }),
+    isUpdatingRecord: updateRecordMutation.isPending,
 
     deleteRecord: (recordId: string) => deleteRecordMutation.mutate(recordId),
     isDeletingRecord: deleteRecordMutation.isPending,

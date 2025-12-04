@@ -14,7 +14,7 @@ import {
   DialogHeader,
   DialogTitle,
 } from "@/components/ui/dialog";
-import { format, startOfMonth, endOfMonth, eachDayOfInterval, isSameDay, addMonths, subMonths, isSameMonth } from "date-fns";
+import { format, startOfMonth, endOfMonth, eachDayOfInterval, isSameDay, addMonths, subMonths, isSameMonth, parseISO } from "date-fns";
 import { es } from "date-fns/locale";
 
 interface DateWithMaintenance {
@@ -37,12 +37,12 @@ export default function CalendarPage() {
 
   const getMaintenanceForDate = (date: Date): DateWithMaintenance => {
     const completed = maintenance.filter((m: MaintenanceRecord) =>
-      isSameDay(new Date(m.service_date), date)
+      isSameDay(parseISO(m.service_date), date)
     );
 
     const upcoming = maintenance.filter((m: MaintenanceRecord) => {
       if (!m.next_service_date) return false;
-      return isSameDay(new Date(m.next_service_date), date);
+      return isSameDay(parseISO(m.next_service_date), date);
     });
 
     return { date, completed, upcoming };
@@ -59,7 +59,7 @@ export default function CalendarPage() {
     if (data.upcoming.length > 0) {
       const today = new Date();
       const hasOverdue = data.upcoming.some((m) => {
-        const nextDate = m.next_service_date ? new Date(m.next_service_date) : null;
+        const nextDate = m.next_service_date ? parseISO(m.next_service_date) : null;
         return nextDate && nextDate < today;
       });
 
@@ -246,7 +246,7 @@ export default function CalendarPage() {
                     {selectedDate.upcoming.map((m) => {
                       const isOverdue =
                         m.next_service_date &&
-                        new Date(m.next_service_date) < new Date();
+                        parseISO(m.next_service_date) < new Date();
 
                       return (
                         <div

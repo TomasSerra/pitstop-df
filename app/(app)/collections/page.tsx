@@ -47,18 +47,14 @@ export default function CollectionsPage() {
   const handleAddCollection = async () => {
     if (!currentCar || !newCollection.trim()) return;
 
-    await addCollection({
-      car_id: currentCar.id,
-      name: newCollection.trim(),
-    });
+    await addCollection(newCollection.trim());
 
     setNewCollection("");
     setShowAddCollection(false);
   };
 
   const handleAddItem = async (collectionId: string) => {
-    await addItem({
-      collection_id: collectionId,
+    await addItem(collectionId, {
       title: "Nueva Sección",
       type: null,
       brand: null,
@@ -76,10 +72,10 @@ export default function CollectionsPage() {
     });
   };
 
-  const handleSaveEdit = async (itemId: string) => {
+  const handleSaveEdit = async (itemId: string, collectionId: string) => {
     if (!editFormData.title?.trim()) return;
 
-    await updateItem(itemId, editFormData);
+    await updateItem(itemId, collectionId, editFormData);
     setEditingItem(null);
     setEditFormData({});
   };
@@ -89,8 +85,8 @@ export default function CollectionsPage() {
     setEditFormData({});
   };
 
-  const handleToggleCompleted = async (itemId: string, currentStatus: boolean) => {
-    await updateItem(itemId, { is_completed: !currentStatus });
+  const handleToggleCompleted = async (itemId: string, collectionId: string, currentStatus: boolean) => {
+    await updateItem(itemId, collectionId, { is_completed: !currentStatus });
   };
 
   const handleDelete = async () => {
@@ -293,7 +289,7 @@ export default function CollectionsPage() {
                                     <div className="flex gap-2">
                                       <Button
                                         size="sm"
-                                        onClick={() => handleSaveEdit(item.id)}
+                                        onClick={() => handleSaveEdit(item.id, selectedCollection.id)}
                                         className="gap-1"
                                       >
                                         <Check className="h-4 w-4" />
@@ -325,7 +321,7 @@ export default function CollectionsPage() {
                                     <Button
                                       size="sm"
                                       variant={item.is_completed ? "default" : "outline"}
-                                      onClick={() => handleToggleCompleted(item.id, item.is_completed)}
+                                      onClick={() => handleToggleCompleted(item.id, selectedCollection.id, item.is_completed)}
                                       className="mt-2"
                                     >
                                       {item.is_completed ? "Completado" : "Marcar como completado"}

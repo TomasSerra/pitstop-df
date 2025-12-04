@@ -5,21 +5,26 @@ import { Card, CardContent } from "@/components/ui/card";
 import { AlertCircle, Plus } from 'lucide-react';
 import { useCar } from "@/lib/hooks/use-car";
 import { useMaintenanceRecords } from "@/lib/hooks/use-maintenance-records";
+import { useUserSettings } from "@/lib/hooks/use-user-settings";
 import { useState } from "react";
-import { MaintenanceRecord } from "@/lib/types";
+import { MaintenanceRecord, UpcomingMaintenance } from "@/lib/types";
 import { AddMaintenanceDialog } from "@/components/add-maintenance-dialog";
-import { format } from "date-fns";
+import { MaintenanceDetailDialog } from "@/components/maintenance-detail-dialog";
+import { formatRemainingTime, formatRemainingKm } from "@/lib/utils/date-formatter";
+import { format, parseISO } from "date-fns";
 import { es } from "date-fns/locale";
 
 export default function HomePage() {
   const { currentCar } = useCar();
+  const { settings } = useUserSettings();
   const {
     records: allMaintenance,
     upcomingMaintenance,
     isLoading,
-    refreshRecords,
-  } = useMaintenanceRecords(currentCar?.id, currentCar?.current_km);
+  } = useMaintenanceRecords(currentCar?.id, currentCar?.current_km, settings);
+
   const [showAddDialog, setShowAddDialog] = useState(false);
+  const [selectedMaintenance, setSelectedMaintenance] = useState<MaintenanceRecord | null>(null);
 
   if (!currentCar) {
     return (
@@ -36,10 +41,17 @@ export default function HomePage() {
     );
   }
 
+  // Helper to determine if maintenance should show red styling
+  const isCriticalOrOverdue = (m: UpcomingMaintenance) =>
+    m.status === "overdue" || m.status === "critical";
+
   return (
     <div className="p-4">
       <div className="mb-6">
         <h2 className="text-xl font-semibold">Próximos Mantenimientos</h2>
+        <p className="text-sm text-muted-foreground mt-1">
+          Alertas dentro de {settings.critical_km.toLocaleString()} km o {settings.critical_days} días
+        </p>
       </div>
 
       {isLoading ? (
@@ -56,77 +68,96 @@ export default function HomePage() {
         <>
           {upcomingMaintenance.length > 0 ? (
             <div className="space-y-4">
-              {upcomingMaintenance.map((maintenance) => (
-                <Card
-                  key={maintenance.id}
-                  className={
-                    maintenance.status === "overdue"
-                      ? "border-destructive"
-                      : ""
-                  }
-                >
-                  <CardContent className="p-4">
-                    <div className="flex items-start justify-between">
-                      <div className="flex-1">
-                        <h3 className="font-semibold">
-                          {maintenance.maintenance_type}
-                        </h3>
-                        <p className="mt-1 text-sm text-muted-foreground">
-                          Último cambio:{" "}
-                          {format(new Date(maintenance.service_date), "d 'de' MMMM, yyyy", { locale: es })}{" "}
-                          a {maintenance.km_at_service.toLocaleString()} km
-                        </p>
-                        <div className="mt-3 grid grid-cols-2 gap-4">
-                          {maintenance.km_remaining !== null && (
-                            <div>
-                              <p className="text-xs text-muted-foreground">
-                                Km restantes
-                              </p>
-                              <p
-                                className={
-                                  maintenance.status === "overdue"
-                                    ? "text-lg font-bold text-destructive"
-                                    : "text-lg font-semibold"
-                                }
-                              >
-                                {maintenance.km_remaining <= 0 ? "Vencido" : `${maintenance.km_remaining.toLocaleString()} km`}
-                              </p>
-                            </div>
-                          )}
-                          {maintenance.days_remaining !== null && (
-                            <div>
-                              <p className="text-xs text-muted-foreground">
-                                Días restantes
-                              </p>
-                              <p
-                                className={
-                                  maintenance.status === "overdue"
-                                    ? "text-lg font-bold text-destructive"
-                                    : "text-lg font-semibold"
-                                }
-                              >
-                                {maintenance.days_remaining < 0 ? "Vencido" : `${maintenance.days_remaining} días`}
-                              </p>
-                            </div>
-                          )}
+              {upcomingMaintenance.map((maintenance) => {
+                const timeFormatted = formatRemainingTime(
+                  maintenance.days_remaining,
+                  maintenance.next_service_date
+                );
+                const kmFormatted = formatRemainingKm(maintenance.km_remaining);
+
+                return (
+                  <Card
+                    key={maintenance.id}
+                    className={`cursor-pointer transition-colors hover:bg-accent/50 ${
+                      isCriticalOrOverdue(maintenance)
+                        ? "border-destructive"
+                        : ""
+                    }`}
+                    onClick={() => setSelectedMaintenance(maintenance)}
+                  >
+                    <CardContent className="p-4">
+                      <div className="flex items-start justify-between">
+                        <div className="flex-1">
+                          <h3 className="font-semibold">
+                            {maintenance.maintenance_type}
+                          </h3>
+                          <p className="mt-1 text-sm text-muted-foreground">
+                            Último:{" "}
+                            {format(parseISO(maintenance.service_date), "d MMM yyyy", { locale: es })}{" "}
+                            a {maintenance.km_at_service.toLocaleString()} km
+                          </p>
+                          <div className="mt-3 grid grid-cols-2 gap-4">
+                            {maintenance.km_remaining !== null && (
+                              <div>
+                                <p className="text-xs text-muted-foreground">
+                                  Km restantes
+                                </p>
+                                <p
+                                  className={`text-lg font-semibold ${
+                                    isCriticalOrOverdue(maintenance)
+                                      ? "text-destructive"
+                                      : ""
+                                  }`}
+                                >
+                                  {kmFormatted.text}
+                                </p>
+                                {kmFormatted.subtext && (
+                                  <p className="text-xs text-muted-foreground">
+                                    {kmFormatted.subtext}
+                                  </p>
+                                )}
+                              </div>
+                            )}
+                            {maintenance.days_remaining !== null && (
+                              <div>
+                                <p className="text-xs text-muted-foreground">
+                                  Tiempo restante
+                                </p>
+                                <p
+                                  className={`text-lg font-semibold ${
+                                    isCriticalOrOverdue(maintenance)
+                                      ? "text-destructive"
+                                      : ""
+                                  }`}
+                                >
+                                  {timeFormatted.text}
+                                </p>
+                                {timeFormatted.subtext && (
+                                  <p className="text-xs text-muted-foreground">
+                                    {timeFormatted.subtext}
+                                  </p>
+                                )}
+                              </div>
+                            )}
+                          </div>
                         </div>
+                        {maintenance.status === "overdue" && (
+                          <AlertCircle className="h-6 w-6 text-destructive" />
+                        )}
                       </div>
-                      {maintenance.status === "overdue" && (
-                        <AlertCircle className="h-6 w-6 text-destructive" />
-                      )}
-                    </div>
-                  </CardContent>
-                </Card>
-              ))}
+                    </CardContent>
+                  </Card>
+                );
+              })}
             </div>
           ) : (
             <Card>
               <CardContent className="p-8 text-center">
                 <p className="text-muted-foreground">
-                  No hay mantenimientos próximos
+                  No hay mantenimientos dentro del rango de alerta
                 </p>
                 <p className="mt-2 text-sm text-muted-foreground">
-                  Agrega un registro de mantenimiento
+                  Los mantenimientos aparecerán aquí cuando estén próximos a vencer
                 </p>
               </CardContent>
             </Card>
@@ -148,7 +179,11 @@ export default function HomePage() {
             {allMaintenance.length > 0 ? (
               <div className="space-y-3">
                 {allMaintenance.map((maintenance: MaintenanceRecord) => (
-                  <Card key={maintenance.id}>
+                  <Card
+                    key={maintenance.id}
+                    className="cursor-pointer transition-colors hover:bg-accent/50"
+                    onClick={() => setSelectedMaintenance(maintenance)}
+                  >
                     <CardContent className="p-4">
                       <div className="flex items-start justify-between">
                         <div>
@@ -162,7 +197,7 @@ export default function HomePage() {
                             <p className="text-sm text-muted-foreground">
                               Próximo: {maintenance.next_service_km.toLocaleString()} km
                               {maintenance.next_service_date && (
-                                <> ({format(new Date(maintenance.next_service_date), "d MMM yyyy", { locale: es })})</>
+                                <> ({format(parseISO(maintenance.next_service_date), "d MMM yyyy", { locale: es })})</>
                               )}
                             </p>
                           )}
@@ -193,8 +228,17 @@ export default function HomePage() {
         onOpenChange={setShowAddDialog}
         carId={currentCar.id}
         currentKm={currentCar.current_km}
-        onSuccess={refreshRecords}
       />
+
+      {selectedMaintenance && (
+        <MaintenanceDetailDialog
+          open={!!selectedMaintenance}
+          onOpenChange={(open) => !open && setSelectedMaintenance(null)}
+          carId={currentCar.id}
+          record={selectedMaintenance}
+          onDeleted={() => setSelectedMaintenance(null)}
+        />
+      )}
     </div>
   );
 }

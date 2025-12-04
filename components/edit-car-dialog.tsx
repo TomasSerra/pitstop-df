@@ -1,6 +1,14 @@
 "use client";
 
-import { createClient } from "@/lib/supabase/client";
+import {
+  doc,
+  updateDoc,
+  deleteDoc,
+  collection,
+  getDocs,
+  serverTimestamp,
+} from "firebase/firestore";
+import { db } from "@/lib/firebase/config";
 import { Button } from "@/components/ui/button";
 import {
   Dialog,
@@ -29,10 +37,11 @@ interface EditCarDialogProps {
   open: boolean;
   onOpenChange: (open: boolean) => void;
   car: Car;
+  userId: string;
   onSuccess: () => void;
 }
 
-export function EditCarDialog({ open, onOpenChange, car, onSuccess }: EditCarDialogProps) {
+export function EditCarDialog({ open, onOpenChange, car, userId, onSuccess }: EditCarDialogProps) {
   const [name, setName] = useState(car.name);
   const [brand, setBrand] = useState(car.brand);
   const [model, setModel] = useState(car.model);
@@ -47,22 +56,17 @@ export function EditCarDialog({ open, onOpenChange, car, onSuccess }: EditCarDia
     setIsLoading(true);
     setError(null);
 
-    const supabase = createClient();
-
     try {
-      const { error: updateError } = await supabase
-        .from("cars")
-        .update({
-          name: name.trim(),
-          brand: brand.trim(),
-          model: model.trim(),
-          year: parseInt(year),
-          current_km: parseInt(currentKm),
-          updated_at: new Date().toISOString(),
-        })
-        .eq("id", car.id);
+      const carRef = doc(db, "users", userId, "cars", car.id);
+      await updateDoc(carRef, {
+        name: name.trim(),
+        brand: brand.trim(),
+        model: model.trim(),
+        year: parseInt(year),
+        current_km: parseInt(currentKm),
+        updated_at: serverTimestamp(),
+      });
 
-      if (updateError) throw updateError;
       onSuccess();
     } catch (err) {
       console.error("[v0] Error updating car:", err);
@@ -73,15 +77,35 @@ export function EditCarDialog({ open, onOpenChange, car, onSuccess }: EditCarDia
   };
 
   const handleDelete = async () => {
-    const supabase = createClient();
-    
     try {
-      const { error: deleteError } = await supabase
-        .from("cars")
-        .delete()
-        .eq("id", car.id);
+      // Cascade delete: First delete all maintenances for this car
+      const maintenancesRef = collection(db, "users", userId, "cars", car.id, "maintenances");
+      const maintenancesSnapshot = await getDocs(maintenancesRef);
+      const maintenanceDeletePromises = maintenancesSnapshot.docs.map(d =>
+        deleteDoc(doc(db, "users", userId, "cars", car.id, "maintenances", d.id))
+      );
+      await Promise.all(maintenanceDeletePromises);
 
-      if (deleteError) throw deleteError;
+      // Delete all collections and their items for this car
+      const collectionsRef = collection(db, "users", userId, "cars", car.id, "collections");
+      const collectionsSnapshot = await getDocs(collectionsRef);
+
+      for (const collDoc of collectionsSnapshot.docs) {
+        // Delete items in this collection
+        const itemsRef = collection(db, "users", userId, "cars", car.id, "collections", collDoc.id, "items");
+        const itemsSnapshot = await getDocs(itemsRef);
+        const itemDeletePromises = itemsSnapshot.docs.map(d =>
+          deleteDoc(doc(db, "users", userId, "cars", car.id, "collections", collDoc.id, "items", d.id))
+        );
+        await Promise.all(itemDeletePromises);
+
+        // Delete the collection
+        await deleteDoc(doc(db, "users", userId, "cars", car.id, "collections", collDoc.id));
+      }
+
+      // Finally delete the car
+      await deleteDoc(doc(db, "users", userId, "cars", car.id));
+
       onSuccess();
     } catch (err) {
       console.error("[v0] Error deleting car:", err);

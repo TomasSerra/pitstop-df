@@ -1,39 +1,56 @@
 "use client";
 
 import { useQuery, useMutation, useQueryClient, useQueries } from '@tanstack/react-query';
-import { createClient } from "@/lib/supabase/client";
+import {
+  collection,
+  query,
+  orderBy,
+  getDocs,
+  doc,
+  addDoc,
+  updateDoc,
+  deleteDoc,
+  serverTimestamp,
+} from 'firebase/firestore';
+import { db } from "@/lib/firebase/config";
+import { useAuth } from "@/lib/firebase/auth-context";
 import { Collection, MaintenanceItem } from "@/lib/types";
 import { queryKeys } from '@/lib/query-keys';
-import { handleSupabaseError } from '@/lib/supabase/query-helpers';
 
 /**
- * Fetches all collections for a specific car
+ * Fetches all collections for a specific car from subcollection
  */
-async function fetchCollections(carId: string) {
-  const supabase = createClient();
+async function fetchCollections(userId: string, carId: string): Promise<Collection[]> {
+  const q = query(
+    collection(db, "users", userId, "cars", carId, "collections"),
+    orderBy("created_at", "asc")
+  );
 
-  const { data, error } = await supabase
-    .from("collections")
-    .select("*")
-    .eq("car_id", carId)
-    .order("created_at", { ascending: true });
-
-  return handleSupabaseError(data, error);
+  const snapshot = await getDocs(q);
+  return snapshot.docs.map(doc => ({
+    id: doc.id,
+    ...doc.data()
+  })) as Collection[];
 }
 
 /**
- * Fetches all maintenance items for a specific collection
+ * Fetches all maintenance items for a specific collection from subcollection
  */
-async function fetchMaintenanceItems(collectionId: string) {
-  const supabase = createClient();
+async function fetchMaintenanceItems(
+  userId: string,
+  carId: string,
+  collectionId: string
+): Promise<MaintenanceItem[]> {
+  const q = query(
+    collection(db, "users", userId, "cars", carId, "collections", collectionId, "items"),
+    orderBy("created_at", "asc")
+  );
 
-  const { data, error } = await supabase
-    .from("maintenance_items")
-    .select("*")
-    .eq("collection_id", collectionId)
-    .order("created_at", { ascending: true });
-
-  return handleSupabaseError(data, error);
+  const snapshot = await getDocs(q);
+  return snapshot.docs.map(doc => ({
+    id: doc.id,
+    ...doc.data()
+  })) as MaintenanceItem[];
 }
 
 /**
@@ -47,6 +64,7 @@ async function fetchMaintenanceItems(collectionId: string) {
  */
 export function useCollections(carId: string | undefined) {
   const queryClient = useQueryClient();
+  const { user } = useAuth();
 
   // Query: Fetch all collections for the car
   const {
@@ -55,59 +73,69 @@ export function useCollections(carId: string | undefined) {
     error: collectionsError,
   } = useQuery({
     queryKey: queryKeys.collections.list(carId || ''),
-    queryFn: () => fetchCollections(carId!),
-    enabled: !!carId, // Only run when carId exists
+    queryFn: () => fetchCollections(user!.uid, carId!),
+    enabled: !!carId && !!user, // Only run when carId and user exist
     staleTime: 1000 * 60 * 2, // Data stays fresh for 2 minutes
   });
 
   // Queries: Fetch items for each collection (parallel fetching)
   const itemsQueries = useQueries({
-    queries: collections.map((collection: Collection) => ({
-      queryKey: queryKeys.maintenanceItems.list(collection.id),
-      queryFn: () => fetchMaintenanceItems(collection.id),
+    queries: collections.map((coll: Collection) => ({
+      queryKey: queryKeys.maintenanceItems.list(coll.id),
+      queryFn: () => fetchMaintenanceItems(user!.uid, carId!, coll.id),
       staleTime: 1000 * 60 * 2, // Data stays fresh for 2 minutes
-      enabled: !!carId, // Only run when carId exists
+      enabled: !!carId && !!user, // Only run when carId and user exist
     })),
   });
 
   // Combine collections with their items
-  const collectionsWithItems = collections.map((collection: Collection, index: number) => ({
-    ...collection,
+  const collectionsWithItems = collections.map((coll: Collection, index: number) => ({
+    ...coll,
     items: (itemsQueries[index]?.data as MaintenanceItem[]) || [],
   }));
 
-  const isLoading = collectionsLoading || itemsQueries.some(query => query.isLoading);
+  const isLoading = collectionsLoading || itemsQueries.some(q => q.isLoading);
 
   // Mutation: Add new collection
   const addCollectionMutation = useMutation({
-    mutationFn: async (newCollection: { car_id: string; name: string }) => {
-      const supabase = createClient();
+    mutationFn: async (newCollection: { name: string }) => {
+      if (!user || !carId) throw new Error('User or car not found');
 
-      const { data, error } = await supabase
-        .from('collections')
-        .insert(newCollection)
-        .select()
-        .single();
+      const docRef = await addDoc(
+        collection(db, 'users', user.uid, 'cars', carId, 'collections'),
+        {
+          name: newCollection.name,
+          created_at: serverTimestamp(),
+        }
+      );
 
-      if (error) throw error;
-      return data;
+      return { id: docRef.id, name: newCollection.name };
     },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: queryKeys.collections.all });
     },
   });
 
-  // Mutation: Delete collection
+  // Mutation: Delete collection (with cascade delete of items)
   const deleteCollectionMutation = useMutation({
     mutationFn: async (collectionId: string) => {
-      const supabase = createClient();
+      if (!user || !carId) throw new Error('User or car not found');
 
-      const { error } = await supabase
-        .from('collections')
-        .delete()
-        .eq('id', collectionId);
+      // First, delete all items in the collection
+      const itemsRef = collection(
+        db,
+        'users', user.uid, 'cars', carId, 'collections', collectionId, 'items'
+      );
+      const itemsSnapshot = await getDocs(itemsRef);
 
-      if (error) throw error;
+      const deletePromises = itemsSnapshot.docs.map(itemDoc =>
+        deleteDoc(doc(db, 'users', user.uid, 'cars', carId, 'collections', collectionId, 'items', itemDoc.id))
+      );
+      await Promise.all(deletePromises);
+
+      // Then delete the collection
+      await deleteDoc(doc(db, 'users', user.uid, 'cars', carId, 'collections', collectionId));
+
       return collectionId;
     },
     onSuccess: (collectionId) => {
@@ -118,43 +146,42 @@ export function useCollections(carId: string | undefined) {
 
   // Mutation: Add new item to collection
   const addItemMutation = useMutation({
-    mutationFn: async (newItem: Omit<MaintenanceItem, 'id' | 'created_at'>) => {
-      const supabase = createClient();
+    mutationFn: async (newItem: { collectionId: string; title: string; type: string | null; brand: string | null; is_completed: boolean }) => {
+      if (!user || !carId) throw new Error('User or car not found');
 
-      const { data, error } = await supabase
-        .from('maintenance_items')
-        .insert(newItem)
-        .select()
-        .single();
+      const docRef = await addDoc(
+        collection(db, 'users', user.uid, 'cars', carId, 'collections', newItem.collectionId, 'items'),
+        {
+          title: newItem.title,
+          type: newItem.type,
+          brand: newItem.brand,
+          is_completed: newItem.is_completed,
+          created_at: serverTimestamp(),
+        }
+      );
 
-      if (error) throw error;
-      return data;
+      return { id: docRef.id, collectionId: newItem.collectionId };
     },
     onSuccess: (data) => {
       queryClient.invalidateQueries({
-        queryKey: queryKeys.maintenanceItems.list(data.collection_id)
+        queryKey: queryKeys.maintenanceItems.list(data.collectionId)
       });
     },
   });
 
   // Mutation: Update item
   const updateItemMutation = useMutation({
-    mutationFn: async ({ itemId, updates }: { itemId: string; updates: Partial<MaintenanceItem> }) => {
-      const supabase = createClient();
+    mutationFn: async ({ itemId, collectionId, updates }: { itemId: string; collectionId: string; updates: Partial<MaintenanceItem> }) => {
+      if (!user || !carId) throw new Error('User or car not found');
 
-      const { data, error } = await supabase
-        .from('maintenance_items')
-        .update(updates)
-        .eq('id', itemId)
-        .select()
-        .single();
+      const itemRef = doc(db, 'users', user.uid, 'cars', carId, 'collections', collectionId, 'items', itemId);
+      await updateDoc(itemRef, updates);
 
-      if (error) throw error;
-      return data;
+      return { id: itemId, collectionId };
     },
     onSuccess: (data) => {
       queryClient.invalidateQueries({
-        queryKey: queryKeys.maintenanceItems.list(data.collection_id)
+        queryKey: queryKeys.maintenanceItems.list(data.collectionId)
       });
     },
   });
@@ -162,14 +189,8 @@ export function useCollections(carId: string | undefined) {
   // Mutation: Delete item
   const deleteItemMutation = useMutation({
     mutationFn: async ({ itemId, collectionId }: { itemId: string; collectionId: string }) => {
-      const supabase = createClient();
-
-      const { error } = await supabase
-        .from('maintenance_items')
-        .delete()
-        .eq('id', itemId);
-
-      if (error) throw error;
+      if (!user || !carId) throw new Error('User or car not found');
+      await deleteDoc(doc(db, 'users', user.uid, 'cars', carId, 'collections', collectionId, 'items', itemId));
       return { itemId, collectionId };
     },
     onSuccess: (data) => {
@@ -191,10 +212,10 @@ export function useCollections(carId: string | undefined) {
     error: collectionsError,
 
     // Collection mutations
-    addCollection: (collection: { car_id: string; name: string }) =>
-      addCollectionMutation.mutate(collection),
-    addCollectionAsync: (collection: { car_id: string; name: string }) =>
-      addCollectionMutation.mutateAsync(collection),
+    addCollection: (name: string) =>
+      addCollectionMutation.mutate({ name }),
+    addCollectionAsync: (name: string) =>
+      addCollectionMutation.mutateAsync({ name }),
     isAddingCollection: addCollectionMutation.isPending,
 
     deleteCollection: (collectionId: string) =>
@@ -202,16 +223,16 @@ export function useCollections(carId: string | undefined) {
     isDeletingCollection: deleteCollectionMutation.isPending,
 
     // Item mutations
-    addItem: (item: Omit<MaintenanceItem, 'id' | 'created_at'>) =>
-      addItemMutation.mutate(item),
-    addItemAsync: (item: Omit<MaintenanceItem, 'id' | 'created_at'>) =>
-      addItemMutation.mutateAsync(item),
+    addItem: (collectionId: string, item: { title: string; type: string | null; brand: string | null; is_completed: boolean }) =>
+      addItemMutation.mutate({ collectionId, ...item }),
+    addItemAsync: (collectionId: string, item: { title: string; type: string | null; brand: string | null; is_completed: boolean }) =>
+      addItemMutation.mutateAsync({ collectionId, ...item }),
     isAddingItem: addItemMutation.isPending,
 
-    updateItem: (itemId: string, updates: Partial<MaintenanceItem>) =>
-      updateItemMutation.mutate({ itemId, updates }),
-    updateItemAsync: (itemId: string, updates: Partial<MaintenanceItem>) =>
-      updateItemMutation.mutateAsync({ itemId, updates }),
+    updateItem: (itemId: string, collectionId: string, updates: Partial<MaintenanceItem>) =>
+      updateItemMutation.mutate({ itemId, collectionId, updates }),
+    updateItemAsync: (itemId: string, collectionId: string, updates: Partial<MaintenanceItem>) =>
+      updateItemMutation.mutateAsync({ itemId, collectionId, updates }),
     isUpdatingItem: updateItemMutation.isPending,
 
     deleteItem: (itemId: string, collectionId: string) =>
