@@ -73,26 +73,30 @@ export function MaintenanceDetailDialog({
 
           <div className="space-y-4 py-4">
             {/* Service Date */}
-            <div className="flex items-start gap-3">
-              <Calendar className="h-5 w-5 text-muted-foreground mt-0.5" />
-              <div>
-                <p className="text-sm font-medium">Fecha del servicio</p>
-                <p className="text-sm text-muted-foreground">
-                  {formatDate(record.service_date)}
-                </p>
+            {record.service_date && (
+              <div className="flex items-start gap-3">
+                <Calendar className="h-5 w-5 text-muted-foreground mt-0.5" />
+                <div>
+                  <p className="text-sm font-medium">Fecha del servicio</p>
+                  <p className="text-sm text-muted-foreground">
+                    {formatDate(record.service_date)}
+                  </p>
+                </div>
               </div>
-            </div>
+            )}
 
             {/* KM at Service */}
-            <div className="flex items-start gap-3">
-              <Gauge className="h-5 w-5 text-muted-foreground mt-0.5" />
-              <div>
-                <p className="text-sm font-medium">Kilometraje al servicio</p>
-                <p className="text-sm text-muted-foreground">
-                  {record.km_at_service.toLocaleString()} km
-                </p>
+            {record.km_at_service !== null && (
+              <div className="flex items-start gap-3">
+                <Gauge className="h-5 w-5 text-muted-foreground mt-0.5" />
+                <div>
+                  <p className="text-sm font-medium">Kilometraje al servicio</p>
+                  <p className="text-sm text-muted-foreground">
+                    {record.km_at_service.toLocaleString()} km
+                  </p>
+                </div>
               </div>
-            </div>
+            )}
 
             {/* Intervals */}
             {(record.interval_km || record.interval_days) && (

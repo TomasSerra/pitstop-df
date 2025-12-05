@@ -27,8 +27,8 @@ export interface MaintenanceItem {
 export interface MaintenanceRecord {
   id: string;
   maintenance_type: string;
-  service_date: string;
-  km_at_service: number;
+  service_date: string | null;
+  km_at_service: number | null;
   next_service_km: number | null;
   next_service_date: string | null;
   interval_km: number | null;

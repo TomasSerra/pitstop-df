@@ -34,19 +34,26 @@ CREATE TABLE IF NOT EXISTS maintenance_items (
 );
 
 -- Maintenance records (actual service history and upcoming reminders)
+-- service_date and km_at_service are optional to support "scheduled" maintenance
+-- where user knows the next service but not the last one
 CREATE TABLE IF NOT EXISTS maintenance_records (
   id UUID PRIMARY KEY DEFAULT uuid_generate_v4(),
   car_id UUID NOT NULL REFERENCES cars(id) ON DELETE CASCADE,
   maintenance_type TEXT NOT NULL,
-  service_date DATE NOT NULL,
-  km_at_service INTEGER NOT NULL,
+  service_date DATE,
+  km_at_service INTEGER,
   next_service_km INTEGER,
   next_service_date DATE,
   interval_km INTEGER,
   interval_days INTEGER,
   notes TEXT,
   created_at TIMESTAMP WITH TIME ZONE DEFAULT NOW(),
-  updated_at TIMESTAMP WITH TIME ZONE DEFAULT NOW()
+  updated_at TIMESTAMP WITH TIME ZONE DEFAULT NOW(),
+  -- Constraint: must have either last service info OR next service info
+  CONSTRAINT valid_maintenance_record CHECK (
+    (service_date IS NOT NULL AND km_at_service IS NOT NULL) OR
+    (next_service_km IS NOT NULL OR next_service_date IS NOT NULL)
+  )
 );
 
 -- User preferences (tracks current selected car)

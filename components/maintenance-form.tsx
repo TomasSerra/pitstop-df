@@ -100,8 +100,8 @@ export function MaintenanceForm({ data, onChange, idPrefix = "" }: MaintenanceFo
 export function recordToFormData(record: MaintenanceRecord, currentKm?: number): MaintenanceFormData {
   return {
     maintenance_type: record.maintenance_type,
-    service_date: record.service_date,
-    km_at_service: record.km_at_service.toString(),
+    service_date: record.service_date || "",
+    km_at_service: record.km_at_service?.toString() || "",
     interval_km: record.interval_km?.toString() || "",
     interval_days: record.interval_days?.toString() || "",
     notes: record.notes || "",
@@ -126,14 +126,14 @@ export function createEmptyFormData(currentKm: number): MaintenanceFormData {
  * Parse form data and calculate next service values
  */
 export function parseFormData(data: MaintenanceFormData) {
-  const kmAtServiceNum = parseInt(data.km_at_service);
+  const kmAtServiceNum = data.km_at_service ? parseInt(data.km_at_service) : null;
   const intervalKmNum = data.interval_km ? parseInt(data.interval_km) : null;
   const intervalDaysNum = data.interval_days ? parseInt(data.interval_days) : null;
 
   let nextServiceKm = null;
   let nextServiceDate = null;
 
-  if (intervalKmNum) {
+  if (intervalKmNum && kmAtServiceNum !== null) {
     nextServiceKm = kmAtServiceNum + intervalKmNum;
   }
 
@@ -145,7 +145,7 @@ export function parseFormData(data: MaintenanceFormData) {
 
   return {
     maintenance_type: data.maintenance_type,
-    service_date: data.service_date,
+    service_date: data.service_date || null,
     km_at_service: kmAtServiceNum,
     next_service_km: nextServiceKm,
     next_service_date: nextServiceDate,

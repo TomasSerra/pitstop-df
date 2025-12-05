@@ -1,15 +1,16 @@
 "use client";
 
-import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
-import { AlertCircle, Plus } from 'lucide-react';
+import { AlertCircle } from 'lucide-react';
 import { useCar } from "@/lib/hooks/use-car";
 import { useMaintenanceRecords } from "@/lib/hooks/use-maintenance-records";
 import { useUserSettings } from "@/lib/hooks/use-user-settings";
 import { useState } from "react";
 import { MaintenanceRecord, UpcomingMaintenance } from "@/lib/types";
 import { AddMaintenanceDialog } from "@/components/add-maintenance-dialog";
+import { ScheduleMaintenanceDialog } from "@/components/schedule-maintenance-dialog";
 import { MaintenanceDetailDialog } from "@/components/maintenance-detail-dialog";
+import { FabMenu } from "@/components/fab-menu";
 import { formatRemainingTime, formatRemainingKm } from "@/lib/utils/date-formatter";
 import { format, parseISO } from "date-fns";
 import { es } from "date-fns/locale";
@@ -24,6 +25,7 @@ export default function HomePage() {
   } = useMaintenanceRecords(currentCar?.id, currentCar?.current_km, settings);
 
   const [showAddDialog, setShowAddDialog] = useState(false);
+  const [showScheduleDialog, setShowScheduleDialog] = useState(false);
   const [selectedMaintenance, setSelectedMaintenance] = useState<MaintenanceRecord | null>(null);
 
   if (!currentCar) {
@@ -92,9 +94,15 @@ export default function HomePage() {
                             {maintenance.maintenance_type}
                           </h3>
                           <p className="mt-1 text-sm text-muted-foreground">
-                            Último:{" "}
-                            {format(parseISO(maintenance.service_date), "d MMM yyyy", { locale: es })}{" "}
-                            a {maintenance.km_at_service.toLocaleString()} km
+                            {maintenance.service_date ? (
+                              <>
+                                Último:{" "}
+                                {format(parseISO(maintenance.service_date), "d MMM yyyy", { locale: es })}{" "}
+                                {maintenance.km_at_service && `a ${maintenance.km_at_service.toLocaleString()} km`}
+                              </>
+                            ) : (
+                              "Sin registro de último servicio"
+                            )}
                           </p>
                           <div className="mt-3 grid grid-cols-2 gap-4">
                             {maintenance.km_remaining !== null && (
@@ -166,14 +174,10 @@ export default function HomePage() {
           <div className="mt-8 border-t border-border pt-8">
             <div className="mb-4 flex items-center justify-between">
               <h2 className="text-xl font-semibold">Todo el Mantenimiento</h2>
-              <Button
-                size="sm"
-                onClick={() => setShowAddDialog(true)}
-                className="gap-2"
-              >
-                <Plus className="h-4 w-4" />
-                Agregar
-              </Button>
+              <FabMenu
+                onAddService={() => setShowAddDialog(true)}
+                onScheduleMaintenance={() => setShowScheduleDialog(true)}
+              />
             </div>
 
             {allMaintenance.length > 0 ? (
@@ -190,14 +194,17 @@ export default function HomePage() {
                           <h3 className="font-medium">
                             {maintenance.maintenance_type}
                           </h3>
-                          <p className="mt-1 text-sm text-muted-foreground">
-                            Último: {maintenance.km_at_service.toLocaleString()} km
-                          </p>
-                          {maintenance.next_service_km && (
+                          {maintenance.km_at_service !== null && (
+                            <p className="mt-1 text-sm text-muted-foreground">
+                              Último: {maintenance.km_at_service.toLocaleString()} km
+                            </p>
+                          )}
+                          {(maintenance.next_service_km || maintenance.next_service_date) && (
                             <p className="text-sm text-muted-foreground">
-                              Próximo: {maintenance.next_service_km.toLocaleString()} km
+                              Próximo: {maintenance.next_service_km ? `${maintenance.next_service_km.toLocaleString()} km` : ""}
+                              {maintenance.next_service_km && maintenance.next_service_date && " "}
                               {maintenance.next_service_date && (
-                                <> ({format(parseISO(maintenance.next_service_date), "d MMM yyyy", { locale: es })})</>
+                                <>{maintenance.next_service_km ? "(" : ""}{format(parseISO(maintenance.next_service_date), "d MMM yyyy", { locale: es })}{maintenance.next_service_km ? ")" : ""}</>
                               )}
                             </p>
                           )}
@@ -228,6 +235,12 @@ export default function HomePage() {
         onOpenChange={setShowAddDialog}
         carId={currentCar.id}
         currentKm={currentCar.current_km}
+      />
+
+      <ScheduleMaintenanceDialog
+        open={showScheduleDialog}
+        onOpenChange={setShowScheduleDialog}
+        carId={currentCar.id}
       />
 
       {selectedMaintenance && (

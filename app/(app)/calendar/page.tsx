@@ -36,9 +36,10 @@ export default function CalendarPage() {
   };
 
   const getMaintenanceForDate = (date: Date): DateWithMaintenance => {
-    const completed = maintenance.filter((m: MaintenanceRecord) =>
-      isSameDay(parseISO(m.service_date), date)
-    );
+    const completed = maintenance.filter((m: MaintenanceRecord) => {
+      if (!m.service_date) return false;
+      return isSameDay(parseISO(m.service_date), date);
+    });
 
     const upcoming = maintenance.filter((m: MaintenanceRecord) => {
       if (!m.next_service_date) return false;
@@ -223,9 +224,11 @@ export default function CalendarPage() {
                         className="rounded-lg border border-border p-3"
                       >
                         <p className="font-medium">{m.maintenance_type}</p>
-                        <p className="text-sm text-muted-foreground">
-                          {m.km_at_service.toLocaleString()} km
-                        </p>
+                        {m.km_at_service !== null && (
+                          <p className="text-sm text-muted-foreground">
+                            {m.km_at_service.toLocaleString()} km
+                          </p>
+                        )}
                         {m.notes && (
                           <p className="mt-1 text-sm text-muted-foreground">
                             {m.notes}
