@@ -3,6 +3,7 @@
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
+import { MaintenanceRecord } from "@/lib/types";
 
 export interface ScheduleMaintenanceFormData {
   maintenance_type: string;
@@ -134,6 +135,20 @@ export function createEmptyScheduleFormData(): ScheduleMaintenanceFormData {
 }
 
 /**
+ * Convert MaintenanceRecord to schedule form data (for editing scheduled maintenance)
+ */
+export function recordToScheduleFormData(record: MaintenanceRecord): ScheduleMaintenanceFormData {
+  return {
+    maintenance_type: record.maintenance_type,
+    next_service_km: record.next_service_km?.toString() || "",
+    next_service_date: record.next_service_date || "",
+    interval_km: record.interval_km?.toString() || "",
+    interval_days: record.interval_days?.toString() || "",
+    notes: record.notes || "",
+  };
+}
+
+/**
  * Parse schedule form data to record format
  */
 export function parseScheduleFormData(data: ScheduleMaintenanceFormData) {
@@ -155,6 +170,7 @@ export function parseScheduleFormData(data: ScheduleMaintenanceFormData) {
     interval_km: intervalKmNum,
     interval_days: intervalDaysNum,
     notes: data.notes || null,
+    parent_id: null,
   };
 }
 

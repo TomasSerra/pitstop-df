@@ -5,15 +5,16 @@ import { auth } from "@/lib/firebase/config";
 import { useAuth } from "@/lib/firebase/auth-context";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
-import { Input } from "@/components/ui/input";
-import { Label } from "@/components/ui/label";
-import { LogOut, Plus, CarIcon, Edit, Settings } from 'lucide-react';
+import { LogOut, Plus } from "lucide-react";
 import { useCar } from "@/lib/hooks/use-car";
 import { useUserSettings } from "@/lib/hooks/use-user-settings";
-import { useRouter } from 'next/navigation';
+import { useRouter } from "next/navigation";
 import { useState, useEffect } from "react";
 import { AddCarDialog } from "@/components/add-car-dialog";
 import { EditCarDialog } from "@/components/edit-car-dialog";
+import { CarListItem } from "@/components/car-list-item";
+import { AlertSettingsCard } from "@/components/alert-settings-card";
+import { EmptyStateCard } from "@/components/empty-state-card";
 import { Car } from "@/lib/types";
 
 export default function ProfilePage() {
@@ -26,7 +27,9 @@ export default function ProfilePage() {
 
   // Settings form state
   const [criticalKm, setCriticalKm] = useState(settings.critical_km.toString());
-  const [criticalDays, setCriticalDays] = useState(settings.critical_days.toString());
+  const [criticalDays, setCriticalDays] = useState(
+    settings.critical_days.toString()
+  );
   const [settingsChanged, setSettingsChanged] = useState(false);
 
   // Sync form with settings when loaded
@@ -96,115 +99,34 @@ export default function ProfilePage() {
           {cars.length > 0 ? (
             <div className="space-y-3">
               {cars.map((car: Car) => (
-                <div
+                <CarListItem
                   key={car.id}
-                  className={`rounded-lg border p-4 transition-colors ${
-                    currentCar?.id === car.id
-                      ? "border-primary bg-primary/5"
-                      : "border-border hover:bg-accent"
-                  }`}
-                >
-                  <div className="flex items-start justify-between">
-                    <div className="flex-1">
-                      <div className="flex items-center gap-2">
-                        <CarIcon className="h-5 w-5 text-muted-foreground" />
-                        <h3 className="font-semibold">{car.name}</h3>
-                        {currentCar?.id === car.id && (
-                          <span className="rounded-full bg-primary px-2 py-0.5 text-xs font-medium text-primary-foreground">
-                            Actual
-                          </span>
-                        )}
-                      </div>
-                      <p className="mt-1 text-sm text-muted-foreground">
-                        {car.brand} {car.model} - {car.year}
-                      </p>
-                      <p className="mt-1 text-sm font-medium">
-                        {car.current_km.toLocaleString()} km
-                      </p>
-                    </div>
-                    <div className="flex gap-2">
-                      <Button
-                        size="sm"
-                        variant="outline"
-                        onClick={() => setEditingCar(car)}
-                      >
-                        <Edit className="h-4 w-4" />
-                      </Button>
-                      {currentCar?.id !== car.id && (
-                        <Button
-                          size="sm"
-                          onClick={() => setCurrentCar(car.id)}
-                        >
-                          Seleccionar
-                        </Button>
-                      )}
-                    </div>
-                  </div>
-                </div>
+                  car={car}
+                  isSelected={currentCar?.id === car.id}
+                  onEdit={() => setEditingCar(car)}
+                  onSelect={() => setCurrentCar(car.id)}
+                />
               ))}
             </div>
           ) : (
-            <div className="py-8 text-center">
-              <p className="text-muted-foreground">
-                No tienes autos registrados
-              </p>
-              <p className="mt-2 text-sm text-muted-foreground">
-                Agrega tu primer auto para comenzar
-              </p>
-            </div>
+            <EmptyStateCard
+              title="No tienes autos registrados"
+              description="Agrega tu primer auto para comenzar"
+              fullHeight={false}
+            />
           )}
         </CardContent>
       </Card>
 
-      <Card className="mt-6">
-        <CardHeader>
-          <div className="flex items-center gap-2">
-            <Settings className="h-5 w-5 text-muted-foreground" />
-            <CardTitle className="text-lg">Configuración</CardTitle>
-          </div>
-        </CardHeader>
-        <CardContent className="space-y-4">
-          <p className="text-sm text-muted-foreground">
-            Define los umbrales para alertas de mantenimiento. Los mantenimientos
-            dentro de estos valores se mostrarán como próximos.
-          </p>
-          <div className="grid grid-cols-2 gap-4">
-            <div className="grid gap-2">
-              <Label htmlFor="critical-km">Kms críticos</Label>
-              <Input
-                id="critical-km"
-                type="number"
-                placeholder="5000"
-                value={criticalKm}
-                onChange={(e) => setCriticalKm(e.target.value)}
-              />
-              <p className="text-xs text-muted-foreground">
-                Alertar cuando falten estos km
-              </p>
-            </div>
-            <div className="grid gap-2">
-              <Label htmlFor="critical-days">Días críticos</Label>
-              <Input
-                id="critical-days"
-                type="number"
-                placeholder="60"
-                value={criticalDays}
-                onChange={(e) => setCriticalDays(e.target.value)}
-              />
-              <p className="text-xs text-muted-foreground">
-                Alertar cuando falten estos días
-              </p>
-            </div>
-          </div>
-          <Button
-            onClick={handleSaveSettings}
-            disabled={!settingsChanged || isUpdating}
-            className="w-full"
-          >
-            {isUpdating ? "Guardando..." : "Guardar Configuración"}
-          </Button>
-        </CardContent>
-      </Card>
+      <AlertSettingsCard
+        criticalKm={criticalKm}
+        criticalDays={criticalDays}
+        onKmChange={setCriticalKm}
+        onDaysChange={setCriticalDays}
+        onSave={handleSaveSettings}
+        isSaving={isUpdating}
+        hasChanges={settingsChanged}
+      />
 
       <Button
         variant="outline"

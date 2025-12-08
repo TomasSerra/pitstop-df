@@ -19,18 +19,28 @@ import {
   AlertDialogHeader,
   AlertDialogTitle,
 } from "@/components/ui/alert-dialog";
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuTrigger,
+} from "@/components/ui/dropdown-menu";
 import { useState } from "react";
 import { format, parseISO } from "date-fns";
 import { es } from "date-fns/locale";
-import { Pencil, Trash2, Calendar, Gauge, Clock, FileText } from "lucide-react";
+import { Pencil, Trash2, Calendar, Gauge, Clock, FileText, CheckCircle, Plus, MoreVertical, X } from "lucide-react";
 import { useMaintenanceRecords } from "@/lib/hooks/use-maintenance-records";
 import { MaintenanceRecord } from "@/lib/types";
 import { EditMaintenanceDialog } from "@/components/edit-maintenance-dialog";
+import { EditScheduleMaintenanceDialog } from "@/components/edit-schedule-maintenance-dialog";
+import { CompleteMaintenanceDialog } from "@/components/complete-maintenance-dialog";
+import { AddMaintenanceDialog } from "@/components/add-maintenance-dialog";
 
 interface MaintenanceDetailDialogProps {
   open: boolean;
   onOpenChange: (open: boolean) => void;
   carId: string;
+  currentKm: number;
   record: MaintenanceRecord;
   onDeleted?: () => void;
 }
@@ -39,13 +49,19 @@ export function MaintenanceDetailDialog({
   open,
   onOpenChange,
   carId,
+  currentKm,
   record,
   onDeleted,
 }: MaintenanceDetailDialogProps) {
   const [showEditDialog, setShowEditDialog] = useState(false);
   const [showDeleteAlert, setShowDeleteAlert] = useState(false);
+  const [showCompleteDialog, setShowCompleteDialog] = useState(false);
+  const [showCreateNewDialog, setShowCreateNewDialog] = useState(false);
 
   const { deleteRecord, isDeletingRecord } = useMaintenanceRecords(carId);
+
+  // Determine if this is a scheduled maintenance (no service_date means it was scheduled, not recorded)
+  const isScheduledMaintenance = record.service_date === null;
 
   const handleDelete = () => {
     deleteRecord(record.id);
@@ -61,8 +77,42 @@ export function MaintenanceDetailDialog({
   return (
     <>
       <Dialog open={open} onOpenChange={onOpenChange}>
-        <DialogContent className="max-w-md">
-          <DialogHeader>
+        <DialogContent className="max-w-md [&>button]:hidden">
+          {/* Custom header with X on left, menu on right */}
+          <div className="flex items-center justify-between">
+            <Button
+              variant="ghost"
+              size="icon"
+              className="h-8 w-8"
+              onClick={() => onOpenChange(false)}
+            >
+              <X className="h-4 w-4" />
+              <span className="sr-only">Cerrar</span>
+            </Button>
+            <DropdownMenu>
+              <DropdownMenuTrigger asChild>
+                <Button variant="ghost" size="icon" className="h-8 w-8">
+                  <MoreVertical className="h-4 w-4" />
+                  <span className="sr-only">Más opciones</span>
+                </Button>
+              </DropdownMenuTrigger>
+              <DropdownMenuContent align="end">
+                <DropdownMenuItem onClick={() => setShowEditDialog(true)}>
+                  <Pencil className="h-4 w-4 mr-2" />
+                  Editar
+                </DropdownMenuItem>
+                <DropdownMenuItem
+                  className="text-destructive focus:text-destructive"
+                  onClick={() => setShowDeleteAlert(true)}
+                >
+                  <Trash2 className="h-4 w-4 mr-2" />
+                  Eliminar
+                </DropdownMenuItem>
+              </DropdownMenuContent>
+            </DropdownMenu>
+          </div>
+
+          <DialogHeader className="text-left">
             <DialogTitle className="text-xl">
               {record.maintenance_type}
             </DialogTitle>
@@ -144,42 +194,54 @@ export function MaintenanceDetailDialog({
             )}
           </div>
 
-          <DialogFooter className="flex-col justify-between sm:justify-between gap-2">
-            <Button
-              type="button"
-              size="default"
-              variant={"outline"}
-              className="flex-1"
-              onClick={() => setShowEditDialog(true)}
-            >
-              <Pencil className="h-4 w-4 mr-2" />
-              Editar
-            </Button>
-            <Button
-              type="button"
-              variant="destructive"
-              size="default"
-              className="flex-1"
-              onClick={() => setShowDeleteAlert(true)}
-              disabled={isDeletingRecord}
-            >
-              <Trash2 className="h-4 w-4 mr-2" />
-              Eliminar
-            </Button>
+          <DialogFooter>
+            {isScheduledMaintenance ? (
+              <Button
+                type="button"
+                size="default"
+                className="w-full"
+                onClick={() => setShowCompleteDialog(true)}
+              >
+                <CheckCircle className="h-4 w-4 mr-2" />
+                Completado
+              </Button>
+            ) : (
+              <Button
+                type="button"
+                size="default"
+                className="w-full"
+                onClick={() => setShowCreateNewDialog(true)}
+              >
+                <Plus className="h-4 w-4 mr-2" />
+                Crear nuevo
+              </Button>
+            )}
           </DialogFooter>
         </DialogContent>
       </Dialog>
 
-      {/* Edit Dialog */}
-      <EditMaintenanceDialog
-        open={showEditDialog}
-        onOpenChange={setShowEditDialog}
-        carId={carId}
-        record={record}
-        onSuccess={() => {
-          setShowEditDialog(false);
-        }}
-      />
+      {/* Edit Dialog - use appropriate dialog based on record type */}
+      {isScheduledMaintenance ? (
+        <EditScheduleMaintenanceDialog
+          open={showEditDialog}
+          onOpenChange={setShowEditDialog}
+          carId={carId}
+          record={record}
+          onSuccess={() => {
+            setShowEditDialog(false);
+          }}
+        />
+      ) : (
+        <EditMaintenanceDialog
+          open={showEditDialog}
+          onOpenChange={setShowEditDialog}
+          carId={carId}
+          record={record}
+          onSuccess={() => {
+            setShowEditDialog(false);
+          }}
+        />
+      )}
 
       {/* Delete Confirmation */}
       <AlertDialog open={showDeleteAlert} onOpenChange={setShowDeleteAlert}>
@@ -202,6 +264,37 @@ export function MaintenanceDetailDialog({
           </AlertDialogFooter>
         </AlertDialogContent>
       </AlertDialog>
+
+      {/* Complete Maintenance Dialog - for scheduled -> completed */}
+      <CompleteMaintenanceDialog
+        open={showCompleteDialog}
+        onOpenChange={setShowCompleteDialog}
+        carId={carId}
+        currentKm={currentKm}
+        record={record}
+        onSuccess={() => {
+          setShowCompleteDialog(false);
+          onOpenChange(false);
+        }}
+      />
+
+      {/* Add Maintenance Dialog with pre-fill - for "create new" from completed */}
+      <AddMaintenanceDialog
+        open={showCreateNewDialog}
+        onOpenChange={setShowCreateNewDialog}
+        carId={carId}
+        currentKm={currentKm}
+        prefillData={{
+          maintenance_type: record.maintenance_type,
+          interval_km: record.interval_km,
+          interval_days: record.interval_days,
+          parent_id: record.id,
+        }}
+        onSuccess={() => {
+          setShowCreateNewDialog(false);
+          onOpenChange(false);
+        }}
+      />
     </>
   );
 }

@@ -18,12 +18,20 @@ import {
   parseFormData,
 } from "@/components/maintenance-form";
 
+export interface MaintenancePrefillData {
+  maintenance_type: string;
+  interval_km: number | null;
+  interval_days: number | null;
+  parent_id: string;
+}
+
 interface AddMaintenanceDialogProps {
   open: boolean;
   onOpenChange: (open: boolean) => void;
   carId: string;
   currentKm: number;
   onSuccess?: () => void;
+  prefillData?: MaintenancePrefillData;
 }
 
 export function AddMaintenanceDialog({
@@ -32,26 +40,30 @@ export function AddMaintenanceDialog({
   carId,
   currentKm,
   onSuccess,
+  prefillData,
 }: AddMaintenanceDialogProps) {
   const [formData, setFormData] = useState<MaintenanceFormData>(() =>
-    createEmptyFormData(currentKm)
+    createEmptyFormData(currentKm, prefillData)
   );
 
   const { addRecordAsync, isAddingRecord } = useMaintenanceRecords(carId);
 
-  // Reset form when dialog opens with current km
+  // Reset form when dialog opens with current km and prefill data
   useEffect(() => {
     if (open) {
-      setFormData(createEmptyFormData(currentKm));
+      setFormData(createEmptyFormData(currentKm, prefillData));
     }
-  }, [open, currentKm]);
+  }, [open, currentKm, prefillData]);
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
 
     try {
       const parsedData = parseFormData(formData);
-      await addRecordAsync(parsedData);
+      await addRecordAsync({
+        ...parsedData,
+        parent_id: prefillData?.parent_id || null,
+      });
 
       onSuccess?.();
       onOpenChange(false);
@@ -64,9 +76,13 @@ export function AddMaintenanceDialog({
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent className="max-w-md">
         <DialogHeader>
-          <DialogTitle>Agregar Mantenimiento</DialogTitle>
+          <DialogTitle>
+            {prefillData ? `Nuevo: ${prefillData.maintenance_type}` : "Agregar Mantenimiento"}
+          </DialogTitle>
           <DialogDescription>
-            Registra un mantenimiento realizado en tu auto
+            {prefillData
+              ? "Registra el nuevo servicio con los mismos intervalos"
+              : "Registra un mantenimiento realizado en tu auto"}
           </DialogDescription>
         </DialogHeader>
         <form onSubmit={handleSubmit}>

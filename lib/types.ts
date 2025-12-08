@@ -34,6 +34,7 @@ export interface MaintenanceRecord {
   interval_km: number | null;
   interval_days: number | null;
   notes: string | null;
+  parent_id: string | null;
   created_at: string;
   updated_at: string;
 }

@@ -2,7 +2,7 @@
 
 import { Card, CardContent } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
-import { ChevronLeft, ChevronRight } from 'lucide-react';
+import { ChevronLeft, ChevronRight } from "lucide-react";
 import { useCar } from "@/lib/hooks/use-car";
 import { useMaintenanceRecords } from "@/lib/hooks/use-maintenance-records";
 import { useState } from "react";
@@ -14,8 +14,24 @@ import {
   DialogHeader,
   DialogTitle,
 } from "@/components/ui/dialog";
-import { format, startOfMonth, endOfMonth, eachDayOfInterval, isSameDay, addMonths, subMonths, isSameMonth, parseISO } from "date-fns";
+import { MaintenanceDetailDialog } from "@/components/maintenance-detail-dialog";
+import { EmptyStateCard } from "@/components/empty-state-card";
+import { CalendarDayCell } from "@/components/calendar-day-cell";
+import { StatusLegend } from "@/components/status-legend";
+import { DateMaintenanceList } from "@/components/date-maintenance-list";
+import {
+  format,
+  startOfMonth,
+  endOfMonth,
+  eachDayOfInterval,
+  isSameDay,
+  addMonths,
+  subMonths,
+  isSameMonth,
+  parseISO,
+} from "date-fns";
 import { es } from "date-fns/locale";
+import { useRouter } from "next/navigation";
 
 interface DateWithMaintenance {
   date: Date;
@@ -25,9 +41,16 @@ interface DateWithMaintenance {
 
 export default function CalendarPage() {
   const { currentCar } = useCar();
-  const { records: maintenance, isLoading } = useMaintenanceRecords(currentCar?.id);
+  const { records: maintenance, isLoading } = useMaintenanceRecords(
+    currentCar?.id
+  );
   const [currentMonth, setCurrentMonth] = useState(new Date());
-  const [selectedDate, setSelectedDate] = useState<DateWithMaintenance | null>(null);
+  const [selectedDate, setSelectedDate] = useState<DateWithMaintenance | null>(
+    null
+  );
+  const [selectedMaintenance, setSelectedMaintenance] =
+    useState<MaintenanceRecord | null>(null);
+  const router = useRouter();
 
   const getDaysInMonth = () => {
     const start = startOfMonth(currentMonth);
@@ -60,7 +83,9 @@ export default function CalendarPage() {
     if (data.upcoming.length > 0) {
       const today = new Date();
       const hasOverdue = data.upcoming.some((m) => {
-        const nextDate = m.next_service_date ? parseISO(m.next_service_date) : null;
+        const nextDate = m.next_service_date
+          ? parseISO(m.next_service_date)
+          : null;
         return nextDate && nextDate < today;
       });
 
@@ -81,11 +106,14 @@ export default function CalendarPage() {
 
   if (!currentCar) {
     return (
-      <div className="flex min-h-[50vh] items-center justify-center p-4">
-        <div className="text-center">
-          <p className="text-muted-foreground">No tienes autos registrados</p>
-        </div>
-      </div>
+      <EmptyStateCard
+        title="No tienes autos registrados"
+        description="Ve a Perfil para agregar tu primer auto"
+        action={{
+          label: "Agregar auto",
+          onClick: () => router.push("/profile"),
+        }}
+      />
     );
   }
 
@@ -142,57 +170,27 @@ export default function CalendarPage() {
               const hasMaintenance = hasMaintenanceOnDate(day);
               const status = getDateStatus(day);
               const isToday = isSameDay(day, new Date());
-              const isCurrentMonth = isSameMonth(day, currentMonth);
+              const isCurrentMonthDay = isSameMonth(day, currentMonth);
 
               return (
-                <button
+                <CalendarDayCell
                   key={day.toISOString()}
+                  date={day}
+                  status={status}
+                  isToday={isToday}
+                  isCurrentMonth={isCurrentMonthDay}
+                  hasMaintenance={hasMaintenance}
                   onClick={() => {
                     if (hasMaintenance) {
                       setSelectedDate(getMaintenanceForDate(day));
                     }
                   }}
-                  className={`
-                    relative aspect-square rounded-lg p-1 text-sm transition-colors
-                    ${!isCurrentMonth ? "text-muted-foreground/50" : ""}
-                    ${isToday ? "ring-2 ring-primary" : ""}
-                    ${hasMaintenance ? "cursor-pointer hover:bg-accent" : ""}
-                  `}
-                >
-                  <span className="block">{format(day, "d")}</span>
-
-                  {hasMaintenance && (
-                    <div className="absolute bottom-1 left-1/2 flex -translate-x-1/2 gap-0.5">
-                      {status === "completed" && (
-                        <div className="h-1.5 w-1.5 rounded-full bg-green-500" />
-                      )}
-                      {status === "upcoming" && (
-                        <div className="h-1.5 w-1.5 rounded-full bg-blue-500" />
-                      )}
-                      {status === "overdue" && (
-                        <div className="h-1.5 w-1.5 rounded-full bg-destructive" />
-                      )}
-                    </div>
-                  )}
-                </button>
+                />
               );
             })}
           </div>
 
-          <div className="mt-4 flex gap-4 border-t border-border pt-4 text-xs">
-            <div className="flex items-center gap-1.5">
-              <div className="h-2 w-2 rounded-full bg-green-500" />
-              <span className="text-muted-foreground">Completado</span>
-            </div>
-            <div className="flex items-center gap-1.5">
-              <div className="h-2 w-2 rounded-full bg-blue-500" />
-              <span className="text-muted-foreground">Próximo</span>
-            </div>
-            <div className="flex items-center gap-1.5">
-              <div className="h-2 w-2 rounded-full bg-destructive" />
-              <span className="text-muted-foreground">Vencido</span>
-            </div>
-          </div>
+          <StatusLegend />
         </CardContent>
       </Card>
 
@@ -205,82 +203,29 @@ export default function CalendarPage() {
                   locale: es,
                 })}
             </DialogTitle>
-            <DialogDescription>
-              Mantenimientos en esta fecha
-            </DialogDescription>
+            <DialogDescription>Mantenimientos en esta fecha</DialogDescription>
           </DialogHeader>
 
           {selectedDate && (
-            <div className="space-y-4">
-              {selectedDate.completed.length > 0 && (
-                <div>
-                  <h3 className="mb-2 text-sm font-semibold text-green-600">
-                    Completados
-                  </h3>
-                  <div className="space-y-2">
-                    {selectedDate.completed.map((m) => (
-                      <div
-                        key={m.id}
-                        className="rounded-lg border border-border p-3"
-                      >
-                        <p className="font-medium">{m.maintenance_type}</p>
-                        {m.km_at_service !== null && (
-                          <p className="text-sm text-muted-foreground">
-                            {m.km_at_service.toLocaleString()} km
-                          </p>
-                        )}
-                        {m.notes && (
-                          <p className="mt-1 text-sm text-muted-foreground">
-                            {m.notes}
-                          </p>
-                        )}
-                      </div>
-                    ))}
-                  </div>
-                </div>
-              )}
-
-              {selectedDate.upcoming.length > 0 && (
-                <div>
-                  <h3 className="mb-2 text-sm font-semibold text-blue-600">
-                    Próximos
-                  </h3>
-                  <div className="space-y-2">
-                    {selectedDate.upcoming.map((m) => {
-                      const isOverdue =
-                        m.next_service_date &&
-                        parseISO(m.next_service_date) < new Date();
-
-                      return (
-                        <div
-                          key={m.id}
-                          className={`rounded-lg border p-3 ${
-                            isOverdue
-                              ? "border-destructive bg-destructive/5"
-                              : "border-border"
-                          }`}
-                        >
-                          <p className="font-medium">{m.maintenance_type}</p>
-                          {m.next_service_km && (
-                            <p className="text-sm text-muted-foreground">
-                              {m.next_service_km.toLocaleString()} km
-                            </p>
-                          )}
-                          {isOverdue && (
-                            <p className="mt-1 text-sm font-medium text-destructive">
-                              Vencido
-                            </p>
-                          )}
-                        </div>
-                      );
-                    })}
-                  </div>
-                </div>
-              )}
-            </div>
+            <DateMaintenanceList
+              completed={selectedDate.completed}
+              upcoming={selectedDate.upcoming}
+              onSelectMaintenance={setSelectedMaintenance}
+            />
           )}
         </DialogContent>
       </Dialog>
+
+      {selectedMaintenance && currentCar && (
+        <MaintenanceDetailDialog
+          open={!!selectedMaintenance}
+          onOpenChange={(open) => !open && setSelectedMaintenance(null)}
+          carId={currentCar.id}
+          currentKm={currentCar.current_km}
+          record={selectedMaintenance}
+          onDeleted={() => setSelectedMaintenance(null)}
+        />
+      )}
     </div>
   );
 }

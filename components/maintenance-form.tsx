@@ -108,16 +108,22 @@ export function recordToFormData(record: MaintenanceRecord, currentKm?: number):
   };
 }
 
+export interface PrefillFormData {
+  maintenance_type?: string;
+  interval_km?: number | null;
+  interval_days?: number | null;
+}
+
 /**
- * Create empty form data with current km
+ * Create empty form data with current km and optional prefill
  */
-export function createEmptyFormData(currentKm: number): MaintenanceFormData {
+export function createEmptyFormData(currentKm: number, prefill?: PrefillFormData): MaintenanceFormData {
   return {
-    maintenance_type: "",
+    maintenance_type: prefill?.maintenance_type || "",
     service_date: "",
     km_at_service: currentKm.toString(),
-    interval_km: "",
-    interval_days: "",
+    interval_km: prefill?.interval_km?.toString() || "",
+    interval_days: prefill?.interval_days?.toString() || "",
     notes: "",
   };
 }
@@ -152,5 +158,6 @@ export function parseFormData(data: MaintenanceFormData) {
     interval_km: intervalKmNum,
     interval_days: intervalDaysNum,
     notes: data.notes || null,
+    parent_id: null,
   };
 }

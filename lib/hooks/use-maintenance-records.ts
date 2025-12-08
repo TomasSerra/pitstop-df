@@ -94,6 +94,23 @@ function calculateUpcomingMaintenance(
 }
 
 /**
+ * Filters records to return only "active" records.
+ * Active = records whose ID is NOT referenced as parent_id by another record.
+ * Used for main dashboard display (hides old records that have been replaced).
+ */
+function getActiveRecords(records: MaintenanceRecord[]): MaintenanceRecord[] {
+  // Get all IDs that are referenced as parent_id (these are "old" replaced records)
+  const parentIds = new Set(
+    records
+      .filter(r => r.parent_id)
+      .map(r => r.parent_id)
+  );
+
+  // Return records that are NOT referenced as a parent
+  return records.filter(r => !parentIds.has(r.id));
+}
+
+/**
  * Custom hook for managing maintenance records with React Query
  *
  * Features:
@@ -101,6 +118,7 @@ function calculateUpcomingMaintenance(
  * - No refetch when navigating between pages (unless stale)
  * - Automatic calculation of upcoming maintenance with status
  * - Mutations for add/update/delete operations
+ * - activeRecords: filtered to show only the latest in each chain
  */
 export function useMaintenanceRecords(
   carId: string | undefined,
@@ -122,10 +140,13 @@ export function useMaintenanceRecords(
     staleTime: 1000 * 60 * 2, // Data stays fresh for 2 minutes
   });
 
-  // Calculate upcoming maintenance (only if we have currentKm)
+  // Filter to get only active records (not replaced by newer ones)
+  const activeRecords = getActiveRecords(records);
+
+  // Calculate upcoming maintenance from ACTIVE records only (only if we have currentKm)
   // Uses provided settings or defaults
   const upcomingMaintenance = currentKm !== undefined
-    ? calculateUpcomingMaintenance(records, currentKm, settings || DEFAULT_USER_SETTINGS)
+    ? calculateUpcomingMaintenance(activeRecords, currentKm, settings || DEFAULT_USER_SETTINGS)
     : [];
 
   // Mutation for adding a new maintenance record
@@ -220,7 +241,8 @@ export function useMaintenanceRecords(
 
   return {
     // Data
-    records,
+    records,           // All records (for calendar view)
+    activeRecords,     // Only active records - not replaced by newer ones (for dashboard)
     upcomingMaintenance,
     isLoading,
     error,

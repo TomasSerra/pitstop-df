@@ -3,6 +3,7 @@
 import { useState, useRef, useEffect } from "react";
 import { Button } from "@/components/ui/button";
 import { Plus, X, ClipboardCheck, CalendarClock } from "lucide-react";
+import { cn } from "@/lib/utils";
 
 interface FabMenuProps {
   onAddService: () => void;
@@ -69,14 +70,14 @@ export function FabMenu({ onAddService, onScheduleMaintenance }: FabMenuProps) {
       {/* FAB button */}
       <Button
         size="sm"
+        variant={isOpen ? "outline" : "default"}
         onClick={() => setIsOpen(!isOpen)}
-        className="gap-2 shadow-lg transition-transform duration-200"
-      >
-        {isOpen ? (
-          <X className="h-4 w-4" />
-        ) : (
-          <Plus className="h-4 w-4" />
+        className={cn(
+          "gap-2 transition-transform duration-200",
+          isOpen && "border-primary text-primary"
         )}
+      >
+        {isOpen ? <X className="h-4 w-4" /> : <Plus className="h-4 w-4" />}
         {isOpen ? "Cerrar" : "Agregar"}
       </Button>
     </div>
