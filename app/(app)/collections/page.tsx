@@ -1,7 +1,7 @@
 "use client";
 
 import { Button } from "@/components/ui/button";
-import { Card, CardContent } from "@/components/ui/card";
+import { Card } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Plus, Trash2 } from "lucide-react";
 import { useCar } from "@/lib/hooks/use-car";
@@ -18,6 +18,13 @@ import {
   AlertDialogHeader,
   AlertDialogTitle,
 } from "@/components/ui/alert-dialog";
+import {
+  Dialog,
+  DialogContent,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+} from "@/components/ui/dialog";
 import { useRouter } from "next/navigation";
 import { EmptyStateCard } from "@/components/empty-state-card";
 import { LoadingSkeletonCards } from "@/components/loading-skeleton-cards";
@@ -25,6 +32,11 @@ import {
   CollectionItemCard,
   CollectionItemEditFormData,
 } from "@/components/collection-item-card";
+
+interface PendingNewItem {
+  collectionId: string;
+  formData: CollectionItemEditFormData;
+}
 
 export default function CollectionsPage() {
   const { currentCar } = useCar();
@@ -54,6 +66,11 @@ export default function CollectionsPage() {
     collectionId?: string;
   } | null>(null);
 
+  // Estado para items nuevos pendientes (no guardados en Firestore)
+  const [pendingNewItem, setPendingNewItem] = useState<PendingNewItem | null>(
+    null
+  );
+
   // Set initial selected tab when collections load
   if (!selectedTab && collections.length > 0) {
     setSelectedTab(collections[0].id);
@@ -70,29 +87,77 @@ export default function CollectionsPage() {
     setShowAddCollection(false);
   };
 
-  const handleAddItem = async (collectionId: string) => {
-    await addItem(collectionId, {
-      title: "Nueva Sección",
-      type: null,
-      brand: null,
-      is_completed: false,
+  // Crea un item local pendiente (no guardado en Firestore)
+  const handleStartNewItem = (collectionId: string) => {
+    setPendingNewItem({
+      collectionId,
+      formData: {
+        title: "",
+        properties: [{ key: "", value: "" }],
+      },
     });
+  };
+
+  // Guarda el item pendiente en Firestore
+  const handleSaveNewItem = async () => {
+    if (!pendingNewItem) return;
+
+    const { collectionId, formData } = pendingNewItem;
+
+    // Validar título
+    if (!formData.title?.trim()) {
+      return;
+    }
+
+    // Validar que haya al menos una propiedad completa
+    const validProperties = (formData.properties || []).filter(
+      (p) => p.key.trim() && p.value.trim()
+    );
+
+    if (validProperties.length === 0) {
+      return;
+    }
+
+    await addItem(collectionId, {
+      title: formData.title.trim(),
+      properties: validProperties,
+    });
+
+    setPendingNewItem(null);
+  };
+
+  // Cancela la creación del item pendiente
+  const handleCancelNewItem = () => {
+    setPendingNewItem(null);
   };
 
   const handleStartEdit = (item: MaintenanceItem) => {
     setEditingItem(item.id);
     setEditFormData({
       title: item.title,
-      type: item.type,
-      brand: item.brand,
-      is_completed: item.is_completed,
+      properties: item.properties || [],
     });
+    // Expandir el item al empezar a editar
+    setExpandedSections((prev) => new Set([...prev, item.id]));
   };
 
   const handleSaveEdit = async (itemId: string, collectionId: string) => {
+    // Validar título
     if (!editFormData.title?.trim()) return;
 
-    await updateItem(itemId, collectionId, editFormData);
+    // Validar que haya al menos una propiedad completa
+    const validProperties = (editFormData.properties || []).filter(
+      (p) => p.key.trim() && p.value.trim()
+    );
+
+    if (validProperties.length === 0) {
+      return;
+    }
+
+    await updateItem(itemId, collectionId, {
+      title: editFormData.title.trim(),
+      properties: validProperties,
+    });
     setEditingItem(null);
     setEditFormData({});
   };
@@ -100,14 +165,6 @@ export default function CollectionsPage() {
   const handleCancelEdit = () => {
     setEditingItem(null);
     setEditFormData({});
-  };
-
-  const handleToggleCompleted = async (
-    itemId: string,
-    collectionId: string,
-    currentStatus: boolean
-  ) => {
-    await updateItem(itemId, collectionId, { is_completed: !currentStatus });
   };
 
   const handleDelete = async () => {
@@ -134,6 +191,9 @@ export default function CollectionsPage() {
   };
 
   const toggleSection = (itemId: string) => {
+    // No permitir toggle si el item está siendo editado
+    if (editingItem === itemId) return;
+
     const newExpanded = new Set(expandedSections);
     if (newExpanded.has(itemId)) {
       newExpanded.delete(itemId);
@@ -160,6 +220,11 @@ export default function CollectionsPage() {
     (c: { id: string }) => c.id === selectedTab
   );
 
+  // Verificar si hay un item pendiente para la colección seleccionada
+  const hasPendingItemForSelectedCollection = Boolean(
+    pendingNewItem && pendingNewItem.collectionId === selectedCollection?.id
+  );
+
   return (
     <div className="p-4">
       <h2 className="mb-4 text-xl font-semibold">Colecciones</h2>
@@ -173,12 +238,14 @@ export default function CollectionsPage() {
               (collection: Collection & { items: MaintenanceItem[] }) => (
                 <Button
                   key={collection.id}
-                  variant={
-                    selectedTab === collection.id ? "default" : "outline"
-                  }
+                  variant="outline"
                   size="sm"
                   onClick={() => setSelectedTab(collection.id)}
-                  className="shrink-0"
+                  className={`shrink-0 ${
+                    selectedTab === collection.id
+                      ? "border-primary bg-primary/10"
+                      : ""
+                  }`}
                 >
                   {collection.name}
                 </Button>
@@ -194,32 +261,6 @@ export default function CollectionsPage() {
             </Button>
           </div>
 
-          {showAddCollection && (
-            <Card className="mb-4">
-              <CardContent className="p-4">
-                <div className="flex gap-2">
-                  <Input
-                    placeholder="Nombre de colección"
-                    value={newCollection}
-                    onChange={(e) => setNewCollection(e.target.value)}
-                    onKeyDown={(e) => {
-                      if (e.key === "Enter") handleAddCollection();
-                    }}
-                  />
-                  <Button onClick={handleAddCollection}>Agregar</Button>
-                  <Button
-                    variant="outline"
-                    onClick={() => {
-                      setShowAddCollection(false);
-                      setNewCollection("");
-                    }}
-                  >
-                    Cancelar
-                  </Button>
-                </div>
-              </CardContent>
-            </Card>
-          )}
 
           {selectedCollection ? (
             <div className="space-y-4">
@@ -238,58 +279,74 @@ export default function CollectionsPage() {
                 Eliminar Colección
               </Button>
 
-              <Card>
-                <CardContent className="p-4">
-                  <Button
-                    variant="outline"
-                    size="sm"
-                    onClick={() => handleAddItem(selectedCollection.id)}
-                    className="mb-4 w-full gap-2"
-                  >
-                    <Plus className="h-4 w-4" />
-                    Agregar Sección
-                  </Button>
+              <Button
+                variant="outline"
+                size="sm"
+                onClick={() => handleStartNewItem(selectedCollection.id)}
+                className="mb-4 w-full gap-2"
+                disabled={hasPendingItemForSelectedCollection}
+              >
+                <Plus className="h-4 w-4" />
+                Agregar Sección
+              </Button>
 
-                  {selectedCollection.items.length > 0 ? (
-                    <div className="space-y-3">
-                      {selectedCollection.items.map((item: MaintenanceItem) => (
-                        <CollectionItemCard
-                          key={item.id}
-                          item={item}
-                          isExpanded={expandedSections.has(item.id)}
-                          isEditing={editingItem === item.id}
-                          editFormData={editFormData}
-                          onToggleExpand={() => toggleSection(item.id)}
-                          onStartEdit={() => handleStartEdit(item)}
-                          onCancelEdit={handleCancelEdit}
-                          onEditFormChange={setEditFormData}
-                          onSaveEdit={() =>
-                            handleSaveEdit(item.id, selectedCollection.id)
-                          }
-                          onDelete={() =>
-                            setDeleteDialog({
-                              type: "item",
-                              id: item.id,
-                              collectionId: selectedCollection.id,
-                            })
-                          }
-                          onToggleCompleted={() =>
-                            handleToggleCompleted(
-                              item.id,
-                              selectedCollection.id,
-                              item.is_completed
-                            )
-                          }
-                        />
-                      ))}
-                    </div>
-                  ) : (
-                    <p className="text-center text-sm text-muted-foreground">
-                      No hay secciones. Agrega una para comenzar.
-                    </p>
+              <div className="space-y-3">
+                {/* Item pendiente (nuevo, no guardado) */}
+                {pendingNewItem &&
+                  pendingNewItem.collectionId === selectedCollection.id && (
+                    <CollectionItemCard
+                      item={null}
+                      isExpanded={true}
+                      isEditing={false}
+                      editFormData={pendingNewItem.formData}
+                      onToggleExpand={() => {}}
+                      onStartEdit={() => {}}
+                      onCancelEdit={handleCancelNewItem}
+                      onEditFormChange={(data) =>
+                        setPendingNewItem({
+                          ...pendingNewItem,
+                          formData: data,
+                        })
+                      }
+                      onSaveEdit={handleSaveNewItem}
+                      onDelete={handleCancelNewItem}
+                      isNewItem={true}
+                    />
                   )}
-                </CardContent>
-              </Card>
+
+                {/* Items existentes */}
+                {selectedCollection.items.length > 0 ? (
+                  selectedCollection.items.map((item: MaintenanceItem) => (
+                    <CollectionItemCard
+                      key={item.id}
+                      item={item}
+                      isExpanded={expandedSections.has(item.id)}
+                      isEditing={editingItem === item.id}
+                      editFormData={
+                        editingItem === item.id ? editFormData : {}
+                      }
+                      onToggleExpand={() => toggleSection(item.id)}
+                      onStartEdit={() => handleStartEdit(item)}
+                      onCancelEdit={handleCancelEdit}
+                      onEditFormChange={setEditFormData}
+                      onSaveEdit={() =>
+                        handleSaveEdit(item.id, selectedCollection.id)
+                      }
+                      onDelete={() =>
+                        setDeleteDialog({
+                          type: "item",
+                          id: item.id,
+                          collectionId: selectedCollection.id,
+                        })
+                      }
+                    />
+                  ))
+                ) : !hasPendingItemForSelectedCollection ? (
+                  <p className="text-center text-sm text-muted-foreground">
+                    No hay secciones. Agrega una para comenzar.
+                  </p>
+                ) : null}
+              </div>
             </div>
           ) : (
             <Card>
@@ -301,6 +358,41 @@ export default function CollectionsPage() {
           )}
         </>
       )}
+
+      <Dialog
+        open={showAddCollection}
+        onOpenChange={(open) => {
+          setShowAddCollection(open);
+          if (!open) setNewCollection("");
+        }}
+      >
+        <DialogContent>
+          <DialogHeader>
+            <DialogTitle>Nueva Colección</DialogTitle>
+          </DialogHeader>
+          <Input
+            placeholder="Nombre de colección"
+            value={newCollection}
+            onChange={(e) => setNewCollection(e.target.value)}
+            onKeyDown={(e) => {
+              if (e.key === "Enter") handleAddCollection();
+            }}
+            autoFocus
+          />
+          <DialogFooter>
+            <Button
+              variant="outline"
+              onClick={() => {
+                setShowAddCollection(false);
+                setNewCollection("");
+              }}
+            >
+              Cancelar
+            </Button>
+            <Button onClick={handleAddCollection}>Agregar</Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
 
       <AlertDialog
         open={!!deleteDialog}

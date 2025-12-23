@@ -15,12 +15,15 @@ export interface Collection {
   created_at: string;
 }
 
+export interface SectionProperty {
+  key: string;
+  value: string;
+}
+
 export interface MaintenanceItem {
   id: string;
   title: string;
-  type: string | null;
-  brand: string | null;
-  is_completed: boolean;
+  properties: SectionProperty[];
   created_at: string;
 }
 

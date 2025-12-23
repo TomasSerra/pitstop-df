@@ -2,18 +2,32 @@
 
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import { ChevronDown, ChevronRight, Check, Pencil, Trash2, X } from "lucide-react";
-import { MaintenanceItem } from "@/lib/types";
+import {
+  ChevronDown,
+  ChevronRight,
+  Check,
+  Pencil,
+  Trash2,
+  X,
+  Plus,
+} from "lucide-react";
+import { MaintenanceItem, SectionProperty } from "@/lib/types";
+import {
+  Table,
+  TableBody,
+  TableCell,
+  TableHead,
+  TableHeader,
+  TableRow,
+} from "@/components/ui/table";
 
 export interface CollectionItemEditFormData {
   title?: string;
-  type?: string | null;
-  brand?: string | null;
-  is_completed?: boolean;
+  properties?: SectionProperty[];
 }
 
 interface CollectionItemCardProps {
-  item: MaintenanceItem;
+  item: MaintenanceItem | null;
   isExpanded: boolean;
   isEditing: boolean;
   editFormData: CollectionItemEditFormData;
@@ -23,7 +37,7 @@ interface CollectionItemCardProps {
   onEditFormChange: (data: CollectionItemEditFormData) => void;
   onSaveEdit: () => void;
   onDelete: () => void;
-  onToggleCompleted: () => void;
+  isNewItem?: boolean;
 }
 
 export function CollectionItemCard({
@@ -37,64 +51,158 @@ export function CollectionItemCard({
   onEditFormChange,
   onSaveEdit,
   onDelete,
-  onToggleCompleted,
+  isNewItem = false,
 }: CollectionItemCardProps) {
+  const isEditMode = isEditing || isNewItem;
+  const canCollapse = !isEditMode;
+
+  const handleToggleExpand = () => {
+    if (canCollapse) {
+      onToggleExpand();
+    }
+  };
+
+  const handlePropertyChange = (
+    index: number,
+    field: "key" | "value",
+    newValue: string
+  ) => {
+    const currentProperties = editFormData.properties || [];
+    const updatedProperties = [...currentProperties];
+    updatedProperties[index] = {
+      ...updatedProperties[index],
+      [field]: newValue,
+    };
+    onEditFormChange({ ...editFormData, properties: updatedProperties });
+  };
+
+  const handleAddRow = () => {
+    const currentProperties = editFormData.properties || [];
+    onEditFormChange({
+      ...editFormData,
+      properties: [...currentProperties, { key: "", value: "" }],
+    });
+  };
+
+  const handleRemoveRow = (index: number) => {
+    const currentProperties = editFormData.properties || [];
+    if (currentProperties.length <= 1) return;
+    const updatedProperties = currentProperties.filter((_, i) => i !== index);
+    onEditFormChange({ ...editFormData, properties: updatedProperties });
+  };
+
+  const displayTitle = isEditMode
+    ? editFormData.title || ""
+    : item?.title || "";
+  const displayProperties = isEditMode
+    ? editFormData.properties || []
+    : item?.properties || [];
+
   return (
-    <div className="rounded-lg border border-border p-3">
-      <div className="flex items-center justify-between">
-        <button
-          onClick={onToggleExpand}
-          className="flex flex-1 items-center gap-2"
-        >
-          {isExpanded ? (
-            <ChevronDown className="h-5 w-5" />
+    <div className="rounded-lg border border-border bg-card">
+      <div
+        className={`flex items-center justify-between p-3 ${
+          canCollapse ? "cursor-pointer" : ""
+        }`}
+        onClick={handleToggleExpand}
+      >
+        <div className="flex flex-1 items-center gap-2">
+          {isExpanded || isEditMode ? (
+            <ChevronDown
+              className={`h-5 w-5 ${!canCollapse ? "text-muted-foreground" : ""}`}
+            />
           ) : (
             <ChevronRight className="h-5 w-5" />
           )}
-          <span
-            className={`font-medium ${
-              item.is_completed ? "line-through text-muted-foreground" : ""
-            }`}
-          >
-            {item.title}
-          </span>
-        </button>
-        <div className="flex items-center gap-2">
-          <button onClick={onStartEdit} disabled={isEditing}>
-            <Pencil className="h-4 w-4 text-muted-foreground" />
-          </button>
-          <button onClick={onDelete}>
-            <Trash2 className="h-4 w-4 text-destructive" />
-          </button>
+          {isEditMode ? (
+            <Input
+              placeholder="Nombre de la sección"
+              value={editFormData.title || ""}
+              onChange={(e) =>
+                onEditFormChange({ ...editFormData, title: e.target.value })
+              }
+              onClick={(e) => e.stopPropagation()}
+              className="max-w-xs"
+              autoFocus={isNewItem}
+            />
+          ) : (
+            <span className="font-medium">{displayTitle}</span>
+          )}
         </div>
+        {!isEditMode && (
+          <div className="flex items-center gap-2" onClick={(e) => e.stopPropagation()}>
+            <button
+              onClick={onStartEdit}
+              className="rounded p-1 hover:bg-muted"
+            >
+              <Pencil className="h-4 w-4 text-muted-foreground" />
+            </button>
+            <button onClick={onDelete} className="rounded p-1 hover:bg-muted">
+              <Trash2 className="h-4 w-4 text-destructive" />
+            </button>
+          </div>
+        )}
       </div>
 
-      {isExpanded && (
-        <div className="mt-3 space-y-2 pl-7">
-          {isEditing ? (
+      {(isExpanded || isEditMode) && (
+        <div className="border-t border-border p-3">
+          {isEditMode ? (
             <div className="space-y-3">
-              <Input
-                placeholder="Título"
-                value={editFormData.title || ""}
-                onChange={(e) =>
-                  onEditFormChange({ ...editFormData, title: e.target.value })
-                }
-              />
-              <Input
-                placeholder="Tipo"
-                value={editFormData.type || ""}
-                onChange={(e) =>
-                  onEditFormChange({ ...editFormData, type: e.target.value })
-                }
-              />
-              <Input
-                placeholder="Marca"
-                value={editFormData.brand || ""}
-                onChange={(e) =>
-                  onEditFormChange({ ...editFormData, brand: e.target.value })
-                }
-              />
-              <div className="flex gap-2">
+              <Table>
+                <TableHeader>
+                  <TableRow>
+                    <TableHead className="w-[40%]">Campo</TableHead>
+                    <TableHead className="w-[40%]">Valor</TableHead>
+                    <TableHead className="w-[20%]"></TableHead>
+                  </TableRow>
+                </TableHeader>
+                <TableBody>
+                  {(editFormData.properties || []).map((prop, index) => (
+                    <TableRow key={index}>
+                      <TableCell className="p-2">
+                        <Input
+                          placeholder="Ej: Tipo"
+                          value={prop.key}
+                          onChange={(e) =>
+                            handlePropertyChange(index, "key", e.target.value)
+                          }
+                        />
+                      </TableCell>
+                      <TableCell className="p-2">
+                        <Input
+                          placeholder="Ej: 5W-30"
+                          value={prop.value}
+                          onChange={(e) =>
+                            handlePropertyChange(index, "value", e.target.value)
+                          }
+                        />
+                      </TableCell>
+                      <TableCell className="p-2">
+                        <Button
+                          variant="ghost"
+                          size="icon"
+                          onClick={() => handleRemoveRow(index)}
+                          disabled={(editFormData.properties || []).length <= 1}
+                        >
+                          <Trash2 className="h-4 w-4 text-muted-foreground" />
+                        </Button>
+                      </TableCell>
+                    </TableRow>
+                  ))}
+                </TableBody>
+              </Table>
+
+              <Button
+                variant="outline"
+                size="sm"
+                onClick={handleAddRow}
+                className="w-full gap-2"
+              >
+                <Plus className="h-4 w-4" />
+                Agregar fila
+              </Button>
+
+              <div className="flex gap-2 pt-2">
                 <Button size="sm" onClick={onSaveEdit} className="gap-1">
                   <Check className="h-4 w-4" />
                   Guardar
@@ -111,27 +219,31 @@ export function CollectionItemCard({
               </div>
             </div>
           ) : (
-            <div className="space-y-1 text-sm">
-              {item.type && (
-                <p>
-                  <span className="text-muted-foreground">Tipo:</span>{" "}
-                  {item.type}
+            <div>
+              {displayProperties.length > 0 ? (
+                <Table>
+                  <TableHeader>
+                    <TableRow>
+                      <TableHead className="w-[40%]">Campo</TableHead>
+                      <TableHead className="w-[60%]">Valor</TableHead>
+                    </TableRow>
+                  </TableHeader>
+                  <TableBody>
+                    {displayProperties.map((prop, index) => (
+                      <TableRow key={index}>
+                        <TableCell className="text-muted-foreground">
+                          {prop.key}
+                        </TableCell>
+                        <TableCell>{prop.value}</TableCell>
+                      </TableRow>
+                    ))}
+                  </TableBody>
+                </Table>
+              ) : (
+                <p className="text-center text-sm text-muted-foreground">
+                  Sin propiedades definidas
                 </p>
               )}
-              {item.brand && (
-                <p>
-                  <span className="text-muted-foreground">Marca:</span>{" "}
-                  {item.brand}
-                </p>
-              )}
-              <Button
-                size="sm"
-                variant={item.is_completed ? "default" : "outline"}
-                onClick={onToggleCompleted}
-                className="mt-2"
-              >
-                {item.is_completed ? "Completado" : "Marcar como completado"}
-              </Button>
             </div>
           )}
         </div>

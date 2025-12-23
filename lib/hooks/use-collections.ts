@@ -14,7 +14,7 @@ import {
 } from 'firebase/firestore';
 import { db } from "@/lib/firebase/config";
 import { useAuth } from "@/lib/firebase/auth-context";
-import { Collection, MaintenanceItem } from "@/lib/types";
+import { Collection, MaintenanceItem, SectionProperty } from "@/lib/types";
 import { queryKeys } from '@/lib/query-keys';
 
 /**
@@ -146,16 +146,14 @@ export function useCollections(carId: string | undefined) {
 
   // Mutation: Add new item to collection
   const addItemMutation = useMutation({
-    mutationFn: async (newItem: { collectionId: string; title: string; type: string | null; brand: string | null; is_completed: boolean }) => {
+    mutationFn: async (newItem: { collectionId: string; title: string; properties: SectionProperty[] }) => {
       if (!user || !carId) throw new Error('User or car not found');
 
       const docRef = await addDoc(
         collection(db, 'users', user.uid, 'cars', carId, 'collections', newItem.collectionId, 'items'),
         {
           title: newItem.title,
-          type: newItem.type,
-          brand: newItem.brand,
-          is_completed: newItem.is_completed,
+          properties: newItem.properties,
           created_at: serverTimestamp(),
         }
       );
@@ -223,9 +221,9 @@ export function useCollections(carId: string | undefined) {
     isDeletingCollection: deleteCollectionMutation.isPending,
 
     // Item mutations
-    addItem: (collectionId: string, item: { title: string; type: string | null; brand: string | null; is_completed: boolean }) =>
+    addItem: (collectionId: string, item: { title: string; properties: SectionProperty[] }) =>
       addItemMutation.mutate({ collectionId, ...item }),
-    addItemAsync: (collectionId: string, item: { title: string; type: string | null; brand: string | null; is_completed: boolean }) =>
+    addItemAsync: (collectionId: string, item: { title: string; properties: SectionProperty[] }) =>
       addItemMutation.mutateAsync({ collectionId, ...item }),
     isAddingItem: addItemMutation.isPending,
 
