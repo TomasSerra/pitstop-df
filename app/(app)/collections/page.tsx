@@ -3,7 +3,13 @@
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
-import { Plus, Trash2 } from "lucide-react";
+import { Plus, Trash2, MoreVertical, Pencil } from "lucide-react";
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuTrigger,
+} from "@/components/ui/dropdown-menu";
 import { useCar } from "@/lib/hooks/use-car";
 import { useCollections } from "@/lib/hooks/use-collections";
 import { useState } from "react";
@@ -45,6 +51,7 @@ export default function CollectionsPage() {
     isLoading,
     addCollection,
     deleteCollection,
+    updateCollection,
     addItem,
     updateItem,
     deleteItem,
@@ -60,6 +67,7 @@ export default function CollectionsPage() {
   );
   const [newCollection, setNewCollection] = useState("");
   const [showAddCollection, setShowAddCollection] = useState(false);
+  const [showEditCollection, setShowEditCollection] = useState(false);
   const [deleteDialog, setDeleteDialog] = useState<{
     type: "collection" | "item";
     id: string;
@@ -85,6 +93,22 @@ export default function CollectionsPage() {
 
     setNewCollection("");
     setShowAddCollection(false);
+  };
+
+  const handleEditCollection = async () => {
+    if (!selectedCollection || !newCollection.trim()) return;
+
+    await updateCollection(selectedCollection.id, { name: newCollection.trim() });
+
+    setNewCollection("");
+    setShowEditCollection(false);
+  };
+
+  const handleOpenEditCollection = () => {
+    if (selectedCollection) {
+      setNewCollection(selectedCollection.name);
+      setShowEditCollection(true);
+    }
   };
 
   // Crea un item local pendiente (no guardado en Firestore)
@@ -226,14 +250,51 @@ export default function CollectionsPage() {
   );
 
   return (
-    <div className="p-4">
-      <h2 className="mb-4 text-xl font-semibold">Colecciones</h2>
+    <div className="p-4 pr-0">
+      <div className="flex items-center justify-between mb-4 pr-4">
+        <h2 className="text-xl font-semibold">Colecciones</h2>
+        {selectedCollection && (
+          <DropdownMenu>
+            <DropdownMenuTrigger asChild>
+              <Button variant="ghost" size="icon" className="h-8 w-8">
+                <MoreVertical className="h-4 w-4" />
+              </Button>
+            </DropdownMenuTrigger>
+            <DropdownMenuContent align="end">
+              <DropdownMenuItem onClick={handleOpenEditCollection}>
+                <Pencil className="h-4 w-4 mr-2" />
+                Editar
+              </DropdownMenuItem>
+              <DropdownMenuItem
+                className="text-destructive focus:text-destructive"
+                onClick={() =>
+                  setDeleteDialog({
+                    type: "collection",
+                    id: selectedCollection.id,
+                  })
+                }
+              >
+                <Trash2 className="h-4 w-4 mr-2" />
+                Eliminar
+              </DropdownMenuItem>
+            </DropdownMenuContent>
+          </DropdownMenu>
+        )}
+      </div>
 
       {isLoading ? (
         <LoadingSkeletonCards count={1} height="h-20" />
       ) : (
         <>
-          <div className="mb-4 flex gap-2 overflow-x-auto pb-2">
+          <div className="mb-4 flex gap-2 overflow-x-auto pb-2 pl-0">
+            <Button
+              size="sm"
+              onClick={() => setShowAddCollection(true)}
+              className="shrink-0 gap-2"
+            >
+              <Plus className="h-4 w-4" />
+              Agregar
+            </Button>
             {collections.map(
               (collection: Collection & { items: MaintenanceItem[] }) => (
                 <Button
@@ -251,34 +312,11 @@ export default function CollectionsPage() {
                 </Button>
               )
             )}
-            <Button
-              size="sm"
-              onClick={() => setShowAddCollection(true)}
-              className="shrink-0 gap-2"
-            >
-              <Plus className="h-4 w-4" />
-              Agregar
-            </Button>
           </div>
 
 
           {selectedCollection ? (
-            <div className="space-y-4">
-              <Button
-                variant="outline"
-                size="sm"
-                onClick={() =>
-                  setDeleteDialog({
-                    type: "collection",
-                    id: selectedCollection.id,
-                  })
-                }
-                className="gap-2 text-destructive"
-              >
-                <Trash2 className="h-4 w-4" />
-                Eliminar Colección
-              </Button>
-
+            <div className="space-y-4 pr-4">
               <Button
                 variant="outline"
                 size="sm"
@@ -390,6 +428,41 @@ export default function CollectionsPage() {
               Cancelar
             </Button>
             <Button onClick={handleAddCollection}>Agregar</Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+
+      <Dialog
+        open={showEditCollection}
+        onOpenChange={(open) => {
+          setShowEditCollection(open);
+          if (!open) setNewCollection("");
+        }}
+      >
+        <DialogContent>
+          <DialogHeader>
+            <DialogTitle>Editar Colección</DialogTitle>
+          </DialogHeader>
+          <Input
+            placeholder="Nombre de colección"
+            value={newCollection}
+            onChange={(e) => setNewCollection(e.target.value)}
+            onKeyDown={(e) => {
+              if (e.key === "Enter") handleEditCollection();
+            }}
+            autoFocus
+          />
+          <DialogFooter>
+            <Button
+              variant="outline"
+              onClick={() => {
+                setShowEditCollection(false);
+                setNewCollection("");
+              }}
+            >
+              Cancelar
+            </Button>
+            <Button onClick={handleEditCollection}>Guardar</Button>
           </DialogFooter>
         </DialogContent>
       </Dialog>

@@ -5,7 +5,7 @@ import { Button } from "@/components/ui/button";
 import { ChevronLeft, ChevronRight } from "lucide-react";
 import { useCar } from "@/lib/hooks/use-car";
 import { useMaintenanceRecords } from "@/lib/hooks/use-maintenance-records";
-import { useState } from "react";
+import { useState, useMemo } from "react";
 import { MaintenanceRecord } from "@/lib/types";
 import {
   Dialog,
@@ -19,6 +19,13 @@ import { EmptyStateCard } from "@/components/empty-state-card";
 import { CalendarDayCell } from "@/components/calendar-day-cell";
 import { StatusLegend } from "@/components/status-legend";
 import { DateMaintenanceList } from "@/components/date-maintenance-list";
+import { MaintenanceSortSelect } from "@/components/maintenance-sort-select";
+import { MaintenanceRecordCard } from "@/components/maintenance-record-card";
+import {
+  sortMaintenanceRecords,
+  SortOption,
+  SortDirection,
+} from "@/lib/utils/maintenance-sort";
 import {
   format,
   startOfMonth,
@@ -50,6 +57,8 @@ export default function CalendarPage() {
   );
   const [selectedMaintenance, setSelectedMaintenance] =
     useState<MaintenanceRecord | null>(null);
+  const [sortBy, setSortBy] = useState<SortOption>("last_date");
+  const [sortDirection, setSortDirection] = useState<SortDirection>("desc");
   const router = useRouter();
 
   const getDaysInMonth = () => {
@@ -103,6 +112,16 @@ export default function CalendarPage() {
   const days = getDaysInMonth();
   const firstDayOfWeek = startOfMonth(currentMonth).getDay();
   const emptyDays = Array.from({ length: firstDayOfWeek }, (_, i) => i);
+
+  const sortedRecords = useMemo(() => {
+    if (!currentCar || !maintenance) return [];
+    return sortMaintenanceRecords(
+      maintenance,
+      sortBy,
+      currentCar.current_km,
+      sortDirection
+    );
+  }, [maintenance, sortBy, sortDirection, currentCar]);
 
   if (!currentCar) {
     return (
@@ -193,6 +212,33 @@ export default function CalendarPage() {
           <StatusLegend />
         </CardContent>
       </Card>
+
+      <div className="mt-8">
+        <div className="mb-4 flex items-center justify-between">
+          <h2 className="text-lg font-semibold">Historial</h2>
+          <MaintenanceSortSelect
+            value={sortBy}
+            direction={sortDirection}
+            onChange={setSortBy}
+            onDirectionChange={setSortDirection}
+          />
+        </div>
+        <div className="space-y-0">
+          {sortedRecords.length === 0 ? (
+            <p className="text-center text-muted-foreground py-4">
+              No hay mantenimientos registrados
+            </p>
+          ) : (
+            sortedRecords.map((record) => (
+              <MaintenanceRecordCard
+                key={record.id}
+                maintenance={record}
+                onClick={() => setSelectedMaintenance(record)}
+              />
+            ))
+          )}
+        </div>
+      </div>
 
       <Dialog open={!!selectedDate} onOpenChange={() => setSelectedDate(null)}>
         <DialogContent>

@@ -10,7 +10,14 @@ import {
   Trash2,
   X,
   Plus,
+  MoreVertical,
 } from "lucide-react";
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuTrigger,
+} from "@/components/ui/dropdown-menu";
 import { MaintenanceItem, SectionProperty } from "@/lib/types";
 import {
   Table,
@@ -130,16 +137,27 @@ export function CollectionItemCard({
           )}
         </div>
         {!isEditMode && (
-          <div className="flex items-center gap-2" onClick={(e) => e.stopPropagation()}>
-            <button
-              onClick={onStartEdit}
-              className="rounded p-1 hover:bg-muted"
-            >
-              <Pencil className="h-4 w-4 text-muted-foreground" />
-            </button>
-            <button onClick={onDelete} className="rounded p-1 hover:bg-muted">
-              <Trash2 className="h-4 w-4 text-destructive" />
-            </button>
+          <div onClick={(e) => e.stopPropagation()}>
+            <DropdownMenu>
+              <DropdownMenuTrigger asChild>
+                <Button variant="ghost" size="icon" className="h-8 w-8">
+                  <MoreVertical className="h-4 w-4" />
+                </Button>
+              </DropdownMenuTrigger>
+              <DropdownMenuContent align="end">
+                <DropdownMenuItem onClick={onStartEdit}>
+                  <Pencil className="h-4 w-4 mr-2" />
+                  Editar
+                </DropdownMenuItem>
+                <DropdownMenuItem
+                  className="text-destructive focus:text-destructive"
+                  onClick={onDelete}
+                >
+                  <Trash2 className="h-4 w-4 mr-2" />
+                  Eliminar
+                </DropdownMenuItem>
+              </DropdownMenuContent>
+            </DropdownMenu>
           </div>
         )}
       </div>

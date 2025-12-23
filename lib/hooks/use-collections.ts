@@ -144,6 +144,21 @@ export function useCollections(carId: string | undefined) {
     },
   });
 
+  // Mutation: Update collection
+  const updateCollectionMutation = useMutation({
+    mutationFn: async ({ collectionId, updates }: { collectionId: string; updates: { name: string } }) => {
+      if (!user || !carId) throw new Error('User or car not found');
+
+      const collRef = doc(db, 'users', user.uid, 'cars', carId, 'collections', collectionId);
+      await updateDoc(collRef, updates);
+
+      return { id: collectionId };
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: queryKeys.collections.all });
+    },
+  });
+
   // Mutation: Add new item to collection
   const addItemMutation = useMutation({
     mutationFn: async (newItem: { collectionId: string; title: string; properties: SectionProperty[] }) => {
@@ -219,6 +234,10 @@ export function useCollections(carId: string | undefined) {
     deleteCollection: (collectionId: string) =>
       deleteCollectionMutation.mutate(collectionId),
     isDeletingCollection: deleteCollectionMutation.isPending,
+
+    updateCollection: (collectionId: string, updates: { name: string }) =>
+      updateCollectionMutation.mutate({ collectionId, updates }),
+    isUpdatingCollection: updateCollectionMutation.isPending,
 
     // Item mutations
     addItem: (collectionId: string, item: { title: string; properties: SectionProperty[] }) =>
