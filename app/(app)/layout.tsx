@@ -9,7 +9,7 @@ export default function AppLayout({
   return (
     <div className="min-h-svh bg-background">
       <AppHeader />
-      <main className="mx-auto max-w-lg pb-20">{children}</main>
+      <main className="mx-auto max-w-lg pb-20 mb-[env(safe-area-inset-bottom)]">{children}</main>
       <BottomNav />
     </div>
   );
