@@ -3,7 +3,8 @@
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
-import { Plus, Trash2, MoreVertical, Pencil } from "lucide-react";
+import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import { Plus, Trash2, MoreVertical, Pencil, Notebook, ShoppingBag } from "lucide-react";
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -38,6 +39,7 @@ import {
   CollectionItemCard,
   CollectionItemEditFormData,
 } from "@/components/collection-item-card";
+import { WishlistTabContent } from "@/components/wishlist-tab-content";
 
 interface PendingNewItem {
   collectionId: string;
@@ -251,42 +253,55 @@ export default function CollectionsPage() {
 
   return (
     <div className="p-4 pr-0">
-      <div className="flex items-center justify-between mb-4 pr-4">
-        <h2 className="text-xl font-semibold">Colecciones</h2>
-        {selectedCollection && (
-          <DropdownMenu>
-            <DropdownMenuTrigger asChild>
-              <Button variant="ghost" size="icon" className="h-8 w-8">
-                <MoreVertical className="h-4 w-4" />
-              </Button>
-            </DropdownMenuTrigger>
-            <DropdownMenuContent align="end">
-              <DropdownMenuItem onClick={handleOpenEditCollection}>
-                <Pencil className="h-4 w-4 mr-2" />
-                Editar
-              </DropdownMenuItem>
-              <DropdownMenuItem
-                className="text-destructive focus:text-destructive"
-                onClick={() =>
-                  setDeleteDialog({
-                    type: "collection",
-                    id: selectedCollection.id,
-                  })
-                }
-              >
-                <Trash2 className="h-4 w-4 mr-2" />
-                Eliminar
-              </DropdownMenuItem>
-            </DropdownMenuContent>
-          </DropdownMenu>
-        )}
-      </div>
+      <Tabs defaultValue="collections" className="w-full">
+        <TabsList className="grid grid-cols-2 mb-4 mr-4">
+          <TabsTrigger value="collections" className="gap-2">
+            <Notebook className="h-4 w-4" />
+            Colecciones
+          </TabsTrigger>
+          <TabsTrigger value="wishlist" className="gap-2">
+            <ShoppingBag className="h-4 w-4" />
+            Wishlist
+          </TabsTrigger>
+        </TabsList>
 
-      {isLoading ? (
+        <TabsContent value="collections">
+          <div className="flex items-center justify-between mb-4 pr-4">
+            <h2 className="text-xl font-semibold">Colecciones</h2>
+            {selectedCollection && (
+              <DropdownMenu>
+                <DropdownMenuTrigger asChild>
+                  <Button variant="ghost" size="icon" className="h-8 w-8">
+                    <MoreVertical className="h-4 w-4" />
+                  </Button>
+                </DropdownMenuTrigger>
+                <DropdownMenuContent align="end">
+                  <DropdownMenuItem onClick={handleOpenEditCollection}>
+                    <Pencil className="h-4 w-4 mr-2" />
+                    Editar
+                  </DropdownMenuItem>
+                  <DropdownMenuItem
+                    className="text-destructive focus:text-destructive"
+                    onClick={() =>
+                      setDeleteDialog({
+                        type: "collection",
+                        id: selectedCollection.id,
+                      })
+                    }
+                  >
+                    <Trash2 className="h-4 w-4 mr-2" />
+                    Eliminar
+                  </DropdownMenuItem>
+                </DropdownMenuContent>
+              </DropdownMenu>
+            )}
+          </div>
+
+          {isLoading ? (
         <LoadingSkeletonCards count={1} height="h-20" />
       ) : (
         <>
-          <div className="mb-4 flex gap-2 overflow-x-auto pb-2 pl-0">
+          <div className="mb-4 flex gap-2 pr-4">
             <Button
               size="sm"
               onClick={() => setShowAddCollection(true)}
@@ -295,23 +310,25 @@ export default function CollectionsPage() {
               <Plus className="h-4 w-4" />
               Agregar
             </Button>
-            {collections.map(
-              (collection: Collection & { items: MaintenanceItem[] }) => (
-                <Button
-                  key={collection.id}
-                  variant="outline"
-                  size="sm"
-                  onClick={() => setSelectedTab(collection.id)}
-                  className={`shrink-0 ${
-                    selectedTab === collection.id
-                      ? "border-primary bg-primary/10"
-                      : ""
-                  }`}
-                >
-                  {collection.name}
-                </Button>
-              )
-            )}
+            <div className="flex gap-2 overflow-x-auto pb-2">
+              {collections.map(
+                (collection: Collection & { items: MaintenanceItem[] }) => (
+                  <Button
+                    key={collection.id}
+                    variant="outline"
+                    size="sm"
+                    onClick={() => setSelectedTab(collection.id)}
+                    className={`shrink-0 ${
+                      selectedTab === collection.id
+                        ? "border-primary bg-primary/10"
+                        : ""
+                    }`}
+                  >
+                    {collection.name}
+                  </Button>
+                )
+              )}
+            </div>
           </div>
 
 
@@ -396,6 +413,23 @@ export default function CollectionsPage() {
           )}
         </>
       )}
+        </TabsContent>
+
+        <TabsContent value="wishlist">
+          {currentCar ? (
+            <WishlistTabContent carId={currentCar.id} />
+          ) : (
+            <EmptyStateCard
+              title="No tienes autos registrados"
+              description="Ve a Perfil para agregar tu primer auto"
+              action={{
+                label: "Agregar auto",
+                onClick: () => router.push("/profile"),
+              }}
+            />
+          )}
+        </TabsContent>
+      </Tabs>
 
       <Dialog
         open={showAddCollection}

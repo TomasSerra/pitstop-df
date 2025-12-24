@@ -50,4 +50,20 @@ export const queryKeys = {
     list: (collectionId: string) => [...queryKeys.maintenanceItems.lists(), collectionId] as const,
     detail: (itemId: string) => [...queryKeys.maintenanceItems.all, 'detail', itemId] as const,
   },
+
+  // Wishlist sections
+  wishlistSections: {
+    all: ['wishlistSections'] as const,
+    lists: () => [...queryKeys.wishlistSections.all, 'list'] as const,
+    list: (carId: string) => [...queryKeys.wishlistSections.lists(), carId] as const,
+    detail: (sectionId: string) => [...queryKeys.wishlistSections.all, 'detail', sectionId] as const,
+  },
+
+  // Wishlist products (products within sections)
+  wishlistProducts: {
+    all: ['wishlistProducts'] as const,
+    lists: () => [...queryKeys.wishlistProducts.all, 'list'] as const,
+    list: (sectionId: string) => [...queryKeys.wishlistProducts.lists(), sectionId] as const,
+    detail: (productId: string) => [...queryKeys.wishlistProducts.all, 'detail', productId] as const,
+  },
 } as const;

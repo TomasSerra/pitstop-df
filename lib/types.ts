@@ -66,3 +66,19 @@ export interface UpcomingMaintenance extends MaintenanceRecord {
   km_remaining: number | null;
   days_remaining: number | null;
 }
+
+// Wishlist types
+export interface WishlistSection {
+  id: string;
+  name: string;
+  created_at: string;
+}
+
+export interface WishlistProduct {
+  id: string;
+  title: string;
+  description: string | null;
+  link: string | null;
+  price: number | null;
+  created_at: string;
+}
