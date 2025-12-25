@@ -22,8 +22,10 @@ import {
   sortMaintenanceRecords,
 } from "@/lib/utils/maintenance-sort";
 import { useRouter } from "next/navigation";
+import { useAuth } from "@/lib/firebase/auth-context";
 
 export default function HomePage() {
+  const { loading: authLoading } = useAuth();
   const { currentCar, isLoading: isCarLoading } = useCar();
   const { settings } = useUserSettings();
   const { activeRecords, upcomingMaintenance, isLoading } =
@@ -49,7 +51,7 @@ export default function HomePage() {
     );
   }, [activeRecords, sortBy, sortDirection, currentCar]);
 
-  if (isCarLoading || isLoading) {
+  if (authLoading || isCarLoading || isLoading) {
     return (
       <div className="p-4">
         <LoadingSkeletonCards count={5} height="h-20" />

@@ -39,6 +39,8 @@ import {
 } from "date-fns";
 import { es } from "date-fns/locale";
 import { useRouter } from "next/navigation";
+import { useAuth } from "@/lib/firebase/auth-context";
+import { LoadingSkeletonCards } from "@/components/loading-skeleton-cards";
 
 interface DateWithMaintenance {
   date: Date;
@@ -47,7 +49,8 @@ interface DateWithMaintenance {
 }
 
 export default function CalendarPage() {
-  const { currentCar } = useCar();
+  const { loading: authLoading } = useAuth();
+  const { currentCar, isLoading: isCarLoading } = useCar();
   const { records: maintenance, isLoading } = useMaintenanceRecords(
     currentCar?.id
   );
@@ -122,6 +125,14 @@ export default function CalendarPage() {
       sortDirection
     );
   }, [maintenance, sortBy, sortDirection, currentCar]);
+
+  if (authLoading || isCarLoading) {
+    return (
+      <div className="p-4">
+        <LoadingSkeletonCards count={5} height="h-20" />
+      </div>
+    );
+  }
 
   if (!currentCar) {
     return (

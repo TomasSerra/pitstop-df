@@ -16,7 +16,7 @@ export function AppHeader() {
 
   if (isLoading) {
     return (
-      <header className="sticky top-0 z-40 border-b border-border bg-background pt-[env(safe-area-inset-top)]">
+      <header className="z-40 border-b border-border bg-background pt-[env(safe-area-inset-top)]">
         <div className="mx-auto flex h-16 max-w-lg items-center justify-between px-4">
           <h1 className="text-2xl font-bold text-primary">PitStop</h1>
           <div className="h-9 w-32 animate-pulse rounded-md bg-muted" />
@@ -26,7 +26,7 @@ export function AppHeader() {
   }
 
   return (
-    <header className="sticky top-0 z-40 border-b border-border bg-background pt-[env(safe-area-inset-top)]">
+    <header className="z-40 border-b border-border bg-background pt-[env(safe-area-inset-top)]">
       <div className="mx-auto flex h-16 max-w-lg items-center justify-between px-4">
         <h1 className="text-2xl font-bold text-primary">PitStop</h1>
         

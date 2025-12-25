@@ -7,9 +7,11 @@ export default function AppLayout({
   children: React.ReactNode;
 }) {
   return (
-    <div className="min-h-svh bg-background">
+    <div className="flex h-svh flex-col bg-background">
       <AppHeader />
-      <main className="mx-auto max-w-lg pb-20 mb-[env(safe-area-inset-bottom)]">{children}</main>
+      <main className="flex-1 overflow-auto">
+        <div className="mx-auto max-w-lg pb-4">{children}</div>
+      </main>
       <BottomNav />
     </div>
   );

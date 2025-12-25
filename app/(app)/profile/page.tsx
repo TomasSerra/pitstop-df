@@ -15,12 +15,13 @@ import { EditCarDialog } from "@/components/edit-car-dialog";
 import { CarListItem } from "@/components/car-list-item";
 import { AlertSettingsCard } from "@/components/alert-settings-card";
 import { EmptyStateCard } from "@/components/empty-state-card";
+import { LoadingSkeletonCards } from "@/components/loading-skeleton-cards";
 import { Car } from "@/lib/types";
 
 export default function ProfilePage() {
   const router = useRouter();
-  const { user } = useAuth();
-  const { currentCar, cars, setCurrentCar, refreshCars } = useCar();
+  const { user, loading: authLoading } = useAuth();
+  const { currentCar, cars, setCurrentCar, refreshCars, isLoading: isCarLoading } = useCar();
   const { settings, updateSettings, isUpdating } = useUserSettings();
   const [showAddCar, setShowAddCar] = useState(false);
   const [editingCar, setEditingCar] = useState<Car | null>(null);
@@ -60,6 +61,14 @@ export default function ProfilePage() {
       console.error("[v0] Error logging out:", error);
     }
   };
+
+  if (authLoading || isCarLoading) {
+    return (
+      <div className="p-4">
+        <LoadingSkeletonCards count={5} height="h-20" />
+      </div>
+    );
+  }
 
   return (
     <div className="p-4 pb-24">

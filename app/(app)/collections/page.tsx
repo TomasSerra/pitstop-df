@@ -33,6 +33,7 @@ import {
   DialogTitle,
 } from "@/components/ui/dialog";
 import { useRouter } from "next/navigation";
+import { useAuth } from "@/lib/firebase/auth-context";
 import { EmptyStateCard } from "@/components/empty-state-card";
 import { LoadingSkeletonCards } from "@/components/loading-skeleton-cards";
 import {
@@ -47,7 +48,8 @@ interface PendingNewItem {
 }
 
 export default function CollectionsPage() {
-  const { currentCar } = useCar();
+  const { loading: authLoading } = useAuth();
+  const { currentCar, isLoading: isCarLoading } = useCar();
   const {
     collections,
     isLoading,
@@ -228,6 +230,14 @@ export default function CollectionsPage() {
     }
     setExpandedSections(newExpanded);
   };
+
+  if (authLoading || isCarLoading) {
+    return (
+      <div className="p-4">
+        <LoadingSkeletonCards count={5} height="h-20" />
+      </div>
+    );
+  }
 
   if (!currentCar) {
     return (
