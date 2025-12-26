@@ -1,7 +1,7 @@
 "use client";
 
 import { Card, CardContent } from "@/components/ui/card";
-import { AlertCircle } from "lucide-react";
+import { AlertCircle, Gauge, Clock } from "lucide-react";
 import { UpcomingMaintenance } from "@/lib/types";
 import {
   formatRemainingTime,
@@ -56,7 +56,10 @@ export function UpcomingMaintenanceCard({
             <div className="mt-3 grid grid-cols-2 gap-4">
               {maintenance.km_remaining !== null && (
                 <div>
-                  <p className="text-xs text-muted-foreground">Km restantes</p>
+                  <p className="flex items-center gap-1 text-xs text-muted-foreground">
+                    <Gauge className="h-3 w-3" />
+                    Km restantes
+                  </p>
                   <p
                     className={`text-lg font-semibold ${
                       isCriticalOrOverdue ? "text-destructive" : ""
@@ -73,7 +76,8 @@ export function UpcomingMaintenanceCard({
               )}
               {maintenance.days_remaining !== null && (
                 <div>
-                  <p className="text-xs text-muted-foreground">
+                  <p className="flex items-center gap-1 text-xs text-muted-foreground">
+                    <Clock className="h-3 w-3" />
                     Tiempo restante
                   </p>
                   <p

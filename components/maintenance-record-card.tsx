@@ -4,6 +4,7 @@ import { Card, CardContent } from "@/components/ui/card";
 import { MaintenanceRecord } from "@/lib/types";
 import { format, parseISO } from "date-fns";
 import { es } from "date-fns/locale";
+import { Gauge, Calendar, Repeat } from "lucide-react";
 
 interface MaintenanceRecordCardProps {
   maintenance: MaintenanceRecord;
@@ -21,40 +22,55 @@ export function MaintenanceRecordCard({
     >
       <CardContent>
         <div className="flex items-start justify-between">
-          <div>
-            <h3 className="font-medium">{maintenance.maintenance_type}</h3>
-            {maintenance.km_at_service !== null && (
-              <p className="mt-1 text-sm text-muted-foreground">
-                Último: {maintenance.km_at_service.toLocaleString()} km
+          <h3 className="font-medium">{maintenance.maintenance_type}</h3>
+          {maintenance.interval_km && (
+            <p className="flex items-center gap-1 text-xs text-muted-foreground">
+              <Repeat className="h-3 w-3" />
+              {maintenance.interval_km.toLocaleString()} km
+            </p>
+          )}
+        </div>
+        <div className="mt-3 grid grid-cols-2 gap-4">
+          {(maintenance.km_at_service !== null || maintenance.service_date) && (
+            <div>
+              <p className="flex items-center gap-1 text-xs text-muted-foreground">
+                <Gauge className="h-3 w-3" />
+                Último
               </p>
-            )}
-            {(maintenance.next_service_km || maintenance.next_service_date) && (
-              <p className="text-sm text-muted-foreground">
-                Próximo:{" "}
-                {maintenance.next_service_km
-                  ? `${maintenance.next_service_km.toLocaleString()} km`
-                  : ""}
-                {maintenance.next_service_km &&
-                  maintenance.next_service_date &&
-                  " "}
-                {maintenance.next_service_date && (
-                  <>
-                    {maintenance.next_service_km ? "(" : ""}
-                    {format(
-                      parseISO(maintenance.next_service_date),
-                      "d MMM yyyy",
-                      { locale: es }
-                    )}
-                    {maintenance.next_service_km ? ")" : ""}
-                  </>
-                )}
+              {maintenance.km_at_service !== null && (
+                <p className="text-sm font-medium">
+                  {maintenance.km_at_service.toLocaleString()} km
+                </p>
+              )}
+              {maintenance.service_date && (
+                <p className="text-xs text-muted-foreground">
+                  {format(parseISO(maintenance.service_date), "d MMM yyyy", {
+                    locale: es,
+                  })}
+                </p>
+              )}
+            </div>
+          )}
+          {(maintenance.next_service_km || maintenance.next_service_date) && (
+            <div>
+              <p className="flex items-center gap-1 text-xs text-muted-foreground">
+                <Calendar className="h-3 w-3" />
+                Próximo
               </p>
-            )}
-          </div>
-          <p className="text-xs text-muted-foreground">
-            {maintenance.interval_km &&
-              `Cada ${maintenance.interval_km.toLocaleString()} km`}
-          </p>
+              {maintenance.next_service_km && (
+                <p className="text-sm font-medium">
+                  {maintenance.next_service_km.toLocaleString()} km
+                </p>
+              )}
+              {maintenance.next_service_date && (
+                <p className="text-xs text-muted-foreground">
+                  {format(parseISO(maintenance.next_service_date), "d MMM yyyy", {
+                    locale: es,
+                  })}
+                </p>
+              )}
+            </div>
+          )}
         </div>
       </CardContent>
     </Card>
