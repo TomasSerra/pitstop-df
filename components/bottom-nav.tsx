@@ -27,7 +27,7 @@ export function BottomNav() {
               key={item.href}
               href={item.href}
               className={cn(
-                "flex w-full flex-col items-center justify-center gap-1 transition-colors",
+                "flex w-full flex-col items-center justify-center gap-1 rounded-lg py-2 transition-colors active:bg-accent",
                 isActive ? "text-primary" : "text-muted-foreground"
               )}
             >

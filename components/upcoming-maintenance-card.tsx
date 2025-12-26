@@ -30,7 +30,7 @@ export function UpcomingMaintenanceCard({
 
   return (
     <Card
-      className={`cursor-pointer transition-colors hover:bg-accent/50 ${
+      className={`cursor-pointer transition-colors hover:bg-accent/50 active:bg-accent/70 ${
         isCriticalOrOverdue ? "border-destructive" : ""
       }`}
       onClick={onClick}

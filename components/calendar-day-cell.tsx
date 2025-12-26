@@ -28,7 +28,7 @@ export function CalendarDayCell({
         relative aspect-square rounded-lg p-1 text-sm transition-colors
         ${!isCurrentMonth ? "text-muted-foreground/50" : ""}
         ${isToday ? "ring-2 ring-primary" : ""}
-        ${hasMaintenance ? "cursor-pointer hover:bg-accent" : ""}
+        ${hasMaintenance ? "cursor-pointer hover:bg-accent active:bg-accent/80" : ""}
       `}
     >
       <span className="block">{format(date, "d")}</span>

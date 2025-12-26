@@ -53,14 +53,14 @@ export function FabMenu({ onAddService, onScheduleMaintenance }: FabMenuProps) {
       >
         <button
           onClick={handleScheduleMaintenance}
-          className="flex items-center gap-3 whitespace-nowrap rounded-lg bg-card px-4 py-3 text-sm font-medium shadow-lg ring-1 ring-border transition-colors hover:bg-accent"
+          className="flex items-center gap-3 whitespace-nowrap rounded-lg bg-card px-4 py-3 text-sm font-medium shadow-lg ring-1 ring-border transition-colors hover:bg-accent active:bg-accent/80"
         >
           <CalendarClock className="h-5 w-5 text-primary" />
           <span>Programar próximo</span>
         </button>
         <button
           onClick={handleAddService}
-          className="flex items-center gap-3 whitespace-nowrap rounded-lg bg-card px-4 py-3 text-sm font-medium shadow-lg ring-1 ring-border transition-colors hover:bg-accent"
+          className="flex items-center gap-3 whitespace-nowrap rounded-lg bg-card px-4 py-3 text-sm font-medium shadow-lg ring-1 ring-border transition-colors hover:bg-accent active:bg-accent/80"
         >
           <ClipboardCheck className="h-5 w-5 text-primary" />
           <span>Registrar servicio</span>

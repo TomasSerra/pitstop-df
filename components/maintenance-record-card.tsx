@@ -17,7 +17,7 @@ export function MaintenanceRecordCard({
 }: MaintenanceRecordCardProps) {
   return (
     <Card
-      className="cursor-pointer shadow-none border-b border-t-0 border-x-0 -mx-4 rounded-none transition-colors hover:bg-accent/50"
+      className="cursor-pointer shadow-none border-b border-t-0 border-x-0 -mx-4 rounded-none transition-colors hover:bg-accent/50 active:bg-accent/70"
       onClick={onClick}
     >
       <CardContent>

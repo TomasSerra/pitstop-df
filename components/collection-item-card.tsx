@@ -108,8 +108,8 @@ export function CollectionItemCard({
   return (
     <div className="rounded-lg border border-border bg-card">
       <div
-        className={`flex items-center justify-between p-3 ${
-          canCollapse ? "cursor-pointer" : ""
+        className={`flex items-center justify-between p-3 transition-colors ${
+          canCollapse ? "cursor-pointer active:bg-accent/50" : ""
         }`}
         onClick={handleToggleExpand}
       >
