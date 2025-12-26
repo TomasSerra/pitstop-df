@@ -17,7 +17,7 @@ export function BottomNav() {
 
   return (
     <nav className="z-50 border-t border-border bg-background">
-      <div className="mx-auto flex h-20 max-w-lg items-start pt-4 justify-between">
+      <div className="mx-auto flex h-14 max-w-lg items-center justify-between px-4">
         {navItems.map((item) => {
           const isActive = pathname === item.href;
           const Icon = item.icon;
