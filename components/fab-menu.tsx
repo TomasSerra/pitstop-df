@@ -45,7 +45,7 @@ export function FabMenu({ onAddService, onScheduleMaintenance }: FabMenuProps) {
     <div ref={menuRef} className="relative">
       {/* Menu options */}
       <div
-        className={`absolute bottom-full right-0 mb-2 flex flex-col gap-2 transition-all duration-200 ${
+        className={`absolute bottom-full right-0 mb-3 flex flex-col gap-2 transition-all duration-200 ${
           isOpen
             ? "translate-y-0 opacity-100"
             : "pointer-events-none translate-y-2 opacity-0"
@@ -53,14 +53,14 @@ export function FabMenu({ onAddService, onScheduleMaintenance }: FabMenuProps) {
       >
         <button
           onClick={handleScheduleMaintenance}
-          className="flex items-center gap-3 whitespace-nowrap rounded-lg bg-card px-4 py-3 text-sm font-medium shadow-lg ring-1 ring-border transition-colors hover:bg-accent active:bg-accent/80"
+          className="flex items-center gap-3 whitespace-nowrap rounded-2xl px-5 py-3.5 text-sm font-medium liquid-glass liquid-glass-hover transition-all active:scale-95"
         >
           <CalendarClock className="h-5 w-5 text-primary" />
           <span>Programar próximo</span>
         </button>
         <button
           onClick={handleAddService}
-          className="flex items-center gap-3 whitespace-nowrap rounded-lg bg-card px-4 py-3 text-sm font-medium shadow-lg ring-1 ring-border transition-colors hover:bg-accent active:bg-accent/80"
+          className="flex items-center gap-3 whitespace-nowrap rounded-2xl px-5 py-3.5 text-sm font-medium liquid-glass liquid-glass-hover transition-all active:scale-95"
         >
           <ClipboardCheck className="h-5 w-5 text-primary" />
           <span>Registrar servicio</span>
@@ -73,7 +73,7 @@ export function FabMenu({ onAddService, onScheduleMaintenance }: FabMenuProps) {
         variant={isOpen ? "outline" : "default"}
         onClick={() => setIsOpen(!isOpen)}
         className={cn(
-          "gap-2 transition-transform duration-200",
+          "gap-2 rounded-full px-5 transition-all duration-200 active:scale-95",
           isOpen && "border-primary text-primary"
         )}
       >
