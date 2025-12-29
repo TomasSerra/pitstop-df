@@ -44,7 +44,7 @@ function DialogOverlay({
     <DialogPrimitive.Overlay
       data-slot="dialog-overlay"
       className={cn(
-        "data-[state=open]:animate-in data-[state=closed]:animate-out data-[state=closed]:fade-out-0 data-[state=open]:fade-in-0 fixed inset-0 z-50 bg-black/50",
+        "data-[state=open]:animate-in data-[state=closed]:animate-out data-[state=closed]:fade-out-0 data-[state=open]:fade-in-0 fixed inset-0 z-50 bg-black/20",
         className
       )}
       {...props}
@@ -78,21 +78,21 @@ function DialogContent({
         {showCloseButton && (
           <DialogPrimitive.Close
             data-slot="dialog-close"
-            className="ring-offset-background absolute top-6 left-6 rounded-xl p-3 transition-all hover:bg-accent/50 active:scale-[1.1] focus:ring-2 focus:ring-offset-2 focus:outline-hidden disabled:pointer-events-none [&_svg]:pointer-events-none [&_svg]:shrink-0 [&_svg:not([class*='size-'])]:size-4 bg-muted/70"
+            className="absolute h-12 w-12 top-4 left-4 rounded-full flex items-center justify-center transition-all hover:bg-muted/80 active:bg-muted/90 focus:ring-2 focus:ring-offset-2 focus:outline-hidden disabled:pointer-events-none [&_svg]:pointer-events-none [&_svg]:shrink-0 [&_svg:not([class*='size-'])]:size-4 bg-muted active:scale-[1.1]"
           >
-            <X size={24} />
+            <X className="size-6" />
           </DialogPrimitive.Close>
         )}
         {options && (
-          <div className="absolute top-6 right-6">
+          <div className="absolute top-4 right-4">
             <DropdownMenu>
               <DropdownMenuTrigger asChild>
                 <Button
                   variant="ghost"
                   size="icon"
-                  className="p-3 bg-muted/70 rounded-xl"
+                  className="bg-muted active:bg-muted/50 h-12 w-12 rounded-full flex items-center justify-center"
                 >
-                  <MoreVertical size={24} />
+                  <MoreVertical className="size-6" />
                 </Button>
               </DropdownMenuTrigger>
               {options}

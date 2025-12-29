@@ -4,7 +4,14 @@ import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
-import { Plus, Trash2, MoreVertical, Pencil, Notebook, ShoppingBag } from "lucide-react";
+import {
+  Plus,
+  Trash2,
+  MoreVertical,
+  Pencil,
+  Notebook,
+  ShoppingBag,
+} from "lucide-react";
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -102,7 +109,9 @@ export default function CollectionsPage() {
   const handleEditCollection = async () => {
     if (!selectedCollection || !newCollection.trim()) return;
 
-    await updateCollection(selectedCollection.id, { name: newCollection.trim() });
+    await updateCollection(selectedCollection.id, {
+      name: newCollection.trim(),
+    });
 
     setNewCollection("");
     setShowEditCollection(false);
@@ -276,7 +285,7 @@ export default function CollectionsPage() {
         </TabsList>
 
         <TabsContent value="collections">
-          <div className="flex items-center justify-between mb-4 pr-4">
+          <div className="flex items-center justify-between mb-2 pr-4">
             <h2 className="text-xl font-semibold">Colecciones</h2>
             {selectedCollection && (
               <DropdownMenu>
@@ -308,121 +317,120 @@ export default function CollectionsPage() {
           </div>
 
           {isLoading ? (
-        <LoadingSkeletonCards count={1} height="h-20" />
-      ) : (
-        <>
-          <div className="mb-4 flex gap-2 pr-4">
-            <Button
-              size="sm"
-              onClick={() => setShowAddCollection(true)}
-              className="shrink-0 gap-2"
-            >
-              <Plus className="h-4 w-4" />
-              Agregar
-            </Button>
-            <div className="flex gap-2 overflow-x-auto pb-2">
-              {collections.map(
-                (collection: Collection & { items: MaintenanceItem[] }) => (
+            <LoadingSkeletonCards count={1} height="h-20" />
+          ) : (
+            <>
+              <div className="mb-4 flex gap-2 pr-4">
+                <Button
+                  size="sm"
+                  onClick={() => setShowAddCollection(true)}
+                  className="shrink-0 gap-2 mt-2"
+                >
+                  <Plus className="h-4 w-4" />
+                  Agregar
+                </Button>
+                <div className="flex gap-2 overflow-x-auto py-2 pr-4 -mr-4">
+                  {collections.map(
+                    (collection: Collection & { items: MaintenanceItem[] }) => (
+                      <Button
+                        key={collection.id}
+                        variant="outline"
+                        size="sm"
+                        onClick={() => setSelectedTab(collection.id)}
+                        className={`shrink-0 ${
+                          selectedTab === collection.id
+                            ? "border-primary bg-primary/10"
+                            : ""
+                        }`}
+                      >
+                        {collection.name}
+                      </Button>
+                    )
+                  )}
+                </div>
+              </div>
+
+              {selectedCollection ? (
+                <div className="space-y-4 pr-4">
                   <Button
-                    key={collection.id}
                     variant="outline"
                     size="sm"
-                    onClick={() => setSelectedTab(collection.id)}
-                    className={`shrink-0 ${
-                      selectedTab === collection.id
-                        ? "border-primary bg-primary/10"
-                        : ""
-                    }`}
+                    onClick={() => handleStartNewItem(selectedCollection.id)}
+                    className="mb-4 w-full gap-2"
+                    disabled={hasPendingItemForSelectedCollection}
                   >
-                    {collection.name}
+                    <Plus className="h-4 w-4" />
+                    Agregar Sección
                   </Button>
-                )
+
+                  <div className="space-y-3">
+                    {/* Item pendiente (nuevo, no guardado) */}
+                    {pendingNewItem &&
+                      pendingNewItem.collectionId === selectedCollection.id && (
+                        <CollectionItemCard
+                          item={null}
+                          isExpanded={true}
+                          isEditing={false}
+                          editFormData={pendingNewItem.formData}
+                          onToggleExpand={() => {}}
+                          onStartEdit={() => {}}
+                          onCancelEdit={handleCancelNewItem}
+                          onEditFormChange={(data) =>
+                            setPendingNewItem({
+                              ...pendingNewItem,
+                              formData: data,
+                            })
+                          }
+                          onSaveEdit={handleSaveNewItem}
+                          onDelete={handleCancelNewItem}
+                          isNewItem={true}
+                        />
+                      )}
+
+                    {/* Items existentes */}
+                    {selectedCollection.items.length > 0 ? (
+                      selectedCollection.items.map((item: MaintenanceItem) => (
+                        <CollectionItemCard
+                          key={item.id}
+                          item={item}
+                          isExpanded={expandedSections.has(item.id)}
+                          isEditing={editingItem === item.id}
+                          editFormData={
+                            editingItem === item.id ? editFormData : {}
+                          }
+                          onToggleExpand={() => toggleSection(item.id)}
+                          onStartEdit={() => handleStartEdit(item)}
+                          onCancelEdit={handleCancelEdit}
+                          onEditFormChange={setEditFormData}
+                          onSaveEdit={() =>
+                            handleSaveEdit(item.id, selectedCollection.id)
+                          }
+                          onDelete={() =>
+                            setDeleteDialog({
+                              type: "item",
+                              id: item.id,
+                              collectionId: selectedCollection.id,
+                            })
+                          }
+                        />
+                      ))
+                    ) : !hasPendingItemForSelectedCollection ? (
+                      <p className="text-center text-sm text-muted-foreground">
+                        No hay secciones. Agrega una para comenzar.
+                      </p>
+                    ) : null}
+                  </div>
+                </div>
+              ) : (
+                <Card>
+                  <EmptyStateCard
+                    title="No hay colecciones. Agrega una para comenzar."
+                    fullHeight={false}
+                  />
+                </Card>
               )}
-            </div>
-          </div>
-
-
-          {selectedCollection ? (
-            <div className="space-y-4 pr-4">
-              <Button
-                variant="outline"
-                size="sm"
-                onClick={() => handleStartNewItem(selectedCollection.id)}
-                className="mb-4 w-full gap-2"
-                disabled={hasPendingItemForSelectedCollection}
-              >
-                <Plus className="h-4 w-4" />
-                Agregar Sección
-              </Button>
-
-              <div className="space-y-3">
-                {/* Item pendiente (nuevo, no guardado) */}
-                {pendingNewItem &&
-                  pendingNewItem.collectionId === selectedCollection.id && (
-                    <CollectionItemCard
-                      item={null}
-                      isExpanded={true}
-                      isEditing={false}
-                      editFormData={pendingNewItem.formData}
-                      onToggleExpand={() => {}}
-                      onStartEdit={() => {}}
-                      onCancelEdit={handleCancelNewItem}
-                      onEditFormChange={(data) =>
-                        setPendingNewItem({
-                          ...pendingNewItem,
-                          formData: data,
-                        })
-                      }
-                      onSaveEdit={handleSaveNewItem}
-                      onDelete={handleCancelNewItem}
-                      isNewItem={true}
-                    />
-                  )}
-
-                {/* Items existentes */}
-                {selectedCollection.items.length > 0 ? (
-                  selectedCollection.items.map((item: MaintenanceItem) => (
-                    <CollectionItemCard
-                      key={item.id}
-                      item={item}
-                      isExpanded={expandedSections.has(item.id)}
-                      isEditing={editingItem === item.id}
-                      editFormData={
-                        editingItem === item.id ? editFormData : {}
-                      }
-                      onToggleExpand={() => toggleSection(item.id)}
-                      onStartEdit={() => handleStartEdit(item)}
-                      onCancelEdit={handleCancelEdit}
-                      onEditFormChange={setEditFormData}
-                      onSaveEdit={() =>
-                        handleSaveEdit(item.id, selectedCollection.id)
-                      }
-                      onDelete={() =>
-                        setDeleteDialog({
-                          type: "item",
-                          id: item.id,
-                          collectionId: selectedCollection.id,
-                        })
-                      }
-                    />
-                  ))
-                ) : !hasPendingItemForSelectedCollection ? (
-                  <p className="text-center text-sm text-muted-foreground">
-                    No hay secciones. Agrega una para comenzar.
-                  </p>
-                ) : null}
-              </div>
-            </div>
-          ) : (
-            <Card>
-              <EmptyStateCard
-                title="No hay colecciones. Agrega una para comenzar."
-                fullHeight={false}
-              />
-            </Card>
+            </>
           )}
-        </>
-      )}
         </TabsContent>
 
         <TabsContent value="wishlist">

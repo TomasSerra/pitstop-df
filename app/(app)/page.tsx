@@ -133,7 +133,7 @@ export default function HomePage() {
             </div>
 
             {sortedRecords.length > 0 ? (
-              <div className="space-y-3">
+              <div>
                 {sortedRecords.map((maintenance: MaintenanceRecord) => (
                   <MaintenanceRecordCard
                     key={maintenance.id}

@@ -130,7 +130,9 @@ export function WishlistTabContent({ carId }: WishlistTabContentProps) {
       return;
     }
 
-    const priceValue = formData.price?.trim() ? parseFloat(formData.price) : null;
+    const priceValue = formData.price?.trim()
+      ? parseFloat(formData.price)
+      : null;
 
     await addProduct(sectionId, {
       title: formData.title.trim(),
@@ -160,7 +162,9 @@ export function WishlistTabContent({ carId }: WishlistTabContentProps) {
   const handleSaveEdit = async (productId: string, sectionId: string) => {
     if (!editFormData.title?.trim()) return;
 
-    const priceValue = editFormData.price?.trim() ? parseFloat(editFormData.price) : null;
+    const priceValue = editFormData.price?.trim()
+      ? parseFloat(editFormData.price)
+      : null;
 
     await updateProduct(productId, sectionId, {
       title: editFormData.title.trim(),
@@ -221,7 +225,7 @@ export function WishlistTabContent({ carId }: WishlistTabContentProps) {
 
   return (
     <>
-      <div className="flex items-center justify-between mb-4 pr-4">
+      <div className="flex items-center justify-between mb-2 pr-4">
         <h2 className="text-xl font-semibold">Wishlist</h2>
         {selectedSection && (
           <DropdownMenu>
@@ -260,14 +264,16 @@ export function WishlistTabContent({ carId }: WishlistTabContentProps) {
             <Button
               size="sm"
               onClick={() => setShowAddSection(true)}
-              className="shrink-0 gap-2"
+              className="shrink-0 gap-2 mt-2"
             >
               <Plus className="h-4 w-4" />
               Agregar
             </Button>
-            <div className="flex gap-2 overflow-x-auto pb-2">
+            <div className="flex gap-2 overflow-x-auto py-2 pr-4 -mr-4">
               {sections.map(
-                (section: WishlistSection & { products: WishlistProduct[] }) => (
+                (
+                  section: WishlistSection & { products: WishlistProduct[] }
+                ) => (
                   <Button
                     key={section.id}
                     variant="outline"
