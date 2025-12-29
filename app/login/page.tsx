@@ -1,34 +1,40 @@
-"use client"
+"use client";
 
-import type React from "react"
+import type React from "react";
 
-import { signInWithEmailAndPassword } from "firebase/auth"
-import { auth } from "@/lib/firebase/config"
-import { Button } from "@/components/ui/button"
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card"
-import { Input } from "@/components/ui/input"
-import { Label } from "@/components/ui/label"
-import Link from "next/link"
-import { useRouter } from "next/navigation"
-import { useState } from "react"
+import { signInWithEmailAndPassword } from "firebase/auth";
+import { auth } from "@/lib/firebase/config";
+import { Button } from "@/components/ui/button";
+import {
+  Card,
+  CardContent,
+  CardDescription,
+  CardHeader,
+  CardTitle,
+} from "@/components/ui/card";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
+import Link from "next/link";
+import { useRouter } from "next/navigation";
+import { useState } from "react";
 
 export default function LoginPage() {
-  const [email, setEmail] = useState("")
-  const [password, setPassword] = useState("")
-  const [error, setError] = useState<string | null>(null)
-  const [isLoading, setIsLoading] = useState(false)
-  const router = useRouter()
+  const [email, setEmail] = useState("");
+  const [password, setPassword] = useState("");
+  const [error, setError] = useState<string | null>(null);
+  const [isLoading, setIsLoading] = useState(false);
+  const router = useRouter();
 
   const handleLogin = async (e: React.FormEvent) => {
-    e.preventDefault()
-    setIsLoading(true)
-    setError(null)
+    e.preventDefault();
+    setIsLoading(true);
+    setError(null);
 
     try {
-      await signInWithEmailAndPassword(auth, email, password)
-      router.push("/")
+      await signInWithEmailAndPassword(auth, email, password);
+      router.push("/");
     } catch (error: unknown) {
-      const firebaseError = error as { code?: string; message?: string }
+      const firebaseError = error as { code?: string; message?: string };
       // Mapear errores de Firebase a mensajes en español
       const errorMessages: Record<string, string> = {
         "auth/user-not-found": "Usuario no encontrado",
@@ -36,23 +42,31 @@ export default function LoginPage() {
         "auth/invalid-email": "Email inválido",
         "auth/invalid-credential": "Credenciales inválidas",
         "auth/too-many-requests": "Demasiados intentos. Intenta más tarde",
-      }
-      setError(errorMessages[firebaseError.code || ""] || firebaseError.message || "Error al iniciar sesión")
-      setIsLoading(false)
+      };
+      setError(
+        errorMessages[firebaseError.code || ""] ||
+          firebaseError.message ||
+          "Error al iniciar sesión"
+      );
+      setIsLoading(false);
     }
-  }
+  };
 
   return (
-    <div className="flex min-h-svh w-full items-center justify-center bg-background p-6">
+    <div className="flex h-dvh w-full items-center justify-center bg-background p-6">
       <div className="w-full max-w-sm">
         <div className="mb-8 text-center">
           <h1 className="text-4xl font-bold text-primary">PitStop</h1>
-          <p className="mt-2 text-sm text-muted-foreground">Tu asistente de mantenimiento automotriz</p>
+          <p className="mt-2 text-sm text-muted-foreground">
+            Tu asistente de mantenimiento automotriz
+          </p>
         </div>
         <Card>
           <CardHeader>
             <CardTitle className="text-2xl">Iniciar Sesión</CardTitle>
-            <CardDescription>Ingresa tu email y contraseña para acceder</CardDescription>
+            <CardDescription>
+              Ingresa tu email y contraseña para acceder
+            </CardDescription>
           </CardHeader>
           <CardContent>
             <form onSubmit={handleLogin}>
@@ -85,7 +99,10 @@ export default function LoginPage() {
               </div>
               <div className="mt-4 text-center text-sm">
                 ¿No tienes cuenta?{" "}
-                <Link href="/register" className="text-primary underline underline-offset-4">
+                <Link
+                  href="/register"
+                  className="text-primary underline underline-offset-4"
+                >
                   Regístrate
                 </Link>
               </div>
@@ -94,5 +111,5 @@ export default function LoginPage() {
         </Card>
       </div>
     </div>
-  )
+  );
 }

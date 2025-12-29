@@ -21,7 +21,13 @@ import { Car } from "@/lib/types";
 export default function ProfilePage() {
   const router = useRouter();
   const { user, loading: authLoading } = useAuth();
-  const { currentCar, cars, setCurrentCar, refreshCars, isLoading: isCarLoading } = useCar();
+  const {
+    currentCar,
+    cars,
+    setCurrentCar,
+    refreshCars,
+    isLoading: isCarLoading,
+  } = useCar();
   const { settings, updateSettings, isUpdating } = useUserSettings();
   const [showAddCar, setShowAddCar] = useState(false);
   const [editingCar, setEditingCar] = useState<Car | null>(null);
@@ -71,7 +77,7 @@ export default function ProfilePage() {
   }
 
   return (
-    <div className="p-4 pb-24">
+    <div className="p-4">
       <h2 className="mb-6 text-xl font-semibold">Perfil</h2>
 
       <Card className="mb-6">

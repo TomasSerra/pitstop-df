@@ -16,8 +16,8 @@ export function BottomNav() {
   const pathname = usePathname();
 
   return (
-    <nav className="z-50 liquid-glass rounded-t-3xl pb-[env(safe-area-inset-bottom)]">
-      <div className="mx-auto flex h-16 max-w-lg items-center justify-between px-6">
+    <nav className="z-50 liquid-glass rounded-full py-1 w-[95%] mx-auto mb-[env(safe-area-inset-bottom)] border border-border/50 shrink-0">
+      <div className="mx-auto flex h-16 max-w-lg items-center justify-between px-2">
         {navItems.map((item) => {
           const isActive = pathname === item.href;
           const Icon = item.icon;
@@ -27,8 +27,8 @@ export function BottomNav() {
               key={item.href}
               href={item.href}
               className={cn(
-                "flex w-full flex-col items-center justify-center gap-1 rounded-2xl py-3 transition-all active:scale-95",
-                isActive ? "text-primary" : "text-muted-foreground"
+                "flex flex-1 flex-col items-center justify-center gap-1 rounded-full py-4 transition-all active:scale-95",
+                isActive ? "text-primary bg-accent/60" : "text-muted-foreground"
               )}
             >
               <Icon className="h-6 w-6" />

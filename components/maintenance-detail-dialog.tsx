@@ -28,7 +28,18 @@ import {
 import { useState } from "react";
 import { format, parseISO } from "date-fns";
 import { es } from "date-fns/locale";
-import { Pencil, Trash2, Calendar, Gauge, Clock, FileText, CheckCircle, Plus, MoreVertical, X } from "lucide-react";
+import {
+  Pencil,
+  Trash2,
+  Calendar,
+  Gauge,
+  Clock,
+  FileText,
+  CheckCircle,
+  Plus,
+  MoreVertical,
+  X,
+} from "lucide-react";
 import { useMaintenanceRecords } from "@/lib/hooks/use-maintenance-records";
 import { MaintenanceRecord } from "@/lib/types";
 import { EditMaintenanceDialog } from "@/components/edit-maintenance-dialog";
@@ -77,48 +88,30 @@ export function MaintenanceDetailDialog({
   return (
     <>
       <Dialog open={open} onOpenChange={onOpenChange}>
-        <DialogContent className="max-w-md [&>button]:hidden">
-          {/* Custom header with X on left, menu on right */}
-          <div className="flex items-center justify-between">
-            <Button
-              variant="ghost"
-              size="icon"
-              className="h-8 w-8"
-              onClick={() => onOpenChange(false)}
-            >
-              <X className="h-4 w-4" />
-              <span className="sr-only">Cerrar</span>
-            </Button>
-            <DropdownMenu>
-              <DropdownMenuTrigger asChild>
-                <Button variant="ghost" size="icon" className="h-8 w-8">
-                  <MoreVertical className="h-4 w-4" />
-                  <span className="sr-only">Más opciones</span>
-                </Button>
-              </DropdownMenuTrigger>
-              <DropdownMenuContent align="end">
-                <DropdownMenuItem onClick={() => setShowEditDialog(true)}>
-                  <Pencil className="h-4 w-4 mr-2" />
-                  Editar
-                </DropdownMenuItem>
-                <DropdownMenuItem
-                  className="text-destructive focus:text-destructive"
-                  onClick={() => setShowDeleteAlert(true)}
-                >
-                  <Trash2 className="h-4 w-4 mr-2" />
-                  Eliminar
-                </DropdownMenuItem>
-              </DropdownMenuContent>
-            </DropdownMenu>
-          </div>
-
+        <DialogContent
+          className="max-w-md"
+          showCloseButton={true}
+          options={
+            <DropdownMenuContent align="end">
+              <DropdownMenuItem onClick={() => setShowEditDialog(true)}>
+                <Pencil className="h-4 w-4 mr-2" />
+                Editar
+              </DropdownMenuItem>
+              <DropdownMenuItem
+                className="text-destructive focus:text-destructive"
+                onClick={() => setShowDeleteAlert(true)}
+              >
+                <Trash2 className="h-4 w-4 mr-2" />
+                Eliminar
+              </DropdownMenuItem>
+            </DropdownMenuContent>
+          }
+        >
           <DialogHeader className="text-left">
             <DialogTitle className="text-xl">
               {record.maintenance_type}
             </DialogTitle>
-            <DialogDescription>
-              Detalle del mantenimiento registrado
-            </DialogDescription>
+            <DialogDescription>Detalle del mantenimiento</DialogDescription>
           </DialogHeader>
 
           <div className="space-y-4 py-4">
@@ -167,7 +160,7 @@ export function MaintenanceDetailDialog({
 
             {/* Next Service */}
             {(record.next_service_km || record.next_service_date) && (
-              <div className="rounded-lg bg-muted p-3">
+              <div className="rounded-sm bg-muted p-3">
                 <p className="text-sm font-medium mb-2">Próximo servicio</p>
                 <div className="space-y-1 text-sm text-muted-foreground">
                   {record.next_service_km && (

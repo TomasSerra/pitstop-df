@@ -25,7 +25,7 @@ export function DateMaintenanceList({
             {completed.map((m) => (
               <button
                 key={m.id}
-                className="w-full rounded-lg border border-border p-3 text-left transition-colors hover:bg-accent"
+                className="w-full rounded-md bg-white/50 p-3 text-left transition-colors hover:bg-accent"
                 onClick={() => onSelectMaintenance(m)}
               >
                 <p className="font-medium">{m.maintenance_type}</p>
@@ -35,7 +35,9 @@ export function DateMaintenanceList({
                   </p>
                 )}
                 {m.notes && (
-                  <p className="mt-1 text-sm text-muted-foreground">{m.notes}</p>
+                  <p className="mt-1 text-sm text-muted-foreground">
+                    {m.notes}
+                  </p>
                 )}
               </button>
             ))}
@@ -55,10 +57,10 @@ export function DateMaintenanceList({
               return (
                 <button
                   key={m.id}
-                  className={`w-full rounded-lg border p-3 text-left transition-colors hover:bg-accent ${
+                  className={`w-full rounded-md bg-white/50 p-3 text-left transition-colors hover:bg-accent ${
                     isOverdue
                       ? "border-destructive bg-destructive/5"
-                      : "border-border"
+                      : "border-white/50"
                   }`}
                   onClick={() => onSelectMaintenance(m)}
                 >

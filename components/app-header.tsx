@@ -1,6 +1,6 @@
 "use client";
 
-import { ChevronDown } from 'lucide-react';
+import { ChevronDown } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import {
   DropdownMenu,
@@ -16,7 +16,7 @@ export function AppHeader() {
 
   if (isLoading) {
     return (
-      <header className="z-40 liquid-glass rounded-b-2xl pt-[env(safe-area-inset-top)]">
+      <header className="z-40 liquid-glass pt-[env(safe-area-inset-top)]">
         <div className="mx-auto flex h-16 max-w-lg items-center justify-between px-4">
           <h1 className="text-2xl font-bold text-primary">PitStop</h1>
           <div className="h-9 w-32 animate-pulse rounded-xl bg-muted" />
@@ -26,10 +26,10 @@ export function AppHeader() {
   }
 
   return (
-    <header className="z-40 liquid-glass rounded-b-2xl pt-[env(safe-area-inset-top)]">
+    <header className="z-40 liquid-glass pt-[env(safe-area-inset-top)]">
       <div className="mx-auto flex h-16 max-w-lg items-center justify-between px-4">
         <h1 className="text-2xl font-bold text-primary">PitStop</h1>
-        
+
         {currentCar && cars.length > 0 ? (
           <DropdownMenu>
             <DropdownMenuTrigger asChild>
@@ -38,7 +38,7 @@ export function AppHeader() {
                 <ChevronDown className="h-4 w-4" />
               </Button>
             </DropdownMenuTrigger>
-            <DropdownMenuContent align="end">
+            <DropdownMenuContent align="end" className="rounded-4xl">
               {cars.map((car: Car) => (
                 <DropdownMenuItem
                   key={car.id}
