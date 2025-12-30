@@ -11,13 +11,14 @@ import {
 import { db } from "@/lib/firebase/config";
 import { Button } from "@/components/ui/button";
 import {
-  Dialog,
-  DialogContent,
-  DialogDescription,
-  DialogFooter,
-  DialogHeader,
-  DialogTitle,
-} from "@/components/ui/dialog";
+  Drawer,
+  DrawerContent,
+  DrawerDescription,
+  DrawerFooter,
+  DrawerHeader,
+  DrawerTitle,
+  DrawerBody,
+} from "@/components/ui/drawer";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { useState } from "react";
@@ -114,16 +115,16 @@ export function EditCarDialog({ open, onOpenChange, car, userId, onSuccess }: Ed
 
   return (
     <>
-      <Dialog open={open} onOpenChange={onOpenChange}>
-        <DialogContent className="max-w-md">
-          <DialogHeader>
-            <DialogTitle>Editar Auto</DialogTitle>
-            <DialogDescription>
+      <Drawer open={open} onOpenChange={onOpenChange}>
+        <DrawerContent>
+          <DrawerHeader>
+            <DrawerTitle>Editar Auto</DrawerTitle>
+            <DrawerDescription>
               Actualiza la información de tu auto
-            </DialogDescription>
-          </DialogHeader>
+            </DrawerDescription>
+          </DrawerHeader>
           <form onSubmit={handleSubmit}>
-            <div className="space-y-4">
+            <DrawerBody className="space-y-4">
               <div className="grid gap-2">
                 <Label htmlFor="edit-name">Nombre</Label>
                 <Input
@@ -179,21 +180,11 @@ export function EditCarDialog({ open, onOpenChange, car, userId, onSuccess }: Ed
                 </div>
               </div>
               {error && <p className="text-sm text-destructive">{error}</p>}
-            </div>
-            <DialogFooter className="mt-6 flex-col gap-2 sm:flex-col">
-              <div className="flex gap-2">
-                <Button
-                  type="button"
-                  variant="outline"
-                  onClick={() => onOpenChange(false)}
-                  className="flex-1"
-                >
-                  Cancelar
-                </Button>
-                <Button type="submit" disabled={isLoading} className="flex-1">
-                  {isLoading ? "Guardando..." : "Guardar"}
-                </Button>
-              </div>
+            </DrawerBody>
+            <DrawerFooter className="flex-col gap-2">
+              <Button type="submit" disabled={isLoading} className="w-full">
+                {isLoading ? "Guardando..." : "Guardar"}
+              </Button>
               <Button
                 type="button"
                 variant="outline"
@@ -202,10 +193,10 @@ export function EditCarDialog({ open, onOpenChange, car, userId, onSuccess }: Ed
               >
                 Eliminar Auto
               </Button>
-            </DialogFooter>
+            </DrawerFooter>
           </form>
-        </DialogContent>
-      </Dialog>
+        </DrawerContent>
+      </Drawer>
 
       <AlertDialog open={showDeleteDialog} onOpenChange={setShowDeleteDialog}>
         <AlertDialogContent>

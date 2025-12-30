@@ -1,6 +1,7 @@
 "use client";
 
 import { Input } from "@/components/ui/input";
+import { DateInput } from "@/components/ui/date-input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { MaintenanceRecord } from "@/lib/types";
@@ -41,9 +42,8 @@ export function MaintenanceForm({ data, onChange, idPrefix = "" }: MaintenanceFo
       </div>
       <div className="grid gap-2">
         <Label htmlFor={`${prefix}date`}>Fecha del Servicio</Label>
-        <Input
+        <DateInput
           id={`${prefix}date`}
-          type="date"
           required
           value={data.service_date}
           onChange={(e) => onChange({ ...data, service_date: e.target.value })}

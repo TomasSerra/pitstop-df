@@ -2,13 +2,14 @@
 
 import { Button } from "@/components/ui/button";
 import {
-  Dialog,
-  DialogContent,
-  DialogDescription,
-  DialogFooter,
-  DialogHeader,
-  DialogTitle,
-} from "@/components/ui/dialog";
+  Drawer,
+  DrawerContent,
+  DrawerDescription,
+  DrawerFooter,
+  DrawerHeader,
+  DrawerTitle,
+  DrawerBody,
+} from "@/components/ui/drawer";
 import { useState, useEffect } from "react";
 import { useMaintenanceRecords } from "@/lib/hooks/use-maintenance-records";
 import {
@@ -73,38 +74,33 @@ export function AddMaintenanceDialog({
   };
 
   return (
-    <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="max-w-md">
-        <DialogHeader>
-          <DialogTitle>
+    <Drawer open={open} onOpenChange={onOpenChange}>
+      <DrawerContent>
+        <DrawerHeader>
+          <DrawerTitle>
             {prefillData ? `Nuevo: ${prefillData.maintenance_type}` : "Agregar Mantenimiento"}
-          </DialogTitle>
-          <DialogDescription>
+          </DrawerTitle>
+          <DrawerDescription>
             {prefillData
               ? "Registra el nuevo servicio con los mismos intervalos"
               : "Registra un mantenimiento realizado en tu auto"}
-          </DialogDescription>
-        </DialogHeader>
+          </DrawerDescription>
+        </DrawerHeader>
         <form onSubmit={handleSubmit}>
-          <MaintenanceForm
-            data={formData}
-            onChange={setFormData}
-            idPrefix="add"
-          />
-          <DialogFooter className="mt-6">
-            <Button
-              type="button"
-              variant="outline"
-              onClick={() => onOpenChange(false)}
-            >
-              Cancelar
-            </Button>
-            <Button type="submit" disabled={isAddingRecord}>
+          <DrawerBody>
+            <MaintenanceForm
+              data={formData}
+              onChange={setFormData}
+              idPrefix="add"
+            />
+          </DrawerBody>
+          <DrawerFooter>
+            <Button type="submit" className="w-full" disabled={isAddingRecord}>
               {isAddingRecord ? "Guardando..." : "Guardar"}
             </Button>
-          </DialogFooter>
+          </DrawerFooter>
         </form>
-      </DialogContent>
-    </Dialog>
+      </DrawerContent>
+    </Drawer>
   );
 }

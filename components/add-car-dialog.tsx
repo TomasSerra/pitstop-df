@@ -6,13 +6,14 @@ import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { queryKeys } from "@/lib/query-keys";
 import { Button } from "@/components/ui/button";
 import {
-  Dialog,
-  DialogContent,
-  DialogDescription,
-  DialogFooter,
-  DialogHeader,
-  DialogTitle,
-} from "@/components/ui/dialog";
+  Drawer,
+  DrawerContent,
+  DrawerDescription,
+  DrawerFooter,
+  DrawerHeader,
+  DrawerTitle,
+  DrawerBody,
+} from "@/components/ui/drawer";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { useState } from "react";
@@ -99,16 +100,16 @@ export function AddCarDialog({ open, onOpenChange, onSuccess }: AddCarDialogProp
   };
 
   return (
-    <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="max-w-md">
-        <DialogHeader>
-          <DialogTitle>Agregar Auto</DialogTitle>
-          <DialogDescription>
+    <Drawer open={open} onOpenChange={onOpenChange}>
+      <DrawerContent>
+        <DrawerHeader>
+          <DrawerTitle>Agregar Auto</DrawerTitle>
+          <DrawerDescription>
             Ingresa los datos de tu auto
-          </DialogDescription>
-        </DialogHeader>
+          </DrawerDescription>
+        </DrawerHeader>
         <form onSubmit={handleSubmit}>
-          <div className="space-y-4">
+          <DrawerBody className="space-y-4">
             <div className="grid gap-2">
               <Label htmlFor="name">Nombre</Label>
               <Input
@@ -164,21 +165,14 @@ export function AddCarDialog({ open, onOpenChange, onSuccess }: AddCarDialogProp
               </div>
             </div>
             {error && <p className="text-sm text-destructive">{error}</p>}
-          </div>
-          <DialogFooter className="mt-6">
-            <Button
-              type="button"
-              variant="outline"
-              onClick={() => onOpenChange(false)}
-            >
-              Cancelar
-            </Button>
-            <Button type="submit" disabled={addCarMutation.isPending}>
+          </DrawerBody>
+          <DrawerFooter>
+            <Button type="submit" className="w-full" disabled={addCarMutation.isPending}>
               {addCarMutation.isPending ? "Guardando..." : "Agregar"}
             </Button>
-          </DialogFooter>
+          </DrawerFooter>
         </form>
-      </DialogContent>
-    </Dialog>
+      </DrawerContent>
+    </Drawer>
   );
 }

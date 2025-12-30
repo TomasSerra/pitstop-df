@@ -132,8 +132,19 @@
   * {
     @apply border-border outline-ring/50;
   }
+  html {
+    height: 100%;
+  }
   body {
     @apply bg-background text-foreground;
+    min-height: 100dvh;
+  }
+}
+
+/* Fix for virtual keyboard on mobile */
+@supports (height: 100dvh) {
+  .h-vh {
+    height: 100dvh;
   }
 }
 
@@ -177,4 +188,21 @@
   .animate-press {
     animation: button-press 300ms cubic-bezier(0.34, 1.56, 0.64, 1);
   }
+}
+
+/* Normalize date input on iOS */
+input[type="date"] {
+  -webkit-appearance: none;
+  appearance: none;
+}
+
+/* Hide native calendar icon on WebKit (Chrome, Safari) */
+input[type="date"]::-webkit-calendar-picker-indicator {
+  opacity: 0;
+  position: absolute;
+  right: 0;
+  top: 0;
+  width: 100%;
+  height: 100%;
+  cursor: pointer;
 }

@@ -2,13 +2,14 @@
 
 import { Button } from "@/components/ui/button";
 import {
-  Dialog,
-  DialogContent,
-  DialogDescription,
-  DialogFooter,
-  DialogHeader,
-  DialogTitle,
-} from "@/components/ui/dialog";
+  Drawer,
+  DrawerContent,
+  DrawerDescription,
+  DrawerFooter,
+  DrawerHeader,
+  DrawerTitle,
+  DrawerBody,
+} from "@/components/ui/drawer";
 import {
   AlertDialog,
   AlertDialogAction,
@@ -38,7 +39,6 @@ import {
   CheckCircle,
   Plus,
   MoreVertical,
-  X,
 } from "lucide-react";
 import { useMaintenanceRecords } from "@/lib/hooks/use-maintenance-records";
 import { MaintenanceRecord } from "@/lib/types";
@@ -87,34 +87,42 @@ export function MaintenanceDetailDialog({
 
   return (
     <>
-      <Dialog open={open} onOpenChange={onOpenChange}>
-        <DialogContent
-          className="max-w-md"
-          showCloseButton={true}
-          options={
-            <DropdownMenuContent align="end">
-              <DropdownMenuItem onClick={() => setShowEditDialog(true)}>
-                <Pencil className="h-4 w-4 mr-2" />
-                Editar
-              </DropdownMenuItem>
-              <DropdownMenuItem
-                className="text-destructive focus:text-destructive"
-                onClick={() => setShowDeleteAlert(true)}
-              >
-                <Trash2 className="h-4 w-4 mr-2" />
-                Eliminar
-              </DropdownMenuItem>
-            </DropdownMenuContent>
-          }
-        >
-          <DialogHeader className="text-left">
-            <DialogTitle className="text-xl">
+      <Drawer open={open} onOpenChange={onOpenChange}>
+        <DrawerContent>
+          <DrawerHeader className="relative">
+            <div className="absolute right-4 top-0">
+              <DropdownMenu>
+                <DropdownMenuTrigger asChild>
+                  <Button
+                    variant="ghost"
+                    size="icon"
+                    className="h-10 w-10 rounded-full"
+                  >
+                    <MoreVertical className="size-5" />
+                  </Button>
+                </DropdownMenuTrigger>
+                <DropdownMenuContent align="end">
+                  <DropdownMenuItem onClick={() => setShowEditDialog(true)}>
+                    <Pencil className="h-4 w-4 mr-2" />
+                    Editar
+                  </DropdownMenuItem>
+                  <DropdownMenuItem
+                    className="text-destructive focus:text-destructive"
+                    onClick={() => setShowDeleteAlert(true)}
+                  >
+                    <Trash2 className="h-4 w-4 mr-2" />
+                    Eliminar
+                  </DropdownMenuItem>
+                </DropdownMenuContent>
+              </DropdownMenu>
+            </div>
+            <DrawerTitle className="text-xl">
               {record.maintenance_type}
-            </DialogTitle>
-            <DialogDescription>Detalle del mantenimiento</DialogDescription>
-          </DialogHeader>
+            </DrawerTitle>
+            <DrawerDescription>Detalle del mantenimiento</DrawerDescription>
+          </DrawerHeader>
 
-          <div className="space-y-4 py-4">
+          <DrawerBody className="space-y-4">
             {/* Service Date */}
             {record.service_date && (
               <div className="flex items-start gap-3">
@@ -185,9 +193,9 @@ export function MaintenanceDetailDialog({
                 </div>
               </div>
             )}
-          </div>
+          </DrawerBody>
 
-          <DialogFooter>
+          <DrawerFooter>
             {isScheduledMaintenance ? (
               <Button
                 type="button"
@@ -209,9 +217,9 @@ export function MaintenanceDetailDialog({
                 Crear nuevo
               </Button>
             )}
-          </DialogFooter>
-        </DialogContent>
-      </Dialog>
+          </DrawerFooter>
+        </DrawerContent>
+      </Drawer>
 
       {/* Edit Dialog - use appropriate dialog based on record type */}
       {isScheduledMaintenance ? (

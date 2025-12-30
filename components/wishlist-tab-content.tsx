@@ -3,6 +3,8 @@
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
+import { Textarea } from "@/components/ui/textarea";
 import { Plus, Trash2, MoreVertical, Pencil } from "lucide-react";
 import {
   DropdownMenu,
@@ -24,23 +26,19 @@ import {
   AlertDialogTitle,
 } from "@/components/ui/alert-dialog";
 import {
-  Dialog,
-  DialogContent,
-  DialogFooter,
-  DialogHeader,
-  DialogTitle,
-} from "@/components/ui/dialog";
+  Drawer,
+  DrawerContent,
+  DrawerFooter,
+  DrawerHeader,
+  DrawerTitle,
+  DrawerBody,
+} from "@/components/ui/drawer";
 import { EmptyStateCard } from "@/components/empty-state-card";
 import { LoadingSkeletonCards } from "@/components/loading-skeleton-cards";
 import {
   WishlistProductCard,
   WishlistProductEditFormData,
 } from "@/components/wishlist-product-card";
-
-interface PendingNewProduct {
-  sectionId: string;
-  formData: WishlistProductEditFormData;
-}
 
 interface WishlistTabContentProps {
   carId: string;
@@ -76,8 +74,13 @@ export function WishlistTabContent({ carId }: WishlistTabContentProps) {
     sectionId?: string;
   } | null>(null);
 
-  const [pendingNewProduct, setPendingNewProduct] =
-    useState<PendingNewProduct | null>(null);
+  const [showAddProduct, setShowAddProduct] = useState(false);
+  const [newProductFormData, setNewProductFormData] = useState<WishlistProductEditFormData>({
+    title: "",
+    description: "",
+    link: "",
+    price: "",
+  });
 
   // Set initial selected tab when sections load
   if (!selectedTab && sections.length > 0) {
@@ -109,43 +112,34 @@ export function WishlistTabContent({ carId }: WishlistTabContentProps) {
     }
   };
 
-  const handleStartNewProduct = (sectionId: string) => {
-    setPendingNewProduct({
-      sectionId,
-      formData: {
-        title: "",
-        description: "",
-        link: "",
-        price: "",
-      },
+  const handleOpenAddProduct = () => {
+    setNewProductFormData({
+      title: "",
+      description: "",
+      link: "",
+      price: "",
     });
+    setShowAddProduct(true);
   };
 
   const handleSaveNewProduct = async () => {
-    if (!pendingNewProduct) return;
-
-    const { sectionId, formData } = pendingNewProduct;
-
-    if (!formData.title?.trim()) {
+    if (!selectedSection || !newProductFormData.title?.trim()) {
       return;
     }
 
-    const priceValue = formData.price?.trim()
-      ? parseFloat(formData.price)
+    const priceValue = newProductFormData.price?.trim()
+      ? parseFloat(newProductFormData.price)
       : null;
 
-    await addProduct(sectionId, {
-      title: formData.title.trim(),
-      description: formData.description?.trim() || null,
-      link: formData.link?.trim() || null,
+    await addProduct(selectedSection.id, {
+      title: newProductFormData.title.trim(),
+      description: newProductFormData.description?.trim() || null,
+      link: newProductFormData.link?.trim() || null,
       price: priceValue,
     });
 
-    setPendingNewProduct(null);
-  };
-
-  const handleCancelNewProduct = () => {
-    setPendingNewProduct(null);
+    setShowAddProduct(false);
+    setNewProductFormData({ title: "", description: "", link: "", price: "" });
   };
 
   const handleStartEdit = (product: WishlistProduct) => {
@@ -217,10 +211,6 @@ export function WishlistTabContent({ carId }: WishlistTabContentProps) {
 
   const selectedSection = sections.find(
     (s: { id: string }) => s.id === selectedTab
-  );
-
-  const hasPendingProductForSelectedSection = Boolean(
-    pendingNewProduct && pendingNewProduct.sectionId === selectedSection?.id
   );
 
   return (
@@ -297,37 +287,14 @@ export function WishlistTabContent({ carId }: WishlistTabContentProps) {
               <Button
                 variant="outline"
                 size="sm"
-                onClick={() => handleStartNewProduct(selectedSection.id)}
+                onClick={handleOpenAddProduct}
                 className="mb-4 w-full gap-2"
-                disabled={hasPendingProductForSelectedSection}
               >
                 <Plus className="h-4 w-4" />
                 Agregar Producto
               </Button>
 
               <div className="space-y-3">
-                {pendingNewProduct &&
-                  pendingNewProduct.sectionId === selectedSection.id && (
-                    <WishlistProductCard
-                      product={null}
-                      isExpanded={true}
-                      isEditing={false}
-                      editFormData={pendingNewProduct.formData}
-                      onToggleExpand={() => {}}
-                      onStartEdit={() => {}}
-                      onCancelEdit={handleCancelNewProduct}
-                      onEditFormChange={(data) =>
-                        setPendingNewProduct({
-                          ...pendingNewProduct,
-                          formData: data,
-                        })
-                      }
-                      onSaveEdit={handleSaveNewProduct}
-                      onDelete={handleCancelNewProduct}
-                      isNewItem={true}
-                    />
-                  )}
-
                 {selectedSection.products.length > 0 ? (
                   selectedSection.products.map((product: WishlistProduct) => (
                     <WishlistProductCard
@@ -354,11 +321,11 @@ export function WishlistTabContent({ carId }: WishlistTabContentProps) {
                       }
                     />
                   ))
-                ) : !hasPendingProductForSelectedSection ? (
+                ) : (
                   <p className="text-center text-sm text-muted-foreground">
                     No hay productos. Agrega uno para comenzar.
                   </p>
-                ) : null}
+                )}
               </div>
             </div>
           ) : (
@@ -372,7 +339,7 @@ export function WishlistTabContent({ carId }: WishlistTabContentProps) {
         </>
       )}
 
-      <Dialog
+      <Drawer
         open={showAddSection}
         onOpenChange={(open) => {
           if (isAddingSection) return;
@@ -380,72 +347,113 @@ export function WishlistTabContent({ carId }: WishlistTabContentProps) {
           if (!open) setNewSectionName("");
         }}
       >
-        <DialogContent>
-          <DialogHeader>
-            <DialogTitle>Nueva Seccion</DialogTitle>
-          </DialogHeader>
-          <Input
-            placeholder="Nombre de la seccion"
-            value={newSectionName}
-            onChange={(e) => setNewSectionName(e.target.value)}
-            onKeyDown={(e) => {
-              if (e.key === "Enter" && !isAddingSection) handleAddSection();
-            }}
-            disabled={isAddingSection}
-            autoFocus
-          />
-          <DialogFooter>
-            <Button
-              variant="outline"
-              onClick={() => {
-                setShowAddSection(false);
-                setNewSectionName("");
+        <DrawerContent className="min-h-[40dvh]">
+          <DrawerHeader>
+            <DrawerTitle>Nueva Sección</DrawerTitle>
+          </DrawerHeader>
+          <DrawerBody>
+            <Input
+              placeholder="Nombre de la sección"
+              value={newSectionName}
+              onChange={(e) => setNewSectionName(e.target.value)}
+              onKeyDown={(e) => {
+                if (e.key === "Enter" && !isAddingSection) handleAddSection();
               }}
               disabled={isAddingSection}
-            >
-              Cancelar
-            </Button>
-            <Button onClick={handleAddSection} disabled={isAddingSection}>
+            />
+          </DrawerBody>
+          <DrawerFooter>
+            <Button className="w-full" onClick={handleAddSection} disabled={isAddingSection}>
               {isAddingSection ? "Agregando..." : "Agregar"}
             </Button>
-          </DialogFooter>
-        </DialogContent>
-      </Dialog>
+          </DrawerFooter>
+        </DrawerContent>
+      </Drawer>
 
-      <Dialog
+      <Drawer
         open={showEditSection}
         onOpenChange={(open) => {
           setShowEditSection(open);
           if (!open) setNewSectionName("");
         }}
       >
-        <DialogContent>
-          <DialogHeader>
-            <DialogTitle>Editar Seccion</DialogTitle>
-          </DialogHeader>
-          <Input
-            placeholder="Nombre de la seccion"
-            value={newSectionName}
-            onChange={(e) => setNewSectionName(e.target.value)}
-            onKeyDown={(e) => {
-              if (e.key === "Enter") handleEditSection();
-            }}
-            autoFocus
-          />
-          <DialogFooter>
-            <Button
-              variant="outline"
-              onClick={() => {
-                setShowEditSection(false);
-                setNewSectionName("");
+        <DrawerContent className="min-h-[40dvh]">
+          <DrawerHeader>
+            <DrawerTitle>Editar Sección</DrawerTitle>
+          </DrawerHeader>
+          <DrawerBody>
+            <Input
+              placeholder="Nombre de la sección"
+              value={newSectionName}
+              onChange={(e) => setNewSectionName(e.target.value)}
+              onKeyDown={(e) => {
+                if (e.key === "Enter") handleEditSection();
               }}
-            >
-              Cancelar
+            />
+          </DrawerBody>
+          <DrawerFooter>
+            <Button className="w-full" onClick={handleEditSection}>Guardar</Button>
+          </DrawerFooter>
+        </DrawerContent>
+      </Drawer>
+
+      <Drawer
+        open={showAddProduct}
+        onOpenChange={(open) => {
+          setShowAddProduct(open);
+          if (!open) setNewProductFormData({ title: "", description: "", link: "", price: "" });
+        }}
+      >
+        <DrawerContent>
+          <DrawerHeader>
+            <DrawerTitle>Nuevo Producto</DrawerTitle>
+          </DrawerHeader>
+          <DrawerBody className="space-y-4">
+            <div className="grid gap-2">
+              <Label htmlFor="product-title">Nombre</Label>
+              <Input
+                id="product-title"
+                placeholder="Nombre del producto"
+                value={newProductFormData.title || ""}
+                onChange={(e) => setNewProductFormData({ ...newProductFormData, title: e.target.value })}
+              />
+            </div>
+            <div className="grid gap-2">
+              <Label htmlFor="product-description">Descripción (opcional)</Label>
+              <Textarea
+                id="product-description"
+                placeholder="Descripción del producto"
+                value={newProductFormData.description || ""}
+                onChange={(e) => setNewProductFormData({ ...newProductFormData, description: e.target.value })}
+              />
+            </div>
+            <div className="grid gap-2">
+              <Label htmlFor="product-link">Link (opcional)</Label>
+              <Input
+                id="product-link"
+                placeholder="https://..."
+                value={newProductFormData.link || ""}
+                onChange={(e) => setNewProductFormData({ ...newProductFormData, link: e.target.value })}
+              />
+            </div>
+            <div className="grid gap-2">
+              <Label htmlFor="product-price">Precio (opcional)</Label>
+              <Input
+                id="product-price"
+                type="number"
+                placeholder="0.00"
+                value={newProductFormData.price || ""}
+                onChange={(e) => setNewProductFormData({ ...newProductFormData, price: e.target.value })}
+              />
+            </div>
+          </DrawerBody>
+          <DrawerFooter>
+            <Button className="w-full" onClick={handleSaveNewProduct}>
+              Agregar
             </Button>
-            <Button onClick={handleEditSection}>Guardar</Button>
-          </DialogFooter>
-        </DialogContent>
-      </Dialog>
+          </DrawerFooter>
+        </DrawerContent>
+      </Drawer>
 
       <AlertDialog
         open={!!deleteDialog}

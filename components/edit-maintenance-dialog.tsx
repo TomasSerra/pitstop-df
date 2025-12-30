@@ -2,13 +2,14 @@
 
 import { Button } from "@/components/ui/button";
 import {
-  Dialog,
-  DialogContent,
-  DialogDescription,
-  DialogFooter,
-  DialogHeader,
-  DialogTitle,
-} from "@/components/ui/dialog";
+  Drawer,
+  DrawerContent,
+  DrawerDescription,
+  DrawerFooter,
+  DrawerHeader,
+  DrawerTitle,
+  DrawerBody,
+} from "@/components/ui/drawer";
 import { useState, useEffect } from "react";
 import { useMaintenanceRecords } from "@/lib/hooks/use-maintenance-records";
 import { MaintenanceRecord } from "@/lib/types";
@@ -65,34 +66,29 @@ export function EditMaintenanceDialog({
   };
 
   return (
-    <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="max-w-md">
-        <DialogHeader>
-          <DialogTitle>Editar Mantenimiento</DialogTitle>
-          <DialogDescription>
+    <Drawer open={open} onOpenChange={onOpenChange}>
+      <DrawerContent>
+        <DrawerHeader>
+          <DrawerTitle>Editar Mantenimiento</DrawerTitle>
+          <DrawerDescription>
             Modifica los datos de este mantenimiento
-          </DialogDescription>
-        </DialogHeader>
+          </DrawerDescription>
+        </DrawerHeader>
         <form onSubmit={handleSubmit}>
-          <MaintenanceForm
-            data={formData}
-            onChange={setFormData}
-            idPrefix="edit"
-          />
-          <DialogFooter className="mt-6">
-            <Button
-              type="button"
-              variant="outline"
-              onClick={() => onOpenChange(false)}
-            >
-              Cancelar
-            </Button>
-            <Button type="submit" disabled={isUpdatingRecord}>
+          <DrawerBody>
+            <MaintenanceForm
+              data={formData}
+              onChange={setFormData}
+              idPrefix="edit"
+            />
+          </DrawerBody>
+          <DrawerFooter>
+            <Button type="submit" className="w-full" disabled={isUpdatingRecord}>
               {isUpdatingRecord ? "Guardando..." : "Guardar Cambios"}
             </Button>
-          </DialogFooter>
+          </DrawerFooter>
         </form>
-      </DialogContent>
-    </Dialog>
+      </DrawerContent>
+    </Drawer>
   );
 }

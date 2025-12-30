@@ -2,14 +2,16 @@
 
 import { Button } from "@/components/ui/button";
 import {
-  Dialog,
-  DialogContent,
-  DialogDescription,
-  DialogFooter,
-  DialogHeader,
-  DialogTitle,
-} from "@/components/ui/dialog";
+  Drawer,
+  DrawerContent,
+  DrawerDescription,
+  DrawerFooter,
+  DrawerHeader,
+  DrawerTitle,
+  DrawerBody,
+} from "@/components/ui/drawer";
 import { Input } from "@/components/ui/input";
+import { DateInput } from "@/components/ui/date-input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { useState, useEffect } from "react";
@@ -99,21 +101,20 @@ export function CompleteMaintenanceDialog({
   };
 
   return (
-    <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="max-w-md">
-        <DialogHeader>
-          <DialogTitle>Completar Mantenimiento</DialogTitle>
-          <DialogDescription>
+    <Drawer open={open} onOpenChange={onOpenChange}>
+      <DrawerContent>
+        <DrawerHeader>
+          <DrawerTitle>Completar Mantenimiento</DrawerTitle>
+          <DrawerDescription>
             Registra cuándo se realizó &quot;{record.maintenance_type}&quot;
-          </DialogDescription>
-        </DialogHeader>
+          </DrawerDescription>
+        </DrawerHeader>
         <form onSubmit={handleSubmit}>
-          <div className="space-y-4">
+          <DrawerBody className="space-y-4">
             <div className="grid gap-2">
               <Label htmlFor="complete-date">Fecha del Servicio</Label>
-              <Input
+              <DateInput
                 id="complete-date"
-                type="date"
                 required
                 value={formData.service_date}
                 onChange={(e) =>
@@ -175,22 +176,15 @@ export function CompleteMaintenanceDialog({
                 </div>
               </div>
             )}
-          </div>
+          </DrawerBody>
 
-          <DialogFooter className="mt-6">
-            <Button
-              type="button"
-              variant="outline"
-              onClick={() => onOpenChange(false)}
-            >
-              Cancelar
-            </Button>
-            <Button type="submit" disabled={isUpdatingRecord}>
+          <DrawerFooter>
+            <Button type="submit" className="w-full" disabled={isUpdatingRecord}>
               {isUpdatingRecord ? "Guardando..." : "Completar"}
             </Button>
-          </DialogFooter>
+          </DrawerFooter>
         </form>
-      </DialogContent>
-    </Dialog>
+      </DrawerContent>
+    </Drawer>
   );
 }

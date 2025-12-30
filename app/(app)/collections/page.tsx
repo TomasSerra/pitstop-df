@@ -3,6 +3,7 @@
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import {
   Plus,
@@ -33,12 +34,13 @@ import {
   AlertDialogTitle,
 } from "@/components/ui/alert-dialog";
 import {
-  Dialog,
-  DialogContent,
-  DialogFooter,
-  DialogHeader,
-  DialogTitle,
-} from "@/components/ui/dialog";
+  Drawer,
+  DrawerContent,
+  DrawerFooter,
+  DrawerHeader,
+  DrawerTitle,
+  DrawerBody,
+} from "@/components/ui/drawer";
 import { useRouter } from "next/navigation";
 import { useAuth } from "@/lib/firebase/auth-context";
 import { EmptyStateCard } from "@/components/empty-state-card";
@@ -48,11 +50,7 @@ import {
   CollectionItemEditFormData,
 } from "@/components/collection-item-card";
 import { WishlistTabContent } from "@/components/wishlist-tab-content";
-
-interface PendingNewItem {
-  collectionId: string;
-  formData: CollectionItemEditFormData;
-}
+import { SectionProperty } from "@/lib/types";
 
 export default function CollectionsPage() {
   const { loading: authLoading } = useAuth();
@@ -85,10 +83,12 @@ export default function CollectionsPage() {
     collectionId?: string;
   } | null>(null);
 
-  // Estado para items nuevos pendientes (no guardados en Firestore)
-  const [pendingNewItem, setPendingNewItem] = useState<PendingNewItem | null>(
-    null
-  );
+  // Estado para el drawer de nueva sección
+  const [showAddItem, setShowAddItem] = useState(false);
+  const [newItemFormData, setNewItemFormData] = useState<CollectionItemEditFormData>({
+    title: "",
+    properties: [{ key: "", value: "" }],
+  });
 
   // Set initial selected tab when collections load
   if (!selectedTab && collections.length > 0) {
@@ -124,30 +124,20 @@ export default function CollectionsPage() {
     }
   };
 
-  // Crea un item local pendiente (no guardado en Firestore)
-  const handleStartNewItem = (collectionId: string) => {
-    setPendingNewItem({
-      collectionId,
-      formData: {
-        title: "",
-        properties: [{ key: "", value: "" }],
-      },
+  const handleOpenAddItem = () => {
+    setNewItemFormData({
+      title: "",
+      properties: [{ key: "", value: "" }],
     });
+    setShowAddItem(true);
   };
 
-  // Guarda el item pendiente en Firestore
   const handleSaveNewItem = async () => {
-    if (!pendingNewItem) return;
-
-    const { collectionId, formData } = pendingNewItem;
-
-    // Validar título
-    if (!formData.title?.trim()) {
+    if (!selectedCollection || !newItemFormData.title?.trim()) {
       return;
     }
 
-    // Validar que haya al menos una propiedad completa
-    const validProperties = (formData.properties || []).filter(
+    const validProperties = (newItemFormData.properties || []).filter(
       (p) => p.key.trim() && p.value.trim()
     );
 
@@ -155,17 +145,42 @@ export default function CollectionsPage() {
       return;
     }
 
-    await addItem(collectionId, {
-      title: formData.title.trim(),
+    await addItem(selectedCollection.id, {
+      title: newItemFormData.title.trim(),
       properties: validProperties,
     });
 
-    setPendingNewItem(null);
+    setShowAddItem(false);
+    setNewItemFormData({ title: "", properties: [{ key: "", value: "" }] });
   };
 
-  // Cancela la creación del item pendiente
-  const handleCancelNewItem = () => {
-    setPendingNewItem(null);
+  const handleNewItemPropertyChange = (
+    index: number,
+    field: "key" | "value",
+    newValue: string
+  ) => {
+    const currentProperties = newItemFormData.properties || [];
+    const updatedProperties = [...currentProperties];
+    updatedProperties[index] = {
+      ...updatedProperties[index],
+      [field]: newValue,
+    };
+    setNewItemFormData({ ...newItemFormData, properties: updatedProperties });
+  };
+
+  const handleAddNewItemRow = () => {
+    const currentProperties = newItemFormData.properties || [];
+    setNewItemFormData({
+      ...newItemFormData,
+      properties: [...currentProperties, { key: "", value: "" }],
+    });
+  };
+
+  const handleRemoveNewItemRow = (index: number) => {
+    const currentProperties = newItemFormData.properties || [];
+    if (currentProperties.length <= 1) return;
+    const updatedProperties = currentProperties.filter((_, i) => i !== index);
+    setNewItemFormData({ ...newItemFormData, properties: updatedProperties });
   };
 
   const handleStartEdit = (item: MaintenanceItem) => {
@@ -265,11 +280,6 @@ export default function CollectionsPage() {
     (c: { id: string }) => c.id === selectedTab
   );
 
-  // Verificar si hay un item pendiente para la colección seleccionada
-  const hasPendingItemForSelectedCollection = Boolean(
-    pendingNewItem && pendingNewItem.collectionId === selectedCollection?.id
-  );
-
   return (
     <div className="p-4 pr-0">
       <Tabs defaultValue="collections" className="w-full">
@@ -355,39 +365,14 @@ export default function CollectionsPage() {
                   <Button
                     variant="outline"
                     size="sm"
-                    onClick={() => handleStartNewItem(selectedCollection.id)}
+                    onClick={handleOpenAddItem}
                     className="mb-4 w-full gap-2"
-                    disabled={hasPendingItemForSelectedCollection}
                   >
                     <Plus className="h-4 w-4" />
                     Agregar Sección
                   </Button>
 
                   <div className="space-y-3">
-                    {/* Item pendiente (nuevo, no guardado) */}
-                    {pendingNewItem &&
-                      pendingNewItem.collectionId === selectedCollection.id && (
-                        <CollectionItemCard
-                          item={null}
-                          isExpanded={true}
-                          isEditing={false}
-                          editFormData={pendingNewItem.formData}
-                          onToggleExpand={() => {}}
-                          onStartEdit={() => {}}
-                          onCancelEdit={handleCancelNewItem}
-                          onEditFormChange={(data) =>
-                            setPendingNewItem({
-                              ...pendingNewItem,
-                              formData: data,
-                            })
-                          }
-                          onSaveEdit={handleSaveNewItem}
-                          onDelete={handleCancelNewItem}
-                          isNewItem={true}
-                        />
-                      )}
-
-                    {/* Items existentes */}
                     {selectedCollection.items.length > 0 ? (
                       selectedCollection.items.map((item: MaintenanceItem) => (
                         <CollectionItemCard
@@ -414,11 +399,11 @@ export default function CollectionsPage() {
                           }
                         />
                       ))
-                    ) : !hasPendingItemForSelectedCollection ? (
+                    ) : (
                       <p className="text-center text-sm text-muted-foreground">
                         No hay secciones. Agrega una para comenzar.
                       </p>
-                    ) : null}
+                    )}
                   </div>
                 </div>
               ) : (
@@ -449,75 +434,125 @@ export default function CollectionsPage() {
         </TabsContent>
       </Tabs>
 
-      <Dialog
+      <Drawer
         open={showAddCollection}
         onOpenChange={(open) => {
           setShowAddCollection(open);
           if (!open) setNewCollection("");
         }}
       >
-        <DialogContent>
-          <DialogHeader>
-            <DialogTitle>Nueva Colección</DialogTitle>
-          </DialogHeader>
-          <Input
-            placeholder="Nombre de colección"
-            value={newCollection}
-            onChange={(e) => setNewCollection(e.target.value)}
-            onKeyDown={(e) => {
-              if (e.key === "Enter") handleAddCollection();
-            }}
-            autoFocus
-          />
-          <DialogFooter>
-            <Button
-              variant="outline"
-              onClick={() => {
-                setShowAddCollection(false);
-                setNewCollection("");
+        <DrawerContent className="min-h-[40dvh]">
+          <DrawerHeader>
+            <DrawerTitle>Nueva Colección</DrawerTitle>
+          </DrawerHeader>
+          <DrawerBody>
+            <Input
+              placeholder="Nombre de colección"
+              value={newCollection}
+              onChange={(e) => setNewCollection(e.target.value)}
+              onKeyDown={(e) => {
+                if (e.key === "Enter") handleAddCollection();
               }}
-            >
-              Cancelar
-            </Button>
-            <Button onClick={handleAddCollection}>Agregar</Button>
-          </DialogFooter>
-        </DialogContent>
-      </Dialog>
+            />
+          </DrawerBody>
+          <DrawerFooter>
+            <Button className="w-full" onClick={handleAddCollection}>Agregar</Button>
+          </DrawerFooter>
+        </DrawerContent>
+      </Drawer>
 
-      <Dialog
+      <Drawer
         open={showEditCollection}
         onOpenChange={(open) => {
           setShowEditCollection(open);
           if (!open) setNewCollection("");
         }}
       >
-        <DialogContent>
-          <DialogHeader>
-            <DialogTitle>Editar Colección</DialogTitle>
-          </DialogHeader>
-          <Input
-            placeholder="Nombre de colección"
-            value={newCollection}
-            onChange={(e) => setNewCollection(e.target.value)}
-            onKeyDown={(e) => {
-              if (e.key === "Enter") handleEditCollection();
-            }}
-            autoFocus
-          />
-          <DialogFooter>
-            <Button
-              variant="outline"
-              onClick={() => {
-                setShowEditCollection(false);
-                setNewCollection("");
+        <DrawerContent className="min-h-[40dvh]">
+          <DrawerHeader>
+            <DrawerTitle>Editar Colección</DrawerTitle>
+          </DrawerHeader>
+          <DrawerBody>
+            <Input
+              placeholder="Nombre de colección"
+              value={newCollection}
+              onChange={(e) => setNewCollection(e.target.value)}
+              onKeyDown={(e) => {
+                if (e.key === "Enter") handleEditCollection();
               }}
-            >
-              Cancelar
+            />
+          </DrawerBody>
+          <DrawerFooter>
+            <Button className="w-full" onClick={handleEditCollection}>Guardar</Button>
+          </DrawerFooter>
+        </DrawerContent>
+      </Drawer>
+
+      <Drawer
+        open={showAddItem}
+        onOpenChange={(open) => {
+          setShowAddItem(open);
+          if (!open) setNewItemFormData({ title: "", properties: [{ key: "", value: "" }] });
+        }}
+      >
+        <DrawerContent>
+          <DrawerHeader>
+            <DrawerTitle>Nueva Sección</DrawerTitle>
+          </DrawerHeader>
+          <DrawerBody className="space-y-4">
+            <div className="grid gap-2">
+              <Label htmlFor="section-title">Nombre</Label>
+              <Input
+                id="section-title"
+                placeholder="Nombre de la sección"
+                value={newItemFormData.title || ""}
+                onChange={(e) => setNewItemFormData({ ...newItemFormData, title: e.target.value })}
+              />
+            </div>
+            <div className="space-y-2">
+              <Label>Propiedades</Label>
+              {(newItemFormData.properties || []).map((prop, index) => (
+                <div key={index} className="flex gap-2">
+                  <Input
+                    placeholder="Campo"
+                    value={prop.key}
+                    onChange={(e) => handleNewItemPropertyChange(index, "key", e.target.value)}
+                    className="flex-1"
+                  />
+                  <Input
+                    placeholder="Valor"
+                    value={prop.value}
+                    onChange={(e) => handleNewItemPropertyChange(index, "value", e.target.value)}
+                    className="flex-1"
+                  />
+                  <Button
+                    variant="ghost"
+                    size="icon"
+                    onClick={() => handleRemoveNewItemRow(index)}
+                    disabled={(newItemFormData.properties || []).length <= 1}
+                  >
+                    <Trash2 className="h-4 w-4" />
+                  </Button>
+                </div>
+              ))}
+              <Button
+                variant="outline"
+                size="sm"
+                onClick={handleAddNewItemRow}
+                className="w-full gap-2"
+              >
+                <Plus className="h-4 w-4" />
+                Agregar fila
+              </Button>
+            </div>
+          </DrawerBody>
+          <DrawerFooter>
+            <Button className="w-full" onClick={handleSaveNewItem}>
+              Agregar
             </Button>
-            <Button onClick={handleEditCollection}>Guardar</Button>
-          </DialogFooter>
-        </DialogContent>
-      </Dialog>
+          </DrawerFooter>
+        </DrawerContent>
+      </Drawer>
 
       <AlertDialog
         open={!!deleteDialog}

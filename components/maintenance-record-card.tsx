@@ -23,11 +23,18 @@ export function MaintenanceRecordCard({
       <CardContent>
         <div className="flex items-start justify-between">
           <h3 className="font-medium">{maintenance.maintenance_type}</h3>
-          {maintenance.interval_km && (
-            <p className="flex items-center gap-1 text-xs text-muted-foreground">
+          {(maintenance.interval_km || maintenance.interval_days) && (
+            <div className="flex items-center gap-1 text-xs text-muted-foreground">
               <Repeat className="h-3 w-3" />
-              {maintenance.interval_km.toLocaleString()} km
-            </p>
+              <div className="flex flex-col items-end">
+                {maintenance.interval_km && (
+                  <span>{maintenance.interval_km.toLocaleString()} km</span>
+                )}
+                {maintenance.interval_days && (
+                  <span>{maintenance.interval_days} días</span>
+                )}
+              </div>
+            </div>
           )}
         </div>
         <div className="mt-3 grid grid-cols-2 gap-4">

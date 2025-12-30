@@ -2,13 +2,14 @@
 
 import { Button } from "@/components/ui/button";
 import {
-  Dialog,
-  DialogContent,
-  DialogDescription,
-  DialogFooter,
-  DialogHeader,
-  DialogTitle,
-} from "@/components/ui/dialog";
+  Drawer,
+  DrawerContent,
+  DrawerDescription,
+  DrawerFooter,
+  DrawerHeader,
+  DrawerTitle,
+  DrawerBody,
+} from "@/components/ui/drawer";
 import { useState, useEffect } from "react";
 import { useMaintenanceRecords } from "@/lib/hooks/use-maintenance-records";
 import { MaintenanceRecord } from "@/lib/types";
@@ -76,37 +77,32 @@ export function EditScheduleMaintenanceDialog({
   };
 
   return (
-    <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="max-w-md">
-        <DialogHeader>
-          <DialogTitle>Editar Mantenimiento Programado</DialogTitle>
-          <DialogDescription>
+    <Drawer open={open} onOpenChange={onOpenChange}>
+      <DrawerContent>
+        <DrawerHeader>
+          <DrawerTitle>Editar Mantenimiento Programado</DrawerTitle>
+          <DrawerDescription>
             Modifica los datos del próximo mantenimiento
-          </DialogDescription>
-        </DialogHeader>
+          </DrawerDescription>
+        </DrawerHeader>
         <form onSubmit={handleSubmit}>
-          <ScheduleMaintenanceForm
-            data={formData}
-            onChange={setFormData}
-            idPrefix="edit-schedule"
-          />
-          {error && (
-            <p className="mt-4 text-sm text-destructive">{error}</p>
-          )}
-          <DialogFooter className="mt-6">
-            <Button
-              type="button"
-              variant="outline"
-              onClick={() => onOpenChange(false)}
-            >
-              Cancelar
-            </Button>
-            <Button type="submit" disabled={isUpdatingRecord}>
+          <DrawerBody>
+            <ScheduleMaintenanceForm
+              data={formData}
+              onChange={setFormData}
+              idPrefix="edit-schedule"
+            />
+            {error && (
+              <p className="mt-4 text-sm text-destructive">{error}</p>
+            )}
+          </DrawerBody>
+          <DrawerFooter>
+            <Button type="submit" className="w-full" disabled={isUpdatingRecord}>
               {isUpdatingRecord ? "Guardando..." : "Guardar Cambios"}
             </Button>
-          </DialogFooter>
+          </DrawerFooter>
         </form>
-      </DialogContent>
-    </Dialog>
+      </DrawerContent>
+    </Drawer>
   );
 }

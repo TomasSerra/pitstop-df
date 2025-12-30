@@ -8,12 +8,13 @@ import { useMaintenanceRecords } from "@/lib/hooks/use-maintenance-records";
 import { useState, useMemo } from "react";
 import { MaintenanceRecord } from "@/lib/types";
 import {
-  Dialog,
-  DialogContent,
-  DialogDescription,
-  DialogHeader,
-  DialogTitle,
-} from "@/components/ui/dialog";
+  Drawer,
+  DrawerContent,
+  DrawerDescription,
+  DrawerHeader,
+  DrawerTitle,
+  DrawerBody,
+} from "@/components/ui/drawer";
 import { MaintenanceDetailDialog } from "@/components/maintenance-detail-dialog";
 import { EmptyStateCard } from "@/components/empty-state-card";
 import { CalendarDayCell } from "@/components/calendar-day-cell";
@@ -251,27 +252,29 @@ export default function CalendarPage() {
         </div>
       </div>
 
-      <Dialog open={!!selectedDate} onOpenChange={() => setSelectedDate(null)}>
-        <DialogContent>
-          <DialogHeader>
-            <DialogTitle>
+      <Drawer open={!!selectedDate} onOpenChange={() => setSelectedDate(null)}>
+        <DrawerContent>
+          <DrawerHeader>
+            <DrawerTitle>
               {selectedDate &&
                 format(selectedDate.date, "d 'de' MMMM, yyyy", {
                   locale: es,
                 })}
-            </DialogTitle>
-            <DialogDescription>Mantenimientos en esta fecha</DialogDescription>
-          </DialogHeader>
+            </DrawerTitle>
+            <DrawerDescription>Mantenimientos en esta fecha</DrawerDescription>
+          </DrawerHeader>
 
           {selectedDate && (
-            <DateMaintenanceList
-              completed={selectedDate.completed}
-              upcoming={selectedDate.upcoming}
-              onSelectMaintenance={setSelectedMaintenance}
-            />
+            <DrawerBody>
+              <DateMaintenanceList
+                completed={selectedDate.completed}
+                upcoming={selectedDate.upcoming}
+                onSelectMaintenance={setSelectedMaintenance}
+              />
+            </DrawerBody>
           )}
-        </DialogContent>
-      </Dialog>
+        </DrawerContent>
+      </Drawer>
 
       {selectedMaintenance && currentCar && (
         <MaintenanceDetailDialog

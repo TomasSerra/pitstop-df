@@ -1,6 +1,7 @@
 "use client";
 
 import { Input } from "@/components/ui/input";
+import { DateInput } from "@/components/ui/date-input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { MaintenanceRecord } from "@/lib/types";
@@ -62,9 +63,8 @@ export function ScheduleMaintenanceForm({
           </div>
           <div className="grid gap-2">
             <Label htmlFor={`${prefix}next-date`}>Fecha</Label>
-            <Input
+            <DateInput
               id={`${prefix}next-date`}
-              type="date"
               value={data.next_service_date}
               onChange={(e) =>
                 onChange({ ...data, next_service_date: e.target.value })
