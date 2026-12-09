@@ -1,0 +1,199 @@
+"use client";
+
+import { useState } from "react";
+import {
+  Armchair,
+  BatteryFull,
+  Cable,
+  Car,
+  CircleDot,
+  ClipboardCheck,
+  Cog,
+  CreditCard,
+  Disc,
+  Droplet,
+  FileText,
+  Files,
+  Fan,
+  Filter,
+  FireExtinguisher,
+  Flame,
+  Fuel,
+  Gauge,
+  IdCard,
+  KeyRound,
+  Lightbulb,
+  LifeBuoy,
+  Megaphone,
+  Orbit,
+  RectangleHorizontal,
+  ShieldCheck,
+  Snowflake,
+  Sparkles,
+  SprayCan,
+  Thermometer,
+  Waves,
+  Wind,
+  Wrench,
+  Zap,
+  type LucideIcon,
+} from "lucide-react";
+import { normalizeText } from "@/lib/sections";
+import { cn } from "@/lib/utils";
+
+interface PartIconDef {
+  label: string;
+  lucide: LucideIcon;
+  /**
+   * Optional 3D illustration in /public/icons/parts (thiings.co, free tier with
+   * attribution). When missing we render a 3D-styled badge with the Lucide icon.
+   */
+  src?: string;
+}
+
+const BASE_ICONS: Record<string, Omit<PartIconDef, "src">> = {
+  engine: { label: "Motor", lucide: Cog },
+  suspension: { label: "Suspensión", lucide: Waves },
+  axle: { label: "Eje", lucide: Orbit },
+  brake: { label: "Frenos", lucide: Disc },
+  tire: { label: "Neumático", lucide: LifeBuoy },
+  battery: { label: "Batería", lucide: BatteryFull },
+  body: { label: "Carrocería", lucide: Car },
+  spark: { label: "Bujía", lucide: Zap },
+  oil: { label: "Aceite", lucide: Droplet },
+  filter: { label: "Filtro", lucide: Filter },
+  air: { label: "Aire", lucide: Wind },
+  coolant: { label: "Refrigerante", lucide: Thermometer },
+  belt: { label: "Correa", lucide: Cable },
+  fan: { label: "Ventilación", lucide: Fan },
+  light: { label: "Luces", lucide: Lightbulb },
+  ac: { label: "Aire acondicionado", lucide: Snowflake },
+  wash: { label: "Limpieza", lucide: Sparkles },
+  seat: { label: "Interior", lucide: Armchair },
+  fuel: { label: "Combustible", lucide: Flame },
+  wheel: { label: "Rueda", lucide: CircleDot },
+  steering: { label: "Dirección", lucide: Orbit },
+  handbrake: { label: "Freno de mano", lucide: Disc },
+  gauge: { label: "Presión", lucide: Gauge },
+  fuse: { label: "Fusibles", lucide: Zap },
+  horn: { label: "Bocina", lucide: Megaphone },
+  extinguisher: { label: "Matafuego", lucide: FireExtinguisher },
+  paint: { label: "Pintura", lucide: SprayCan },
+  keys: { label: "Cerraduras", lucide: KeyRound },
+  generic: { label: "Componente", lucide: Wrench },
+  // Documentación (section + document types)
+  document: { label: "Documentación", lucide: Files },
+  clipboard: { label: "VTV", lucide: ClipboardCheck },
+  license: { label: "Registro de conducir", lucide: IdCard },
+  insurance: { label: "Seguro", lucide: ShieldCheck },
+  idcard: { label: "Cédula", lucide: CreditCard },
+  plate: { label: "Patente", lucide: RectangleHorizontal },
+  gas: { label: "GNC", lucide: Fuel },
+  paper: { label: "Documento", lucide: FileText },
+};
+
+/** Every key has a 3D illustration in /public/icons/parts/<key>.webp (thiings.co). */
+export const PART_ICONS: Record<string, PartIconDef> = Object.fromEntries(
+  Object.entries(BASE_ICONS).map(([key, def]) => [key, { ...def, src: `/icons/parts/${key}.webp` }])
+);
+
+const NAME_RULES: Array<[string, string]> = [
+  ["freno de mano", "handbrake"],
+  ["matafuego", "extinguisher"],
+  ["extintor", "extinguisher"],
+  ["vtv", "clipboard"],
+  ["fusible", "fuse"],
+  ["bocina", "horn"],
+  ["presion", "gauge"],
+  ["extremo", "steering"],
+  ["axial", "steering"],
+  ["cremallera", "steering"],
+  ["pintura", "paint"],
+  ["cerradura", "keys"],
+  ["bisagra", "keys"],
+  ["bujia", "spark"],
+  ["filtro de aire", "air"],
+  ["habitaculo", "ac"],
+  ["aire acondicionado", "ac"],
+  ["filtro", "filter"],
+  ["aceite", "oil"],
+  ["refrigerante", "coolant"],
+  ["anticongelante", "coolant"],
+  ["correa", "belt"],
+  ["distribucion", "belt"],
+  ["bateria", "battery"],
+  ["alternador", "battery"],
+  ["lampara", "light"],
+  ["luz", "light"],
+  ["luces", "light"],
+  ["pastilla", "brake"],
+  ["disco", "brake"],
+  ["freno", "brake"],
+  ["neumatico", "tire"],
+  ["cubierta", "tire"],
+  ["rotacion", "tire"],
+  ["alineacion", "wheel"],
+  ["balanceo", "wheel"],
+  ["amortiguador", "suspension"],
+  ["espiral", "suspension"],
+  ["rotula", "axle"],
+  ["bieleta", "axle"],
+  ["buje", "axle"],
+  ["lavado", "wash"],
+  ["tapizado", "seat"],
+  ["combustible", "fuel"],
+  ["nafta", "fuel"],
+];
+
+/** Icon key for a component: explicit icon, else guessed from its name, else its section's. */
+export function iconKeyFor(name: string, explicit?: string | null, fallback = "generic"): string {
+  if (explicit && PART_ICONS[explicit]) return explicit;
+  const n = normalizeText(name);
+  for (const [keyword, key] of NAME_RULES) if (n.includes(keyword)) return key;
+  return fallback;
+}
+
+const SIZES = {
+  sm: { box: "size-10 rounded-[14px]", icon: "size-5", img: "size-10" },
+  md: { box: "size-14 rounded-[18px]", icon: "size-7", img: "size-14" },
+  lg: { box: "size-20 rounded-[24px]", icon: "size-10", img: "size-20" },
+};
+
+export function PartIcon({
+  iconKey,
+  size = "md",
+  className,
+}: {
+  iconKey: string;
+  size?: keyof typeof SIZES;
+  className?: string;
+}) {
+  const def = PART_ICONS[iconKey] ?? PART_ICONS.generic;
+  const s = SIZES[size];
+  const [failed, setFailed] = useState(false);
+  if (def.src && !failed) {
+    return (
+      // eslint-disable-next-line @next/next/no-img-element
+      <img
+        src={def.src}
+        alt=""
+        aria-hidden
+        draggable={false}
+        decoding="async"
+        width={320}
+        height={320}
+        onError={() => setFailed(true)}
+        className={cn(s.img, "shrink-0 object-contain drop-shadow-[0_8px_10px_rgba(190,20,40,0.25)]", className)}
+      />
+    );
+  }
+  const Icon = def.lucide;
+  return (
+    <span
+      aria-hidden
+      className={cn("badge-3d flex shrink-0 items-center justify-center text-white", s.box, className)}
+    >
+      <Icon className={cn(s.icon, "drop-shadow-[0_2px_2px_rgba(80,0,10,0.35)]")} strokeWidth={2.2} />
+    </span>
+  );
+}

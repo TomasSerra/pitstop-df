@@ -1,0 +1,306 @@
+"use client";
+
+import { useEffect, useState } from "react";
+import { toast } from "sonner";
+import { Gauge, Trash2 } from "lucide-react";
+import { Button } from "@/components/ui/button";
+import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+} from "@/components/ui/alert-dialog";
+import {
+  Drawer,
+  DrawerBody,
+  DrawerCancel,
+  DrawerContent,
+  DrawerDescription,
+  DrawerFooter,
+  DrawerHeader,
+  DrawerTitle,
+} from "@/components/ui/drawer";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
+import { useCarMutations } from "@/lib/hooks/use-car-mutations";
+import type { Car } from "@/lib/types";
+import { formatKm } from "@/lib/utils/format";
+
+function toInt(v: string): number | null {
+  const n = parseInt(v.replace(/\D/g, ""), 10);
+  return Number.isFinite(n) ? n : null;
+}
+
+/** Add a new car, or edit (and delete) an existing one. */
+export function CarFormDrawer({
+  open,
+  onOpenChange,
+  car,
+  onDone,
+  showDelete = true,
+}: {
+  open: boolean;
+  onOpenChange: (open: boolean) => void;
+  car?: Car | null;
+  onDone?: () => void;
+  /** Hide "Eliminar auto" when the caller already offers it elsewhere. */
+  showDelete?: boolean;
+}) {
+  const { addCar, updateCar, isSaving } = useCarMutations();
+  const [name, setName] = useState("");
+  const [brand, setBrand] = useState("");
+  const [model, setModel] = useState("");
+  const [year, setYear] = useState("");
+  const [km, setKm] = useState("");
+  const [error, setError] = useState<string | null>(null);
+  const [confirmDelete, setConfirmDelete] = useState(false);
+
+  useEffect(() => {
+    if (!open) return;
+    setName(car?.name ?? "");
+    setBrand(car?.brand ?? "");
+    setModel(car?.model ?? "");
+    setYear(car?.year ? String(car.year) : "");
+    setKm(car ? String(car.current_km ?? 0) : "");
+    setError(null);
+  }, [open, car]);
+
+  const handleSubmit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    const y = toInt(year);
+    const k = toInt(km);
+    const currentYear = new Date().getFullYear();
+    if (!name.trim() || !brand.trim() || !model.trim()) {
+      setError("Completá nombre, marca y modelo.");
+      return;
+    }
+    if (!y || y < 1900 || y > currentYear + 1) {
+      setError(`El año tiene que estar entre 1900 y ${currentYear + 1}.`);
+      return;
+    }
+    if (k === null) {
+      setError("Ingresá el kilometraje actual.");
+      return;
+    }
+    const input = { name: name.trim(), brand: brand.trim(), model: model.trim(), year: y, current_km: k };
+    try {
+      if (car) {
+        await updateCar({ carId: car.id, updates: input });
+        toast.success("Auto actualizado");
+      } else {
+        await addCar(input);
+        toast.success("¡Auto agregado!");
+      }
+      onOpenChange(false);
+      onDone?.();
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "No se pudo guardar el auto.");
+    }
+  };
+
+  return (
+    <>
+      <Drawer open={open} onOpenChange={onOpenChange}>
+        <DrawerContent>
+          <DrawerHeader>
+            <DrawerTitle>{car ? "Editar auto" : "Agregar auto"}</DrawerTitle>
+            <DrawerDescription>
+              {car ? "Actualizá los datos de tu auto." : "Contanos qué auto manejás."}
+            </DrawerDescription>
+          </DrawerHeader>
+          <DrawerBody>
+            <form id="car-form" onSubmit={handleSubmit} className="space-y-4">
+              <div className="grid gap-2">
+                <Label htmlFor="car-name">Nombre</Label>
+                <Input id="car-name" placeholder="Mi auto" value={name} onChange={(e) => setName(e.target.value)} />
+              </div>
+              <div className="grid grid-cols-2 gap-3">
+                <div className="grid gap-2">
+                  <Label htmlFor="car-brand">Marca</Label>
+                  <Input id="car-brand" placeholder="Toyota" value={brand} onChange={(e) => setBrand(e.target.value)} />
+                </div>
+                <div className="grid gap-2">
+                  <Label htmlFor="car-model">Modelo</Label>
+                  <Input id="car-model" placeholder="Corolla" value={model} onChange={(e) => setModel(e.target.value)} />
+                </div>
+              </div>
+              <div className="grid grid-cols-2 gap-3">
+                <div className="grid gap-2">
+                  <Label htmlFor="car-year">Año</Label>
+                  <Input id="car-year" inputMode="numeric" placeholder="2020" value={year} onChange={(e) => setYear(e.target.value)} />
+                </div>
+                <div className="grid gap-2">
+                  <Label htmlFor="car-km">Kilometraje</Label>
+                  <Input id="car-km" inputMode="numeric" placeholder="50000" value={km} onChange={(e) => setKm(e.target.value)} />
+                </div>
+              </div>
+              {error && <p className="text-sm font-medium text-destructive">{error}</p>}
+            </form>
+          </DrawerBody>
+          <DrawerFooter>
+            <DrawerCancel />
+            <Button type="submit" form="car-form" size="lg" disabled={isSaving} className="lg:order-last">
+              {isSaving ? "Guardando…" : car ? "Guardar cambios" : "Agregar auto"}
+            </Button>
+            {car && showDelete && (
+              <Button
+                type="button"
+                variant="ghost"
+                className="text-destructive hover:text-destructive lg:order-first lg:mr-auto"
+                onClick={() => setConfirmDelete(true)}
+              >
+                <Trash2 className="size-4" /> Eliminar auto
+              </Button>
+            )}
+          </DrawerFooter>
+        </DrawerContent>
+      </Drawer>
+
+      {car && (
+        <DeleteCarDialog
+          open={confirmDelete}
+          onOpenChange={setConfirmDelete}
+          car={car}
+          onDeleted={() => {
+            onOpenChange(false);
+            onDone?.();
+          }}
+        />
+      )}
+    </>
+  );
+}
+
+/** Confirmation before removing a car and everything under it. */
+export function DeleteCarDialog({
+  open,
+  onOpenChange,
+  car,
+  onDeleted,
+}: {
+  open: boolean;
+  onOpenChange: (open: boolean) => void;
+  car: Car;
+  onDeleted?: () => void;
+}) {
+  const { deleteCar, isDeleting } = useCarMutations();
+
+  const handleDelete = async () => {
+    try {
+      await deleteCar(car.id);
+      toast.success("Auto eliminado");
+      onOpenChange(false);
+      onDeleted?.();
+    } catch (err) {
+      toast.error(err instanceof Error ? err.message : "No se pudo eliminar el auto.");
+    }
+  };
+
+  return (
+    <AlertDialog open={open} onOpenChange={onOpenChange}>
+      <AlertDialogContent>
+        <AlertDialogHeader>
+          <AlertDialogTitle>¿Eliminar {car.name}?</AlertDialogTitle>
+          <AlertDialogDescription>
+            Se borran el auto, sus componentes, su historial y su wishlist. No se puede deshacer.
+          </AlertDialogDescription>
+        </AlertDialogHeader>
+        <AlertDialogFooter>
+          <AlertDialogCancel>Cancelar</AlertDialogCancel>
+          <AlertDialogAction
+            onClick={(e) => {
+              e.preventDefault();
+              handleDelete();
+            }}
+            disabled={isDeleting}
+            className="bg-destructive text-white hover:bg-destructive/90"
+          >
+            {isDeleting ? "Eliminando…" : "Eliminar"}
+          </AlertDialogAction>
+        </AlertDialogFooter>
+      </AlertDialogContent>
+    </AlertDialog>
+  );
+}
+
+/** Quick "Actualizar km" sheet: everything else depends on the current km. */
+export function KmDrawer({
+  open,
+  onOpenChange,
+  car,
+}: {
+  open: boolean;
+  onOpenChange: (open: boolean) => void;
+  car: Car;
+}) {
+  const { updateCar, isSaving } = useCarMutations();
+  const [km, setKm] = useState("");
+  const [error, setError] = useState<string | null>(null);
+
+  useEffect(() => {
+    if (open) {
+      setKm(String(car.current_km ?? 0));
+      setError(null);
+    }
+  }, [open, car.current_km]);
+
+  const handleSubmit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    const k = toInt(km);
+    if (k === null) {
+      setError("Ingresá un kilometraje válido.");
+      return;
+    }
+    try {
+      await updateCar({ carId: car.id, updates: { current_km: k } });
+      toast.success(`Kilometraje actualizado a ${formatKm(k)}`);
+      onOpenChange(false);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "No se pudo guardar.");
+    }
+  };
+
+  const lower = toInt(km) !== null && (toInt(km) as number) < (car.current_km ?? 0);
+
+  return (
+    <Drawer open={open} onOpenChange={onOpenChange}>
+      <DrawerContent>
+        <DrawerHeader>
+          <DrawerTitle>Actualizar kilometraje</DrawerTitle>
+          <DrawerDescription>Último registro: {formatKm(car.current_km ?? 0)}</DrawerDescription>
+        </DrawerHeader>
+        <DrawerBody>
+          <form id="km-form" onSubmit={handleSubmit} className="space-y-3">
+            <div className="relative">
+              <Gauge className="pointer-events-none absolute left-4 top-1/2 size-5 -translate-y-1/2 text-primary" />
+              <Input
+                autoFocus
+                inputMode="numeric"
+                aria-label="Kilometraje actual"
+                className="h-16 pl-12 text-2xl font-bold tabular-nums"
+                value={km}
+                onChange={(e) => setKm(e.target.value)}
+              />
+            </div>
+            {lower && !error && (
+              <p className="text-sm text-muted-foreground">
+                Es menor al último registro. Guardalo solo si estás corrigiendo un error.
+              </p>
+            )}
+            {error && <p className="text-sm font-medium text-destructive">{error}</p>}
+          </form>
+        </DrawerBody>
+        <DrawerFooter>
+          <DrawerCancel />
+          <Button type="submit" form="km-form" size="lg" disabled={isSaving}>
+            {isSaving ? "Guardando…" : "Guardar"}
+          </Button>
+        </DrawerFooter>
+      </DrawerContent>
+    </Drawer>
+  );
+}

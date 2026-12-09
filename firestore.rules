@@ -1,0 +1,46 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+    match /users/{userId} {
+      allow read, write: if request.auth != null && request.auth.uid == userId;
+
+      match /cars/{carId} {
+        allow read, write: if request.auth != null && request.auth.uid == userId;
+
+        match /components/{componentId} {
+          allow read, write: if request.auth != null && request.auth.uid == userId;
+        }
+
+        match /services/{serviceId} {
+          allow read, write: if request.auth != null && request.auth.uid == userId;
+        }
+
+        // Paperwork of the car (VTV, registro, seguro…), see lib/hooks/use-documents.ts
+        match /documents/{documentId} {
+          allow read, write: if request.auth != null && request.auth.uid == userId;
+        }
+
+        match /maintenances/{maintenanceId} {
+          allow read, write: if request.auth != null && request.auth.uid == userId;
+        }
+
+        match /collections/{collectionId} {
+          allow read, write: if request.auth != null && request.auth.uid == userId;
+
+          match /items/{itemId} {
+            allow read, write: if request.auth != null && request.auth.uid == userId;
+          }
+        }
+
+        match /wishlist_sections/{sectionId} {
+          allow read, write: if request.auth != null && request.auth.uid == userId;
+
+          match /products/{productId} {
+            allow read, write: if request.auth != null && request.auth.uid == userId;
+          }
+        }
+      }
+    }
+  }
+}

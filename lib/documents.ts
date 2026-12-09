@@ -1,0 +1,126 @@
+import { addMonths, differenceInCalendarDays, format, parseISO } from "date-fns";
+import type { LucideIcon } from "lucide-react";
+import { ClipboardCheck, CreditCard, FileText, Fuel, IdCard, RectangleHorizontal, ShieldCheck } from "lucide-react";
+import type { CarDocument, DocumentTypeId, UserSettings } from "@/lib/types";
+import { DEFAULT_USER_SETTINGS } from "@/lib/types";
+import type { ComponentStatus } from "@/lib/utils/component-status";
+
+export interface DocumentType {
+  id: DocumentTypeId;
+  label: string;
+  /** Short hint shown in the form. */
+  hint: string;
+  icon: LucideIcon;
+  /** Key of a 3D illustration in lib/part-icons.tsx (thiings.co). */
+  iconKey: string;
+  /** Usual validity, used to suggest the expiry date from the issue date. */
+  validity_months: number | null;
+}
+
+export const DOCUMENT_TYPES: Record<DocumentTypeId, DocumentType> = {
+  vtv: {
+    id: "vtv",
+    label: "VTV",
+    hint: "Verificación técnica vehicular",
+    icon: ClipboardCheck,
+    iconKey: "clipboard",
+    validity_months: 12,
+  },
+  licencia: {
+    id: "licencia",
+    label: "Registro de conducir",
+    hint: "Licencia del conductor",
+    icon: IdCard,
+    iconKey: "license",
+    validity_months: 60,
+  },
+  seguro: {
+    id: "seguro",
+    label: "Seguro",
+    hint: "Póliza del auto",
+    icon: ShieldCheck,
+    iconKey: "insurance",
+    validity_months: 12,
+  },
+  cedula: {
+    id: "cedula",
+    label: "Cédula",
+    hint: "Cédula verde / azul",
+    icon: CreditCard,
+    iconKey: "idcard",
+    validity_months: null,
+  },
+  patente: {
+    id: "patente",
+    label: "Patente",
+    hint: "Impuesto automotor",
+    icon: RectangleHorizontal,
+    iconKey: "plate",
+    validity_months: null,
+  },
+  gnc: {
+    id: "gnc",
+    label: "Oblea GNC",
+    hint: "Revisión anual del equipo",
+    icon: Fuel,
+    iconKey: "gas",
+    validity_months: 12,
+  },
+  otro: {
+    id: "otro",
+    label: "Otro",
+    hint: "Cualquier otro papel que venza",
+    icon: FileText,
+    iconKey: "paper",
+    validity_months: null,
+  },
+};
+
+export const DOCUMENT_TYPE_LIST = Object.values(DOCUMENT_TYPES);
+
+export function documentType(id: string | null | undefined): DocumentType {
+  return DOCUMENT_TYPES[(id as DocumentTypeId) ?? "otro"] ?? DOCUMENT_TYPES.otro;
+}
+
+/** Expiry suggested from the issue date and the usual validity of the type. */
+export function suggestExpiry(type: DocumentTypeId, issueDate: string | null): string | null {
+  const months = DOCUMENT_TYPES[type]?.validity_months;
+  if (!issueDate || !months) return null;
+  return format(addMonths(parseISO(issueDate), months), "yyyy-MM-dd");
+}
+
+export interface DocumentStatusInfo {
+  status: ComponentStatus;
+  /** Days until expiry (negative = expired), null when it has no expiry. */
+  daysRemaining: number | null;
+}
+
+/**
+ * Same scale as components: expired → "overdue", within the alert threshold
+ * (settings.critical_days) → "critical", no expiry → "unknown".
+ */
+export function getDocumentStatus(
+  doc: Pick<CarDocument, "expiry_date">,
+  settings: UserSettings = DEFAULT_USER_SETTINGS,
+  today: Date = new Date()
+): DocumentStatusInfo {
+  if (!doc.expiry_date) return { status: "unknown", daysRemaining: null };
+  const daysRemaining = differenceInCalendarDays(parseISO(doc.expiry_date), today);
+  const status: ComponentStatus =
+    daysRemaining < 0 ? "overdue" : daysRemaining <= settings.critical_days ? "critical" : "ok";
+  return { status, daysRemaining };
+}
+
+export type DocumentWithStatus = CarDocument & { statusInfo: DocumentStatusInfo };
+
+const RANK: Record<ComponentStatus, number> = { overdue: 0, critical: 1, ok: 2, unknown: 3 };
+
+/** Most urgent first, then the closest expiry. */
+export function compareDocuments(a: DocumentWithStatus, b: DocumentWithStatus): number {
+  const r = RANK[a.statusInfo.status] - RANK[b.statusInfo.status];
+  if (r) return r;
+  const da = a.statusInfo.daysRemaining ?? Number.POSITIVE_INFINITY;
+  const db = b.statusInfo.daysRemaining ?? Number.POSITIVE_INFINITY;
+  if (da !== db) return da - db;
+  return a.name.localeCompare(b.name, "es");
+}

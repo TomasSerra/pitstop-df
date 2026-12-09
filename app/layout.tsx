@@ -1,6 +1,7 @@
 import type { Metadata, Viewport } from 'next'
 import { Geist, Geist_Mono } from 'next/font/google'
 import { Analytics } from '@vercel/analytics/next'
+import { Toaster } from 'sonner'
 import { QueryProvider } from './providers'
 import { AuthProvider } from '@/lib/firebase/auth-context'
 import './globals.css'
@@ -9,7 +10,7 @@ const _geist = Geist({ subsets: ["latin"] });
 const _geistMono = Geist_Mono({ subsets: ["latin"] });
 
 export const viewport: Viewport = {
-  themeColor: '#dc2626',
+  themeColor: '#fdf6f6',
   width: 'device-width',
   initialScale: 1,
   maximumScale: 1,
@@ -18,7 +19,7 @@ export const viewport: Viewport = {
 }
 
 export const metadata: Metadata = {
-  title: 'PitStop - Tu asistente de mantenimiento automotriz',
+  title: 'PitStop · Tu auto, siempre en control',
   description: 'Registra y gestiona el mantenimiento de tu auto',
   generator: 'Next.js',
   manifest: '/manifest.json',
@@ -29,6 +30,7 @@ export const metadata: Metadata = {
   },
   icons: {
     icon: [
+      { url: '/icon-32x32.png', sizes: '32x32', type: 'image/png' },
       { url: '/icon-192x192.png', sizes: '192x192', type: 'image/png' },
       { url: '/icon-512x512.png', sizes: '512x512', type: 'image/png' },
     ],
@@ -47,6 +49,11 @@ export default function RootLayout({
         <AuthProvider>
           <QueryProvider>
             {children}
+            <Toaster
+              position="top-center"
+              richColors
+              toastOptions={{ className: "glass-strong !rounded-2xl" }}
+            />
             <Analytics />
           </QueryProvider>
         </AuthProvider>

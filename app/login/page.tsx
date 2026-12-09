@@ -14,6 +14,7 @@ import {
 } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { AuthShell } from "@/components/auth-shell"
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
@@ -53,15 +54,8 @@ export default function LoginPage() {
   };
 
   return (
-    <div className="flex h-dvh w-full items-center justify-center bg-background p-6">
-      <div className="w-full max-w-sm">
-        <div className="mb-8 text-center">
-          <h1 className="text-4xl font-bold text-primary">PitStop</h1>
-          <p className="mt-2 text-sm text-muted-foreground">
-            Tu asistente de mantenimiento automotriz
-          </p>
-        </div>
-        <Card>
+    <AuthShell>
+      <Card className="glass-strong">
           <CardHeader>
             <CardTitle className="text-2xl">Iniciar Sesión</CardTitle>
             <CardDescription>
@@ -93,7 +87,7 @@ export default function LoginPage() {
                   />
                 </div>
                 {error && <p className="text-sm text-destructive">{error}</p>}
-                <Button type="submit" className="w-full" disabled={isLoading}>
+                <Button type="submit" size="lg" className="w-full" disabled={isLoading}>
                   {isLoading ? "Iniciando sesión..." : "Iniciar Sesión"}
                 </Button>
               </div>
@@ -101,7 +95,7 @@ export default function LoginPage() {
                 ¿No tienes cuenta?{" "}
                 <Link
                   href="/register"
-                  className="text-primary underline underline-offset-4"
+                  className="font-semibold text-primary underline-offset-2 hover:underline"
                 >
                   Regístrate
                 </Link>
@@ -109,7 +103,6 @@ export default function LoginPage() {
             </form>
           </CardContent>
         </Card>
-      </div>
-    </div>
+    </AuthShell>
   );
 }

@@ -1,0 +1,459 @@
+"use client";
+
+import React, { Suspense, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
+import { Canvas, useFrame, useStore, useThree } from "@react-three/fiber";
+import {
+  CameraControls,
+  CameraControlsImpl,
+  ContactShadows,
+  Environment,
+  Lightformer,
+  useProgress,
+} from "@react-three/drei";
+import * as THREE from "three";
+import {
+  HOME_SECTIONS,
+  HOME_SECTION_IDS,
+  type HomeSectionId,
+} from "@/lib/sections";
+import type { ComponentStatus } from "@/lib/utils/component-status";
+import { CoupeModel } from "./coupe-model";
+import { OVERVIEW, ZONES, poseFor } from "./zones";
+import { cn } from "@/lib/utils";
+
+export interface SectionLabel {
+  status: ComponentStatus;
+  subtitle: string | null;
+}
+
+export interface CarSceneProps {
+  section: HomeSectionId | null;
+  onSelect: (section: HomeSectionId) => void;
+  labels?: Partial<Record<HomeSectionId, SectionLabel>>;
+  /** Bumping this number restores the current view's framing. */
+  resetKey?: number;
+  onViewRotatedChange?: (rotated: boolean) => void;
+  className?: string;
+}
+
+function usePrefersReducedMotion() {
+  const [reduced, setReduced] = useState(false);
+  useEffect(() => {
+    const mq = window.matchMedia("(prefers-reduced-motion: reduce)");
+    setReduced(mq.matches);
+    const onChange = () => setReduced(mq.matches);
+    mq.addEventListener("change", onChange);
+    return () => mq.removeEventListener("change", onChange);
+  }, []);
+  return reduced;
+}
+
+/**
+ * The canvas bleeds past the stage by these fractions of the stage size on each
+ * side, so the car and its floor ring are not clipped at the stage edges when
+ * rotated. The camera's FOV is widened to match, so the car keeps the exact
+ * framing (size and position) it has inside the stage.
+ */
+const BLEED_X = 0.2;
+const BLEED_Y = 0.35;
+const BASE_FOV = 32;
+const BLEED_FOV =
+  (2 *
+    Math.atan(
+      Math.tan(THREE.MathUtils.degToRad(BASE_FOV / 2)) * (1 + 2 * BLEED_Y),
+    ) *
+    180) /
+  Math.PI;
+
+const STATUS_DOT: Record<ComponentStatus, string> = {
+  ok: "bg-status-ok",
+  critical: "bg-status-critical",
+  overdue: "bg-status-overdue",
+  unknown: "bg-muted-foreground/40",
+};
+
+function Rig({
+  section,
+  resetKey,
+  onViewRotatedChange,
+  reducedMotion,
+}: Pick<CarSceneProps, "section" | "resetKey" | "onViewRotatedChange"> & {
+  reducedMotion: boolean;
+}) {
+  const controls = useRef<CameraControls>(null);
+  const size = useThree((s) => s.size);
+  // Pull the camera back on narrow (portrait) stages so the car fits. The canvas
+  // is larger than the stage (bleed), so measure the stage's own aspect.
+  const stageW = size.width / (1 + 2 * BLEED_X);
+  const stageH = size.height / (1 + 2 * BLEED_Y);
+  const aspect = stageW / Math.max(1, stageH);
+  const distanceScale = Math.round(Math.max(1, 1.15 / aspect) * 20) / 20;
+  const { position, target } = useMemo(() => {
+    const zone = section ? ZONES[section] : OVERVIEW;
+    const target = new THREE.Vector3(...zone.target);
+    const position = new THREE.Vector3(...zone.camera)
+      .sub(target)
+      .multiplyScalar(distanceScale)
+      .add(target);
+    return { position, target };
+  }, [section, distanceScale]);
+  const orbitPosition = useMemo(() => new THREE.Vector3(), []);
+  const handleControl = useCallback(() => {
+    const c = controls.current;
+    if (!c || section) return;
+    // Compare orbit destinations so damping and scripted animations don't count as a drag.
+    c.getPosition(orbitPosition);
+    onViewRotatedChange?.(orbitPosition.distanceTo(position) > 0.05 * distanceScale);
+  }, [section, orbitPosition, position, distanceScale, onViewRotatedChange]);
+
+  // Rotate only: no wheel / pinch zoom, no pan.
+  useEffect(() => {
+    const c = controls.current;
+    if (!c) return;
+    const { ACTION } = CameraControlsImpl;
+    c.mouseButtons.wheel = ACTION.NONE;
+    c.mouseButtons.middle = ACTION.NONE;
+    c.mouseButtons.right = ACTION.NONE;
+    c.touches.two = ACTION.NONE;
+    c.touches.three = ACTION.NONE;
+  }, []);
+
+  useLayoutEffect(() => {
+    const c = controls.current;
+    if (!c) return;
+    c.setLookAt(position.x, position.y, position.z, target.x, target.y, target.z, !reducedMotion);
+    c.normalizeRotations();
+    onViewRotatedChange?.(false);
+  }, [position, target, resetKey, reducedMotion, onViewRotatedChange]);
+
+  return (
+    <CameraControls
+      ref={controls}
+      onControl={handleControl}
+      makeDefault
+      minDistance={2.2}
+      maxDistance={11}
+      minPolarAngle={0.25}
+      maxPolarAngle={Math.PI / 2 - 0.04}
+      smoothTime={0.55}
+      draggingSmoothTime={0.12}
+      truckSpeed={0}
+    />
+  );
+}
+
+function RedrawOnResize() {
+  const store = useStore();
+
+  // Fiber resizes the drawing buffer before the next animation frame. Paint
+  // immediately so the browser cannot composite a cleared canvas in between.
+  useLayoutEffect(
+    () =>
+      store.subscribe(({ size, gl, scene, camera }, previous) => {
+        if (size.width !== previous.size.width || size.height !== previous.size.height) {
+          gl.render(scene, camera);
+        }
+      }),
+    [store],
+  );
+  return null;
+}
+
+type AnchorEls = React.RefObject<
+  Partial<Record<HomeSectionId, HTMLDivElement | null>>
+>;
+
+// drei's <Html> creates a React root per instance and unmounts it synchronously
+// inside a layout-effect cleanup, which triggers "Attempted to synchronously
+// unmount a root while React was already rendering" (Canvas unmount, Suspense
+// re-hide, StrictMode). Instead the hotspots are plain DOM rendered by the
+// outer tree, and this component only projects their 3D anchors each frame.
+function AnchorTracker({ els }: { els: AnchorEls }) {
+  const v = useMemo(() => new THREE.Vector3(), []);
+  useFrame(({ camera, size }) => {
+    for (const id of HOME_SECTION_IDS) {
+      const el = els.current?.[id];
+      if (!el) continue;
+      v.set(...ZONES[id].anchor).project(camera);
+      if (v.z < -1 || v.z > 1) {
+        el.style.visibility = "hidden";
+        continue;
+      }
+      // The hotspot layer covers only the stage, which sits centered in the bleed canvas.
+      const x =
+        ((v.x + 1) / 2) * size.width -
+        (size.width * BLEED_X) / (1 + 2 * BLEED_X);
+      const y =
+        ((1 - v.y) / 2) * size.height -
+        (size.height * BLEED_Y) / (1 + 2 * BLEED_Y);
+      el.style.transform = `translate3d(${x}px, ${y}px, 0) translate(-50%, -50%)`;
+      el.style.visibility = "visible";
+    }
+  });
+  // Hide again if the tracker goes away (e.g. model suspends).
+  useEffect(
+    () => () => {
+      for (const id of HOME_SECTION_IDS) {
+        const el = els.current?.[id];
+        if (el) el.style.visibility = "hidden";
+      }
+    },
+    [els],
+  );
+  return null;
+}
+
+function Hotspots({
+  section,
+  labels,
+  onSelect,
+  els,
+}: Pick<CarSceneProps, "section" | "labels" | "onSelect"> & {
+  els: AnchorEls;
+}) {
+  return (
+    <div className="pointer-events-none absolute inset-0 z-20 overflow-hidden">
+      {HOME_SECTION_IDS.map((id) => (
+        <div
+          key={id}
+          ref={(el) => {
+            if (els.current) els.current[id] = el;
+          }}
+          className="absolute left-0 top-0"
+          style={{ visibility: "hidden" }}
+        >
+          {section === id ? (
+            <div className="pointer-events-none flex -translate-y-10 flex-col items-center">
+              <div className="glass-strong whitespace-nowrap rounded-2xl px-3 py-2 text-left shadow-lg animate-in fade-in zoom-in-95">
+                <p className="text-sm font-semibold text-primary">
+                  {HOME_SECTIONS[id].label}
+                </p>
+                {labels?.[id]?.subtitle && (
+                  <p className="text-xs text-muted-foreground">
+                    {labels[id]!.subtitle}
+                  </p>
+                )}
+              </div>
+              <div className="h-6 w-px bg-gradient-to-b from-primary/70 to-primary" />
+              <span className="relative flex size-3">
+                <span className="absolute inset-0 rounded-full bg-primary/50 animate-pulse-ring" />
+                <span className="relative size-3 rounded-full border-2 border-white bg-primary shadow" />
+              </span>
+            </div>
+          ) : section ? null : (
+            <button
+              type="button"
+              aria-label={HOME_SECTIONS[id].label}
+              onClick={() => onSelect(id)}
+              className="pointer-events-auto relative flex size-7 items-center justify-center transition-transform hover:scale-125"
+            >
+              <span className="absolute size-4 rounded-full bg-primary/40 animate-pulse-ring" />
+              <span
+                className={cn(
+                  "relative size-3 rounded-full border-2 border-white shadow-md",
+                  labels?.[id]?.status === "overdue" ||
+                    labels?.[id]?.status === "critical"
+                    ? STATUS_DOT[labels[id]!.status]
+                    : "bg-primary",
+                )}
+              />
+            </button>
+          )}
+        </div>
+      ))}
+    </div>
+  );
+}
+
+function Floor() {
+  const texture = useMemo(() => {
+    const size = 512;
+    const canvas = document.createElement("canvas");
+    canvas.width = canvas.height = size;
+    const ctx = canvas.getContext("2d")!;
+    const g = ctx.createRadialGradient(
+      size / 2,
+      size / 2,
+      0,
+      size / 2,
+      size / 2,
+      size / 2,
+    );
+    g.addColorStop(0, "rgba(255,255,255,0.95)");
+    g.addColorStop(0.55, "rgba(255,236,239,0.75)");
+    g.addColorStop(0.8, "rgba(255,200,208,0.35)");
+    g.addColorStop(1, "rgba(255,200,208,0)");
+    ctx.fillStyle = g;
+    ctx.fillRect(0, 0, size, size);
+    // Thin red ring like the reference's platform
+    ctx.strokeStyle = "rgba(224,22,43,0.35)";
+    ctx.lineWidth = 3;
+    ctx.beginPath();
+    ctx.arc(size / 2, size / 2, size * 0.43, 0, Math.PI * 2);
+    ctx.stroke();
+    const t = new THREE.CanvasTexture(canvas);
+    t.colorSpace = THREE.SRGBColorSpace;
+    return t;
+  }, []);
+  useEffect(() => () => texture.dispose(), [texture]);
+  return (
+    <mesh rotation={[-Math.PI / 2, 0, 0]} position={[0, 0.001, 0]}>
+      <circleGeometry args={[3.6, 64]} />
+      <meshBasicMaterial
+        map={texture}
+        transparent
+        depthWrite={false}
+        toneMapped={false}
+      />
+    </mesh>
+  );
+}
+
+function Loader() {
+  const { progress, active } = useProgress();
+  if (!active) return null;
+  return (
+    <div className="pointer-events-none absolute inset-0 flex items-center justify-center">
+      <div className="glass rounded-full px-4 py-2 text-xs font-medium text-muted-foreground">
+        Cargando auto… {Math.round(progress)}%
+      </div>
+    </div>
+  );
+}
+
+export default function CarScene({
+  section,
+  onSelect,
+  labels,
+  resetKey,
+  onViewRotatedChange,
+  className,
+}: CarSceneProps) {
+  const reducedMotion = usePrefersReducedMotion();
+  const pose = useMemo(() => poseFor(section), [section]);
+  const anchorEls: AnchorEls = useRef({});
+  // Pointer input comes from the stage only, not from the bleed around it.
+  const stageRef = useRef<HTMLDivElement>(null!);
+
+  return (
+    <div
+      ref={stageRef}
+      className={cn("relative h-full w-full", className)}
+      style={{ touchAction: "pan-y" }}
+    >
+      <div
+        className="pointer-events-none absolute"
+        style={{
+          top: `${-BLEED_Y * 100}%`,
+          bottom: `${-BLEED_Y * 100}%`,
+          left: `${-BLEED_X * 100}%`,
+          right: `${-BLEED_X * 100}%`,
+        }}
+      >
+        <Canvas
+          shadows={false}
+          dpr={[1, 1.8]}
+          gl={{
+            antialias: true,
+            alpha: true,
+            powerPreference: "high-performance",
+          }}
+          camera={{
+            position: OVERVIEW.camera,
+            fov: BLEED_FOV,
+            near: 0.1,
+            far: 60,
+          }}
+          eventSource={stageRef}
+          fallback={
+            <div className="flex h-full items-center justify-center p-6 text-center text-sm text-muted-foreground">
+              Tu dispositivo no puede mostrar el auto en 3D. Elegí una sección
+              abajo.
+            </div>
+          }
+          onCreated={({ gl, setEvents }) => {
+            gl.toneMapping = THREE.ACESFilmicToneMapping;
+            gl.toneMappingExposure = 1.05;
+            // Events come from the stage but rays are cast over the (larger) canvas.
+            setEvents({
+              compute: (event, state) => {
+                const r = state.gl.domElement.getBoundingClientRect();
+                state.pointer.set(
+                  ((event.clientX - r.left) / r.width) * 2 - 1,
+                  -((event.clientY - r.top) / r.height) * 2 + 1,
+                );
+                state.raycaster.setFromCamera(state.pointer, state.camera);
+              },
+            });
+          }}
+        >
+          <ambientLight intensity={0.45} />
+          <directionalLight position={[4, 6, 3]} intensity={1.6} />
+          <directionalLight
+            position={[-5, 3, -4]}
+            intensity={0.6}
+            color="#ffe4e8"
+          />
+          <Environment resolution={256}>
+            <Lightformer
+              form="rect"
+              intensity={3}
+              position={[0, 5, 0]}
+              rotation-x={Math.PI / 2}
+              scale={[10, 4, 1]}
+            />
+            <Lightformer
+              form="rect"
+              intensity={1.6}
+              position={[-6, 2, 1]}
+              rotation-y={Math.PI / 2}
+              scale={[8, 2, 1]}
+            />
+            <Lightformer
+              form="rect"
+              intensity={1.6}
+              position={[6, 2, -1]}
+              rotation-y={-Math.PI / 2}
+              scale={[8, 2, 1]}
+            />
+            <Lightformer
+              form="ring"
+              color="#ff5a6a"
+              intensity={1.2}
+              position={[0, 1, -8]}
+              scale={4}
+            />
+          </Environment>
+          <Suspense fallback={null}>
+            <CoupeModel pose={pose} onSelect={onSelect} />
+            <AnchorTracker els={anchorEls} />
+          </Suspense>
+          <Floor />
+          <ContactShadows
+            position={[0, 0.005, 0]}
+            scale={7}
+            blur={2.4}
+            far={2}
+            opacity={0.55}
+            resolution={512}
+            color="#3a0a10"
+          />
+          <Rig
+            section={section}
+            resetKey={resetKey}
+            onViewRotatedChange={onViewRotatedChange}
+            reducedMotion={reducedMotion}
+          />
+          <RedrawOnResize />
+        </Canvas>
+      </div>
+      <Hotspots
+        section={section}
+        labels={labels}
+        onSelect={onSelect}
+        els={anchorEls}
+      />
+      <Loader />
+    </div>
+  );
+}

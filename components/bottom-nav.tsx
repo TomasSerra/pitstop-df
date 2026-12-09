@@ -1,41 +1,64 @@
 "use client";
 
-import { Home, Calendar, Folder, Car } from "lucide-react";
+import { Car, History, Settings } from "lucide-react";
 import Link from "next/link";
-import { usePathname } from "next/navigation";
+import { usePathname, useSearchParams } from "next/navigation";
+import { motion } from "motion/react";
 import { cn } from "@/lib/utils";
 
 const navItems = [
-  { href: "/", icon: Home, label: "Inicio" },
-  { href: "/calendar", icon: Calendar, label: "Calendario" },
-  { href: "/collections", icon: Folder, label: "Colecciones" },
-  { href: "/profile", icon: Car, label: "Perfil" },
+  { href: "/", icon: Car, label: "Mi auto" },
+  { href: "/historial", icon: History, label: "Historial" },
+  { href: "/configuracion", icon: Settings, label: "Configuración" },
 ];
 
 export function BottomNav() {
   const pathname = usePathname();
+  const params = useSearchParams();
+  // On the home, a focused section/component gets the whole screen: the nav slides away.
+  const hidden = pathname === "/" && (params.has("s") || params.has("c"));
 
   return (
-    <nav className="z-50 liquid-glass rounded-full py-1 w-[95%] fixed bottom-6 left-0 right-0 mx-auto border border-border/50 transform-gpu">
-      <div className="mx-auto flex h-16 max-w-lg items-center justify-between px-2">
+    <motion.nav
+      aria-label="Navegación principal"
+      aria-hidden={hidden || undefined}
+      inert={hidden || undefined}
+      initial={false}
+      animate={hidden ? { y: "calc(100% + 40px)", opacity: 0 } : { y: 0, opacity: 1 }}
+      transition={{ type: "spring", stiffness: 380, damping: 36 }}
+      className="glass-strong fixed inset-x-0 bottom-[calc(env(safe-area-inset-bottom)+12px)] z-40 mx-auto w-[calc(100%-32px)] max-w-md rounded-[28px] px-2 py-1.5"
+    >
+      <ul className="flex items-stretch justify-between">
         {navItems.map((item) => {
-          const isActive = pathname === item.href;
+          const isActive = item.href === "/" ? pathname === "/" : pathname.startsWith(item.href);
           const Icon = item.icon;
-
           return (
-            <Link
-              key={item.href}
-              href={item.href}
-              className={cn(
-                "flex flex-1 flex-col items-center justify-center gap-1 rounded-full py-4 transition-all active:scale-[1.1]",
-                isActive ? "text-primary bg-accent/60" : "text-muted-foreground"
-              )}
-            >
-              <Icon className="h-6 w-6" />
-            </Link>
+            <li key={item.href} className="flex-1">
+              <Link
+                href={item.href}
+                aria-current={isActive ? "page" : undefined}
+                className={cn(
+                  "relative flex flex-col items-center justify-center gap-0.5 rounded-[22px] py-2 text-xs font-medium transition-colors active:scale-95",
+                  isActive ? "text-primary" : "text-muted-foreground hover:bg-white/50 hover:text-foreground"
+                )}
+              >
+                {isActive && (
+                  <motion.span
+                    layoutId="nav-active"
+                    className="absolute inset-0 rounded-[22px] bg-gradient-to-b from-white to-accent/70 shadow-[inset_0_1px_0_#fff,0_6px_14px_-8px_rgba(224,22,43,0.45)]"
+                    transition={{ type: "spring", stiffness: 420, damping: 34 }}
+                  />
+                )}
+                <Icon className="relative size-6" strokeWidth={isActive ? 2.4 : 2} />
+                <span className="relative">{item.label}</span>
+                {isActive && (
+                  <span className="absolute -bottom-0.5 h-1 w-8 rounded-full bg-primary" />
+                )}
+              </Link>
+            </li>
           );
         })}
-      </div>
-    </nav>
+      </ul>
+    </motion.nav>
   );
 }

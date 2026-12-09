@@ -1,3 +1,7 @@
+import type { SectionId } from "@/lib/sections";
+
+export type { SectionId };
+
 export interface Car {
   id: string;
   name: string;
@@ -5,49 +9,92 @@ export interface Car {
   model: string;
   year: number;
   current_km: number;
+  /** 2 = data lives in components/services. Missing = legacy data not migrated yet. */
+  schema_version?: number;
+  /** True once the user confirmed the sections assigned by the migration. */
+  migration_reviewed?: boolean;
   created_at: string;
   updated_at: string;
 }
 
-export interface Collection {
-  id: string;
-  name: string;
-  created_at: string;
-}
-
-export interface SectionProperty {
+export interface SpecProperty {
   key: string;
   value: string;
 }
 
-export interface MaintenanceItem {
-  id: string;
-  title: string;
-  properties: SectionProperty[];
-  created_at: string;
+export type ChangeIntervalUnit = "day" | "week" | "month" | "year";
+
+export interface ChangeInterval {
+  amount: number;
+  unit: ChangeIntervalUnit;
 }
 
-export interface MaintenanceRecord {
+/** A part of the car that gets serviced (e.g. "Bujías" inside "Motor"). */
+export interface CarComponent {
   id: string;
-  maintenance_type: string;
-  service_date: string | null;
-  km_at_service: number | null;
-  next_service_km: number | null;
-  next_service_date: string | null;
+  /** null only for migrated components the user hasn't assigned yet. */
+  section: SectionId | null;
+  name: string;
+  brand: string | null;
+  model: string | null;
+  /** Key of an icon in lib/part-icons.ts */
+  icon: string | null;
+  /** Id of the part in lib/parts-catalog.ts (null for custom/legacy components). */
+  catalog_id?: string | null;
+  specs: SpecProperty[];
   interval_km: number | null;
   interval_days: number | null;
-  notes: string | null;
-  parent_id: string | null;
-  created_at: string;
-  updated_at: string;
+  interval_time?: ChangeInterval | null;
+  last_service_date: string | null; // yyyy-MM-dd
+  last_service_km: number | null;
+  next_due_km: number | null;
+  next_due_date: string | null; // yyyy-MM-dd
+  legacy_ids?: string[];
+  created_at?: unknown;
+  updated_at?: unknown;
 }
 
-export interface UserPreference {
-  user_id: string;
-  current_car_id: string | null;
-  created_at: string;
-  updated_at: string;
+/** One change/maintenance performed on a component. */
+export interface ServiceRecord {
+  id: string;
+  component_id: string;
+  section: SectionId | null;
+  date: string; // yyyy-MM-dd
+  km: number | null;
+  brand: string | null;
+  model: string | null;
+  cost: number | null;
+  notes: string | null;
+  legacy_maintenance_id?: string;
+  created_at?: unknown;
 }
+
+export type NewComponent = Omit<
+  CarComponent,
+  "id" | "created_at" | "updated_at" | "legacy_ids"
+>;
+
+export type NewService = Omit<ServiceRecord, "id" | "created_at" | "legacy_maintenance_id">;
+
+/** Kinds of car paperwork that can expire (see lib/documents.ts). */
+export type DocumentTypeId = "vtv" | "licencia" | "seguro" | "cedula" | "patente" | "gnc" | "otro";
+
+/** A piece of paperwork of the car (VTV, registro, seguro…) with an optional expiry date. */
+export interface CarDocument {
+  id: string;
+  type: DocumentTypeId;
+  /** Display name; defaults to the type label but can be customized (e.g. "Seguro La Caja"). */
+  name: string;
+  /** Policy / certificate / license number. */
+  number: string | null;
+  issue_date: string | null; // yyyy-MM-dd
+  expiry_date: string | null; // yyyy-MM-dd
+  notes: string | null;
+  created_at?: unknown;
+  updated_at?: unknown;
+}
+
+export type NewDocument = Omit<CarDocument, "id" | "created_at" | "updated_at">;
 
 export interface UserSettings {
   critical_km: number;
@@ -60,12 +107,6 @@ export const DEFAULT_USER_SETTINGS: UserSettings = {
 };
 
 export type MaintenanceStatus = "overdue" | "critical" | "ok";
-
-export interface UpcomingMaintenance extends MaintenanceRecord {
-  status: MaintenanceStatus;
-  km_remaining: number | null;
-  days_remaining: number | null;
-}
 
 // Wishlist types
 export interface WishlistSection {

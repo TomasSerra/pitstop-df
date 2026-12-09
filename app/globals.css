@@ -1,95 +1,90 @@
 @import "tailwindcss";
 @import "tw-animate-css";
 
+/* Dark mode is never enabled; keep `dark:` utilities inert instead of following the OS. */
 @custom-variant dark (&:is(.dark *));
 
-:root {
-  --background: oklch(1 0 0);
-  --foreground: oklch(0.145 0 0);
-  --card: oklch(1 0 0);
-  --card-foreground: oklch(0.145 0 0);
-  --popover: oklch(1 0 0);
-  --popover-foreground: oklch(0.145 0 0);
-  --primary: oklch(0.557 0.224 27.325); /* Red #dc2626 */
-  --primary-foreground: oklch(1 0 0);
-  --secondary: oklch(0.97 0 0);
-  --secondary-foreground: oklch(0.205 0 0);
-  --muted: oklch(0.97 0 0);
-  --muted-foreground: oklch(0.556 0 0);
-  --accent: oklch(0.97 0 0);
-  --accent-foreground: oklch(0.205 0 0);
-  --destructive: oklch(0.557 0.224 27.325); /* Red #dc2626 */
-  --destructive-foreground: oklch(1 0 0);
-  --border: oklch(0.922 0 0);
-  --input: oklch(0.922 0 0);
-  --ring: oklch(0.557 0.224 27.325); /* Red #dc2626 */
-  --chart-1: oklch(0.646 0.222 41.116);
-  --chart-2: oklch(0.6 0.118 184.704);
-  --chart-3: oklch(0.398 0.07 227.392);
-  --chart-4: oklch(0.828 0.189 84.429);
-  --chart-5: oklch(0.769 0.188 70.08);
-  --radius: 1.5rem; /* 24px - iOS 26 style */
-  --sidebar: oklch(0.985 0 0);
-  --sidebar-foreground: oklch(0.145 0 0);
-  --sidebar-primary: oklch(0.205 0 0);
-  --sidebar-primary-foreground: oklch(0.985 0 0);
-  --sidebar-accent: oklch(0.97 0 0);
-  --sidebar-accent-foreground: oklch(0.205 0 0);
-  --sidebar-border: oklch(0.922 0 0);
-  --sidebar-ring: oklch(0.708 0 0);
-
-  /* Liquid Glass - Light Mode */
-  --glass-bg: rgba(255, 255, 255, 0.9);
-  --glass-bg-hover: rgba(255, 255, 255, 0.95);
-  --glass-border: rgba(255, 255, 255, 0.4);
-  --glass-shadow: 0 8px 32px rgba(0, 0, 0, 0.1);
-  --glass-blur: 3px;
+@property --garage-stage-height {
+  syntax: "<length>";
+  inherits: true;
+  initial-value: 0px;
 }
 
-.dark {
-  --background: oklch(0.145 0 0);
-  --foreground: oklch(0.985 0 0);
-  --card: oklch(0.205 0 0);
-  --card-foreground: oklch(0.985 0 0);
-  --popover: oklch(0.205 0 0);
-  --popover-foreground: oklch(0.985 0 0);
-  --primary: oklch(0.557 0.224 27.325); /* Red #dc2626 */
-  --primary-foreground: oklch(1 0 0);
-  --secondary: oklch(0.269 0 0);
-  --secondary-foreground: oklch(0.985 0 0);
-  --muted: oklch(0.269 0 0);
-  --muted-foreground: oklch(0.708 0 0);
-  --accent: oklch(0.269 0 0);
-  --accent-foreground: oklch(0.985 0 0);
-  --destructive: oklch(0.557 0.224 27.325); /* Red #dc2626 */
-  --destructive-foreground: oklch(1 0 0);
-  --border: oklch(0.269 0 0);
-  --input: oklch(0.269 0 0);
-  --ring: oklch(0.557 0.224 27.325); /* Red #dc2626 */
-  --chart-1: oklch(0.488 0.243 264.376);
-  --chart-2: oklch(0.696 0.17 162.48);
-  --chart-3: oklch(0.769 0.188 70.08);
-  --chart-4: oklch(0.627 0.265 303.9);
-  --chart-5: oklch(0.645 0.246 16.439);
-  --sidebar: oklch(0.205 0 0);
-  --sidebar-foreground: oklch(0.985 0 0);
-  --sidebar-primary: oklch(0.488 0.243 264.376);
-  --sidebar-primary-foreground: oklch(0.985 0 0);
-  --sidebar-accent: oklch(0.269 0 0);
-  --sidebar-accent-foreground: oklch(0.985 0 0);
-  --sidebar-border: oklch(0.269 0 0);
-  --sidebar-ring: oklch(0.439 0 0);
+/* The canvas and the sheet spacer inherit the same height throughout the transition. */
+.garage-layout {
+  --garage-stage-height: clamp(300px, 46svh, 680px);
+}
 
-  /* Liquid Glass - Dark Mode */
-  --glass-bg: rgba(30, 30, 30, 0.9);
-  --glass-bg-hover: rgba(40, 40, 40, 0.95);
-  --glass-border: rgba(255, 255, 255, 0.15);
-  --glass-shadow: 0 8px 32px rgba(0, 0, 0, 0.3);
+.garage-layout[data-focused="true"] {
+  --garage-stage-height: clamp(260px, 40svh, 640px);
+}
+
+@media (width < 64rem) and (prefers-reduced-motion: no-preference) {
+  .garage-layout {
+    transition: --garage-stage-height 320ms cubic-bezier(0.22, 1, 0.36, 1);
+  }
+}
+
+@media (width >= 64rem) {
+  .garage-layout[data-focused] {
+    --garage-stage-height: calc(
+      100dvh - var(--app-header-h) - var(--app-header-fade) - 7rem - 16px -
+        env(safe-area-inset-top) - env(safe-area-inset-bottom)
+    );
+  }
+}
+
+/*
+ * PitStop design tokens — white & red, soft gradients, glass surfaces.
+ * Light theme only (the app never mounts a theme provider).
+ */
+:root {
+  --background: oklch(0.985 0.006 17);
+  /* Fixed app header row height (the safe-area inset is added where it's used). */
+  --app-header-h: 72px;
+  /* How far the header fade reaches below it. Content starts after it, so nothing sits in the fade. */
+  --app-header-fade: 28px;
+  --foreground: oklch(0.2 0.02 20);
+  --card: oklch(1 0 0);
+  --card-foreground: oklch(0.2 0.02 20);
+  --popover: oklch(1 0 0);
+  --popover-foreground: oklch(0.2 0.02 20);
+  --primary: oklch(0.58 0.235 25); /* ~#e0162b */
+  --primary-foreground: oklch(1 0 0);
+  --secondary: oklch(0.965 0.012 17);
+  --secondary-foreground: oklch(0.25 0.02 20);
+  --muted: oklch(0.96 0.01 17);
+  --muted-foreground: oklch(0.52 0.02 20);
+  --accent: oklch(0.95 0.03 17);
+  --accent-foreground: oklch(0.45 0.18 25);
+  --destructive: oklch(0.58 0.235 25);
+  --destructive-foreground: oklch(1 0 0);
+  --border: oklch(0.92 0.012 17);
+  --input: oklch(0.9 0.015 17);
+  --ring: oklch(0.58 0.235 25);
+  --radius: 1.5rem;
+
+  --status-ok: oklch(0.66 0.15 155);
+  --status-critical: oklch(0.76 0.16 70);
+  --status-overdue: oklch(0.58 0.235 25);
+
+  /* Glass */
+  --glass-bg: rgba(255, 255, 255, 0.62);
+  --glass-bg-strong: rgba(255, 255, 255, 0.82);
+  --glass-bg-modal: rgba(255, 255, 255, 0.94);
+  --glass-border: rgba(255, 255, 255, 0.8);
+  --glass-shadow: 0 12px 32px -14px rgba(190, 20, 40, 0.22),
+    0 2px 6px -2px rgba(60, 10, 20, 0.06);
+  --glass-highlight: inset 0 1px 0 rgba(255, 255, 255, 0.95);
+  --glass-blur: 20px;
+
+  --red-gradient: linear-gradient(180deg, #ff4152 0%, #e0162b 55%, #c00c1f 100%);
+  --red-glow: 0 10px 24px -8px rgba(224, 22, 43, 0.55);
 }
 
 @theme inline {
-  --font-sans: "Geist", "Geist Fallback";
-  --font-mono: "Geist Mono", "Geist Mono Fallback";
+  --font-sans: "Geist", "Geist Fallback", ui-sans-serif, system-ui;
+  --font-mono: "Geist Mono", "Geist Mono Fallback", ui-monospace;
   --color-background: var(--background);
   --color-foreground: var(--foreground);
   --color-card: var(--card);
@@ -109,23 +104,13 @@
   --color-border: var(--border);
   --color-input: var(--input);
   --color-ring: var(--ring);
-  --color-chart-1: var(--chart-1);
-  --color-chart-2: var(--chart-2);
-  --color-chart-3: var(--chart-3);
-  --color-chart-4: var(--chart-4);
-  --color-chart-5: var(--chart-5);
-  --radius-sm: calc(var(--radius) - 8px); /* 16px */
-  --radius-md: calc(var(--radius) - 4px); /* 20px */
+  --color-status-ok: var(--status-ok);
+  --color-status-critical: var(--status-critical);
+  --color-status-overdue: var(--status-overdue);
+  --radius-sm: calc(var(--radius) - 10px); /* 14px */
+  --radius-md: calc(var(--radius) - 6px); /* 18px */
   --radius-lg: var(--radius); /* 24px */
-  --radius-xl: calc(var(--radius) + 8px); /* 32px */
-  --color-sidebar: var(--sidebar);
-  --color-sidebar-foreground: var(--sidebar-foreground);
-  --color-sidebar-primary: var(--sidebar-primary);
-  --color-sidebar-primary-foreground: var(--sidebar-primary-foreground);
-  --color-sidebar-accent: var(--sidebar-accent);
-  --color-sidebar-accent-foreground: var(--sidebar-accent-foreground);
-  --color-sidebar-border: var(--sidebar-border);
-  --color-sidebar-ring: var(--sidebar-ring);
+  --radius-xl: calc(var(--radius) + 4px); /* 28px */
 }
 
 @layer base {
@@ -134,59 +119,188 @@
   }
   html {
     height: 100%;
+    -webkit-tap-highlight-color: transparent;
   }
   body {
-    @apply bg-background text-foreground;
+    @apply text-foreground;
     min-height: 100dvh;
+    background-color: var(--background);
+    background-image:
+      radial-gradient(120% 60% at 50% -10%, rgba(255, 214, 220, 0.75) 0%, transparent 60%),
+      radial-gradient(80% 50% at 110% 40%, rgba(255, 228, 232, 0.7) 0%, transparent 60%),
+      radial-gradient(70% 45% at -10% 80%, rgba(255, 236, 239, 0.8) 0%, transparent 60%);
+    background-attachment: fixed;
+  }
+  h1,
+  h2,
+  h3 {
+    letter-spacing: -0.02em;
+  }
+  button:not(:disabled),
+  [role="button"]:not([aria-disabled="true"]),
+  summary,
+  label[for] {
+    cursor: pointer;
   }
 }
 
-/* Fix for virtual keyboard on mobile */
 @supports (height: 100dvh) {
   .h-vh {
     height: 100dvh;
   }
 }
 
-/* iOS 26 Liquid Glass Effect */
 @layer components {
-  .liquid-glass {
+  /* Frosted surface used for cards, nav, header, sheets */
+  /* Sticky header backdrop: page bg fading out, with a blur that fades with it. */
+  .header-fade {
+    background: linear-gradient(
+      180deg,
+      var(--background) 0%,
+      color-mix(in oklch, var(--background) 92%, transparent) 55%,
+      color-mix(in oklch, var(--background) 55%, transparent) 80%,
+      transparent 100%
+    );
+    -webkit-backdrop-filter: blur(10px);
+    backdrop-filter: blur(10px);
+    -webkit-mask-image: linear-gradient(180deg, #000 60%, transparent 100%);
+    mask-image: linear-gradient(180deg, #000 60%, transparent 100%);
+  }
+
+  .glass {
     background: var(--glass-bg);
-    backdrop-filter: blur(var(--glass-blur)) saturate(120%);
-    -webkit-backdrop-filter: blur(var(--glass-blur)) saturate(120%);
+    backdrop-filter: blur(var(--glass-blur)) saturate(160%);
+    -webkit-backdrop-filter: blur(var(--glass-blur)) saturate(160%);
     border: 1px solid var(--glass-border);
-    box-shadow: var(--glass-shadow), inset 0 1px 0 rgba(255, 255, 255, 0.15);
+    box-shadow: var(--glass-shadow), var(--glass-highlight);
+  }
+  .glass-strong,
+  .liquid-glass {
+    background: var(--glass-bg-strong);
+    backdrop-filter: blur(28px) saturate(170%);
+    -webkit-backdrop-filter: blur(28px) saturate(170%);
+    border: 1px solid var(--glass-border);
+    box-shadow: var(--glass-shadow), var(--glass-highlight);
+  }
+  /* Drawers & modals: nearly opaque so the background doesn't distract */
+  .glass-modal {
+    background: var(--glass-bg-modal);
+  }
+  /* Raised "3D" tile: white to blush gradient with depth */
+  .tile-3d {
+    background: linear-gradient(180deg, rgba(255, 255, 255, 0.95) 0%, rgba(255, 244, 246, 0.85) 100%);
+    border: 1px solid rgba(255, 255, 255, 0.9);
+    box-shadow:
+      0 14px 28px -18px rgba(190, 20, 40, 0.35),
+      0 2px 4px -1px rgba(60, 10, 20, 0.06),
+      inset 0 1px 0 #fff,
+      inset 0 -2px 6px rgba(224, 22, 43, 0.04);
+    transition: transform 0.2s ease, box-shadow 0.2s ease, border-color 0.2s ease;
+  }
+  .tile-3d[data-active="true"] {
+    border-color: rgba(224, 22, 43, 0.75);
+    background: linear-gradient(180deg, #fff 0%, rgba(255, 226, 230, 0.95) 100%);
+    box-shadow:
+      0 16px 30px -14px rgba(224, 22, 43, 0.45),
+      0 0 0 3px rgba(224, 22, 43, 0.12),
+      inset 0 1px 0 #fff;
   }
 
-  .liquid-glass-hover {
-    transition: background 0.2s ease;
+  /* Glossy red pill button */
+  .btn-red {
+    background: var(--red-gradient);
+    color: #fff;
+    box-shadow: var(--red-glow), inset 0 1px 0 rgba(255, 255, 255, 0.35),
+      inset 0 -2px 4px rgba(120, 0, 10, 0.25);
   }
 
-  .liquid-glass-hover:hover {
-    background: var(--glass-bg-hover);
+  /* Red app badge (logo) */
+  .badge-3d {
+    background: var(--red-gradient);
+    box-shadow: 0 12px 22px -8px rgba(224, 22, 43, 0.6),
+      inset 0 2px 0 rgba(255, 255, 255, 0.35), inset 0 -3px 6px rgba(120, 0, 10, 0.3);
   }
 
-  .liquid-glass-hover:active {
-    background: var(--glass-bg);
+  :is(a, button):is(.glass, .glass-strong, .liquid-glass, .btn-red) {
+    transition: background-color 0.2s ease, filter 0.2s ease, box-shadow 0.2s ease, transform 0.2s ease;
+  }
+
+  /*
+   * Desktop-only hover for the shared surfaces when they are clickable. Touch
+   * devices keep only the press feedback (active / whileTap).
+   */
+  @media (hover: hover) and (pointer: fine) {
+    :is(a, button).tile-3d:not(:disabled, [data-active="true"]):hover {
+      border-color: rgba(224, 22, 43, 0.35);
+      box-shadow:
+        0 18px 32px -16px rgba(190, 20, 40, 0.42),
+        0 2px 4px -1px rgba(60, 10, 20, 0.06),
+        inset 0 1px 0 #fff,
+        inset 0 -2px 6px rgba(224, 22, 43, 0.05);
+    }
+    :is(a, button):is(.glass, .glass-strong, .liquid-glass):not(:disabled):hover {
+      background: rgba(255, 255, 255, 0.92);
+    }
+    :is(a, button).btn-red:not(:disabled):hover {
+      filter: brightness(1.07);
+      box-shadow: 0 14px 28px -8px rgba(224, 22, 43, 0.65), inset 0 1px 0 rgba(255, 255, 255, 0.35),
+        inset 0 -2px 4px rgba(120, 0, 10, 0.25);
+    }
+  }
+
+  .text-gradient-red {
+    background: var(--red-gradient);
+    -webkit-background-clip: text;
+    background-clip: text;
+    color: transparent;
   }
 }
 
-/* Button press animation - completes full cycle even if released early */
 @keyframes button-press {
   0% {
     transform: scale(1);
   }
   40% {
-    transform: scale(1.08);
+    transform: scale(0.96);
   }
   100% {
     transform: scale(1);
   }
 }
 
+@keyframes pulse-ring {
+  0% {
+    transform: scale(0.6);
+    opacity: 0.8;
+  }
+  100% {
+    transform: scale(1.8);
+    opacity: 0;
+  }
+}
+
 @layer utilities {
   .animate-press {
-    animation: button-press 300ms cubic-bezier(0.34, 1.56, 0.64, 1);
+    animation: button-press 260ms cubic-bezier(0.34, 1.56, 0.64, 1);
+  }
+  .animate-pulse-ring {
+    animation: pulse-ring 1.6s ease-out infinite;
+  }
+  .scrollbar-none {
+    scrollbar-width: none;
+  }
+  .scrollbar-none::-webkit-scrollbar {
+    display: none;
+  }
+  .pb-safe-nav {
+    padding-bottom: calc(env(safe-area-inset-bottom) + 7rem);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .animate-press,
+  .animate-pulse-ring {
+    animation: none;
   }
 }
 
@@ -196,7 +310,6 @@ input[type="date"] {
   appearance: none;
 }
 
-/* Hide native calendar icon on WebKit (Chrome, Safari) */
 input[type="date"]::-webkit-calendar-picker-indicator {
   opacity: 0;
   position: absolute;

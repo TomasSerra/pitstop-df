@@ -1,8 +1,15 @@
 /** @type {import('next').NextConfig} */
 const nextConfig = {
-  // Removed ignoreBuildErrors to ensure TypeScript errors are caught during build
-  // Removed unoptimized images to enable Next.js image optimization
- 
-}
+  async redirects() {
+    return [
+      { source: "/calendar", destination: "/historial", permanent: true },
+      { source: "/collections", destination: "/configuracion", permanent: true },
+      { source: "/profile", destination: "/configuracion", permanent: true },
+      // Documents are a section of the 3D home; "Mi auto" settings became "Configuración".
+      { source: "/mi-auto/documentacion", destination: "/?s=documentacion", permanent: true },
+      { source: "/mi-auto/:path*", destination: "/configuracion/:path*", permanent: true },
+    ];
+  },
+};
 
-export default nextConfig
+export default nextConfig;

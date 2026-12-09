@@ -27,28 +27,22 @@ export const queryKeys = {
     detail: (carId: string) => [...queryKeys.cars.details(), carId] as const,
   },
 
-  // Maintenance records
-  maintenance: {
-    all: ['maintenance'] as const,
-    lists: () => [...queryKeys.maintenance.all, 'list'] as const,
-    list: (carId: string) => [...queryKeys.maintenance.lists(), carId] as const,
-    detail: (recordId: string) => [...queryKeys.maintenance.all, 'detail', recordId] as const,
+  // Components of a car (Motor > Bujías, ...)
+  components: {
+    all: ['components'] as const,
+    list: (carId: string) => [...queryKeys.components.all, 'list', carId] as const,
   },
 
-  // Collections
-  collections: {
-    all: ['collections'] as const,
-    lists: () => [...queryKeys.collections.all, 'list'] as const,
-    list: (carId: string) => [...queryKeys.collections.lists(), carId] as const,
-    detail: (collectionId: string) => [...queryKeys.collections.all, 'detail', collectionId] as const,
+  // Service history of a car (flat, one query for the whole timeline)
+  services: {
+    all: ['services'] as const,
+    list: (carId: string) => [...queryKeys.services.all, 'list', carId] as const,
   },
 
-  // Maintenance items (items within collections)
-  maintenanceItems: {
-    all: ['maintenanceItems'] as const,
-    lists: () => [...queryKeys.maintenanceItems.all, 'list'] as const,
-    list: (collectionId: string) => [...queryKeys.maintenanceItems.lists(), collectionId] as const,
-    detail: (itemId: string) => [...queryKeys.maintenanceItems.all, 'detail', itemId] as const,
+  // Paperwork of a car (VTV, registro, seguro…)
+  documents: {
+    all: ['documents'] as const,
+    list: (carId: string) => [...queryKeys.documents.all, 'list', carId] as const,
   },
 
   // Wishlist sections

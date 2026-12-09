@@ -95,7 +95,7 @@ export function WishlistProductCard({
     <div className="rounded-lg border border-border bg-card">
       <div
         className={`flex items-center justify-between p-3 ${
-          canCollapse ? "cursor-pointer" : ""
+          canCollapse ? "cursor-pointer rounded-lg transition-colors hover:bg-accent/50 active:bg-accent/70" : ""
         }`}
         onClick={handleToggleExpand}
       >

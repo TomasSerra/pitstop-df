@@ -1,0 +1,133 @@
+/**
+ * Builds the list of parts shown in a section: every catalog part of the
+ * section (loaded or not) plus custom/legacy components that don't map to one.
+ */
+import type { CarComponent, UserSettings } from "@/lib/types";
+import type { SectionId } from "@/lib/sections";
+import {
+  CATALOG_BY_ID,
+  catalogComponentId,
+  matchCatalogPart,
+  partsOfSection,
+  type CatalogPart,
+} from "@/lib/parts-catalog";
+import {
+  compareUrgency,
+  getComponentStatus,
+  type ComponentStatusInfo,
+} from "@/lib/utils/component-status";
+
+export interface ComponentWithStatus extends CarComponent {
+  statusInfo: ComponentStatusInfo;
+}
+
+export interface GaragePart extends ComponentWithStatus {
+  /** True when the part has no Firestore document yet (never registered). */
+  virtual: boolean;
+}
+
+/** Placeholder component for a catalog part the user never registered. */
+export function virtualPart(part: CatalogPart, settings?: UserSettings): GaragePart {
+  const base: CarComponent = {
+    id: catalogComponentId(part.id),
+    section: part.section,
+    name: part.name,
+    brand: null,
+    model: null,
+    icon: part.icon,
+    catalog_id: part.id,
+    specs: [],
+    interval_km: part.interval_km,
+    interval_days: part.interval_days,
+    last_service_date: null,
+    last_service_km: null,
+    next_due_km: null,
+    next_due_date: null,
+  };
+  return { ...base, statusInfo: getComponentStatus(base, 0, settings), virtual: true };
+}
+
+/** Catalog part a stored component corresponds to (explicit link or name match). */
+export function catalogPartOf(component: CarComponent): CatalogPart | null {
+  if (component.catalog_id && CATALOG_BY_ID[component.catalog_id]) {
+    return CATALOG_BY_ID[component.catalog_id];
+  }
+  return component.section ? matchCatalogPart(component.name, component.section) : null;
+}
+
+/**
+ * The cabin filter used to live in "electrico"; data saved back then is read
+ * as "motor".
+ */
+export function currentSection(
+  section: SectionId | null,
+  name: string,
+  catalogId: string | null
+): SectionId | null {
+  if (section !== "electrico") return section;
+  const id = catalogId ?? matchCatalogPart(name, "motor")?.id;
+  return id === "filtro_habitaculo" ? "motor" : section;
+}
+
+/**
+ * Order: parts with a due date/km by urgency, then parts with history (most
+ * recent first), then loaded parts without history, then never-registered ones.
+ */
+function tier(p: GaragePart): number {
+  if (p.statusInfo.status !== "unknown") return 0;
+  if (p.last_service_date) return 1;
+  return p.virtual ? 3 : 2;
+}
+
+export function sortParts(parts: GaragePart[]): GaragePart[] {
+  return parts
+    .map((part, index) => ({ part, index }))
+    .sort((a, b) => {
+      const ta = tier(a.part);
+      const tb = tier(b.part);
+      if (ta !== tb) return ta - tb;
+      if (ta === 0) {
+        const byUrgency = compareUrgency(a.part.statusInfo, b.part.statusInfo);
+        if (byUrgency) return byUrgency;
+      }
+      if (ta === 1) {
+        const byDate = (b.part.last_service_date ?? "").localeCompare(a.part.last_service_date ?? "");
+        if (byDate) return byDate;
+      }
+      return a.index - b.index;
+    })
+    .map(({ part }) => part);
+}
+
+/** All parts of a section, catalog and custom, sorted for display. */
+export function buildSectionParts(
+  section: SectionId,
+  components: ComponentWithStatus[],
+  settings?: UserSettings
+): GaragePart[] {
+  // Explicit links first, then the most recently serviced, so duplicates
+  // (e.g. two migrated "Aceite" components) keep the most relevant one.
+  const own = components
+    .filter((c) => c.section === section)
+    .sort(
+      (a, b) =>
+        Number(!!b.catalog_id) - Number(!!a.catalog_id) ||
+        (b.last_service_date ?? "").localeCompare(a.last_service_date ?? "")
+    );
+
+  const claimed = new Map<string, ComponentWithStatus>();
+  const custom: GaragePart[] = [];
+  for (const c of own) {
+    const part = catalogPartOf(c);
+    if (part && part.section === section && !claimed.has(part.id)) claimed.set(part.id, c);
+    else custom.push({ ...c, virtual: false });
+  }
+
+  const catalog: GaragePart[] = partsOfSection(section).map((part) => {
+    const c = claimed.get(part.id);
+    if (!c) return virtualPart(part, settings);
+    return { ...c, name: part.name, catalog_id: part.id, icon: c.icon ?? part.icon, virtual: false };
+  });
+
+  return sortParts([...catalog, ...custom]);
+}

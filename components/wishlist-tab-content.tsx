@@ -27,6 +27,7 @@ import {
 } from "@/components/ui/alert-dialog";
 import {
   Drawer,
+  DrawerCancel,
   DrawerContent,
   DrawerFooter,
   DrawerHeader,
@@ -347,7 +348,7 @@ export function WishlistTabContent({ carId }: WishlistTabContentProps) {
           if (!open) setNewSectionName("");
         }}
       >
-        <DrawerContent className="min-h-[40dvh]">
+        <DrawerContent className="max-lg:min-h-[40dvh]">
           <DrawerHeader>
             <DrawerTitle>Nueva Sección</DrawerTitle>
           </DrawerHeader>
@@ -363,7 +364,8 @@ export function WishlistTabContent({ carId }: WishlistTabContentProps) {
             />
           </DrawerBody>
           <DrawerFooter>
-            <Button className="w-full" onClick={handleAddSection} disabled={isAddingSection}>
+            <DrawerCancel />
+            <Button className="w-full lg:w-auto" onClick={handleAddSection} disabled={isAddingSection}>
               {isAddingSection ? "Agregando..." : "Agregar"}
             </Button>
           </DrawerFooter>
@@ -377,7 +379,7 @@ export function WishlistTabContent({ carId }: WishlistTabContentProps) {
           if (!open) setNewSectionName("");
         }}
       >
-        <DrawerContent className="min-h-[40dvh]">
+        <DrawerContent className="max-lg:min-h-[40dvh]">
           <DrawerHeader>
             <DrawerTitle>Editar Sección</DrawerTitle>
           </DrawerHeader>
@@ -392,7 +394,8 @@ export function WishlistTabContent({ carId }: WishlistTabContentProps) {
             />
           </DrawerBody>
           <DrawerFooter>
-            <Button className="w-full" onClick={handleEditSection}>Guardar</Button>
+            <DrawerCancel />
+            <Button className="w-full lg:w-auto" onClick={handleEditSection}>Guardar</Button>
           </DrawerFooter>
         </DrawerContent>
       </Drawer>
@@ -448,7 +451,8 @@ export function WishlistTabContent({ carId }: WishlistTabContentProps) {
             </div>
           </DrawerBody>
           <DrawerFooter>
-            <Button className="w-full" onClick={handleSaveNewProduct}>
+            <DrawerCancel />
+            <Button className="w-full lg:w-auto" onClick={handleSaveNewProduct}>
               Agregar
             </Button>
           </DrawerFooter>
