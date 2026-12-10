@@ -32,6 +32,7 @@ import {
 } from "@/components/ui/dropdown-menu";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { CAR_BODY_TYPES, getCarBodyType, type CarBodyType } from "@/lib/car-body-types";
 import { CHASSIS_COLORS, getChassisColor, type ChassisColor } from "@/lib/chassis-colors";
 import { useCarMutations } from "@/lib/hooks/use-car-mutations";
 import type { Car } from "@/lib/types";
@@ -61,6 +62,7 @@ export function CarFormDrawer({
   const [year, setYear] = useState("");
   const [km, setKm] = useState("");
   const [chassisColor, setChassisColor] = useState<ChassisColor>(CHASSIS_COLORS[0].id);
+  const [bodyType, setBodyType] = useState<CarBodyType>(CAR_BODY_TYPES[0].id);
   const [error, setError] = useState<string | null>(null);
   const [confirmDelete, setConfirmDelete] = useState(false);
 
@@ -72,6 +74,7 @@ export function CarFormDrawer({
     setYear(car?.year ? String(car.year) : "");
     setKm(car ? String(car.current_km ?? 0) : "");
     setChassisColor(getChassisColor(car?.chassis_color).id);
+    setBodyType(getCarBodyType(car?.body_type).id);
     setError(null);
   }, [open, car]);
 
@@ -99,6 +102,7 @@ export function CarFormDrawer({
       year: y,
       current_km: k,
       chassis_color: chassisColor,
+      body_type: bodyType,
     };
     try {
       if (car) {
@@ -176,6 +180,35 @@ export function CarFormDrawer({
                   <Input id="car-km" inputMode="numeric" placeholder="50000" value={km} onChange={(e) => setKm(e.target.value)} />
                 </div>
               </div>
+              <fieldset className="min-w-0">
+                <legend className="mb-2 text-sm font-medium">Modelo 3D</legend>
+                <div className="grid grid-cols-2 gap-2">
+                  {CAR_BODY_TYPES.map((type) => (
+                    <label key={type.id} className="relative cursor-pointer">
+                      <input
+                        type="radio"
+                        name="body_type"
+                        value={type.id}
+                        checked={bodyType === type.id}
+                        onChange={() => setBodyType(type.id)}
+                        className="peer sr-only"
+                      />
+                      <span className="flex flex-col items-center gap-1 rounded-2xl border border-input bg-white/70 px-2 pt-1 pb-2.5 text-center peer-checked:border-primary peer-checked:bg-primary/5 peer-focus-visible:outline-2 peer-focus-visible:outline-offset-2 peer-focus-visible:outline-ring">
+                        {/* eslint-disable-next-line @next/next/no-img-element -- small static thumbnail */}
+                        <img
+                          src={`/models/thumbs/${type.id}.webp`}
+                          alt=""
+                          width={240}
+                          height={135}
+                          className="aspect-video w-full object-contain"
+                        />
+                        <span className="text-sm font-medium">{type.label}</span>
+                        <span className="text-xs text-muted-foreground">{type.description}</span>
+                      </span>
+                    </label>
+                  ))}
+                </div>
+              </fieldset>
               <fieldset className="min-w-0">
                 <legend className="mb-2 text-sm font-medium">Color del chasis</legend>
                 <div className="grid grid-cols-4 gap-2">

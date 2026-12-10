@@ -10,6 +10,7 @@ import {
   Lightformer,
 } from "@react-three/drei";
 import * as THREE from "three";
+import type { CarBodyType } from "@/lib/car-body-types";
 import type { ChassisColor } from "@/lib/chassis-colors";
 import {
   HOME_SECTIONS,
@@ -17,9 +18,9 @@ import {
   type HomeSectionId,
 } from "@/lib/sections";
 import type { ComponentStatus } from "@/lib/utils/component-status";
-import { CoupeModel } from "./coupe-model";
+import { CarModel } from "./car-model";
 import { CarStageLoading } from "./car-stage-loading";
-import { OVERVIEW, ZONES, poseFor } from "./zones";
+import { OVERVIEW, getZone, poseFor } from "./zones";
 import { cn } from "@/lib/utils";
 
 export interface SectionLabel {
@@ -36,6 +37,7 @@ export interface CarSceneProps {
   onViewRotatedChange?: (rotated: boolean) => void;
   mobile?: boolean;
   chassisColor?: ChassisColor;
+  bodyType: CarBodyType;
   className?: string;
 }
 
@@ -77,11 +79,12 @@ const STATUS_DOT: Record<ComponentStatus, string> = {
 
 function Rig({
   section,
+  bodyType,
   resetKey,
   onViewRotatedChange,
   reducedMotion,
   stageRef,
-}: Pick<CarSceneProps, "section" | "resetKey" | "onViewRotatedChange"> & {
+}: Pick<CarSceneProps, "section" | "bodyType" | "resetKey" | "onViewRotatedChange"> & {
   reducedMotion: boolean;
   stageRef: React.RefObject<HTMLDivElement | null>;
 }) {
@@ -94,14 +97,14 @@ function Rig({
   const aspect = stageW / Math.max(1, stageH);
   const distanceScale = Math.round(Math.max(1, 1.15 / aspect) * 20) / 20;
   const { position, target } = useMemo(() => {
-    const zone = section ? ZONES[section] : OVERVIEW;
+    const zone = section ? getZone(section, bodyType) : OVERVIEW;
     const target = new THREE.Vector3(...zone.target);
     const position = new THREE.Vector3(...zone.camera)
       .sub(target)
       .multiplyScalar(distanceScale)
       .add(target);
     return { position, target };
-  }, [section, distanceScale]);
+  }, [section, bodyType, distanceScale]);
   const orbitPosition = useMemo(() => new THREE.Vector3(), []);
   const handleControl = useCallback(() => {
     const c = controls.current;
@@ -208,13 +211,13 @@ type AnchorEls = React.RefObject<
 // unmount a root while React was already rendering" (Canvas unmount, Suspense
 // re-hide, StrictMode). Instead the hotspots are plain DOM rendered by the
 // outer tree, and this component only projects their 3D anchors each frame.
-function AnchorTracker({ els }: { els: AnchorEls }) {
+function AnchorTracker({ els, bodyType }: { els: AnchorEls; bodyType: CarBodyType }) {
   const v = useMemo(() => new THREE.Vector3(), []);
   useFrame(({ camera, size }) => {
     for (const id of HOME_SECTION_IDS) {
       const el = els.current?.[id];
       if (!el) continue;
-      v.set(...ZONES[id].anchor).project(camera);
+      v.set(...getZone(id, bodyType).anchor).project(camera);
       if (v.z < -1 || v.z > 1) {
         el.style.visibility = "hidden";
         continue;
@@ -408,12 +411,15 @@ export default function CarScene({
   onViewRotatedChange,
   mobile = false,
   chassisColor,
+  bodyType,
   className,
 }: CarSceneProps) {
   const reducedMotion = usePrefersReducedMotion();
-  const pose = useMemo(() => poseFor(section), [section]);
-  const [modelReady, setModelReady] = useState(false);
-  const handleModelReady = useCallback(() => setModelReady(true), []);
+  const pose = useMemo(() => poseFor(section, bodyType), [section, bodyType]);
+  // The loading overlay shows again while a newly picked model downloads.
+  const [readyModel, setReadyModel] = useState<CarBodyType | null>(null);
+  const modelReady = readyModel === bodyType;
+  const handleModelReady = useCallback(() => setReadyModel(bodyType), [bodyType]);
   const anchorEls: AnchorEls = useRef({});
   // Pointer input comes from the stage only, not from the bleed around it.
   const stageRef = useRef<HTMLDivElement>(null!);
@@ -512,8 +518,15 @@ export default function CarScene({
             />
           </Environment>
           <Suspense fallback={null}>
-            <CoupeModel pose={pose} onSelect={onSelect} chassisColor={chassisColor} onReady={handleModelReady} />
-            <AnchorTracker els={anchorEls} />
+            <CarModel
+              key={bodyType}
+              bodyType={bodyType}
+              pose={pose}
+              onSelect={onSelect}
+              chassisColor={chassisColor}
+              onReady={handleModelReady}
+            />
+            <AnchorTracker els={anchorEls} bodyType={bodyType} />
           </Suspense>
           {mobile ? <MobileFloor /> : (
             <>
@@ -531,6 +544,7 @@ export default function CarScene({
           )}
           <Rig
             section={section}
+            bodyType={bodyType}
             resetKey={resetKey}
             onViewRotatedChange={onViewRotatedChange}
             reducedMotion={reducedMotion}

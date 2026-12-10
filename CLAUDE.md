@@ -14,6 +14,7 @@ pnpm build        # Build for production
 pnpm lint         # Run ESLint
 pnpm start        # Start production server
 pnpm test         # Run unit tests (vitest)
+pnpm models:build # Rebuild public/models/*.glb from assets-src/cars/ (Sketchfab glTF downloads, gitignored)
 ```
 
 ## Architecture
@@ -24,7 +25,7 @@ pnpm test         # Run unit tests (vitest)
 - **State Management**: TanStack React Query for server state caching
 - **UI**: shadcn/ui (new-york style) with Tailwind CSS v4
 - **Forms**: controlled forms inside vaul Drawers (form `id` + footer button `form=`)
-- **3D**: three + @react-three/fiber + @react-three/drei (`components/car3d/`), model `public/models/coupe.glb` (meshopt + KTX2, transcoder in `public/basis/`)
+- **3D**: three + @react-three/fiber + @react-three/drei (`components/car3d/`). The user picks the car's model (`Car.body_type`, `lib/car-body-types.ts`; missing = first, `audi_a4`): `public/models/audi-a4.glb` and `porsche-911.glb` (meshopt + webp, CC BY 4.0, credited in Configuración), thumbnails in `public/models/thumbs/`
 - **Motion**: `motion/react` for UI transitions; visual tokens (`.glass`, `.tile-3d`, `.btn-red`, `.badge-3d`) in `app/globals.css`
 
 ### Data Layer
@@ -90,6 +91,12 @@ Every section and every item inside a section (catalog parts in `lib/parts-catal
 1. Search: `GET https://www.thiings.co/api/trpc/object.searchItems?batch=1&input=<urlencoded {"0":{"json":{"query":"<english term>"}}}>` → each result has `id`, `name`, `fileId`.
 2. Download `https://thiings-assets.com/i/<fileId>/320.avif` and convert it to `public/icons/parts/<key>.webp` (320×320, keeps alpha; e.g. Pillow `Image.open(...).save(..., "WEBP", quality=82)`).
 3. Add `<key>` to `BASE_ICONS` in `lib/part-icons.tsx` (with a Lucide fallback), point the item's `icon` / `iconKey` at it, and add a `NAME_RULES` keyword if user-named components should pick it up.
+
+### 3D car models
+- `scripts/build-car-models.mjs` (gltf-transform) prunes logos, splits meshes holding both sides of the car into `_L`/`_R` nodes, names the materials the app uses (`paint_body` is tinted with the chassis color, `caliper`/`brake_rotor` glow for Frenos, `glass`), normalizes every car to 4.65 m long, wheels on y=0, front towards +Z, left towards +X, and compresses it. `--inspect` prints the resulting node tree.
+- `components/car3d/car-models.ts` holds one config per model: node regexes for bonnet/boot/doors/wheels/brakes, engine bay position, camera/anchor overrides per section (`getZone(section, bodyType)` in `zones.ts`). The Porsche has no opening bonnet: `pose.bonnet` scrubs its spoiler animation clip instead.
+- `components/car3d/rig-car.ts` builds the hinge pivots at load time (`bonnet`, `boot`, `door_*`, `steer_F*`, `wheel_*`, `caliper_*`), which `car-model.tsx` animates from the section's `CarPose`.
+- Adding a model: drop its glTF in `assets-src/cars/<dir>/`, add it to `CARS` in the build script, `CAR_BODY_TYPES` (with its credit) and `CAR_MODELS`, run `pnpm models:build`, and capture a 480×270 thumbnail.
 
 ### Query invalidation
 Use query key factory from `lib/query-keys.ts`:

@@ -44,6 +44,7 @@ import {
 import { worstStatus } from "@/lib/utils/component-status";
 import { formatAgo, formatExpiry } from "@/lib/utils/format";
 import { cn } from "@/lib/utils";
+import { getCarBodyType } from "@/lib/car-body-types";
 
 const CarScene = dynamic(() => import("@/components/car3d/car-scene"), {
   ssr: false,
@@ -408,6 +409,7 @@ function HomeContent() {
                   section={focus}
                   mobile={!isDesktop}
                   chassisColor={currentCar?.chassis_color}
+                  bodyType={getCarBodyType(currentCar?.body_type).id}
                   labels={labels}
                   resetKey={resetKey}
                   onViewRotatedChange={setViewRotated}

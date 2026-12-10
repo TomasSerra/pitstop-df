@@ -27,6 +27,7 @@ import { useAuth } from "@/lib/firebase/auth-context";
 import { useCar } from "@/lib/hooks/use-car";
 import { useGarage } from "@/lib/hooks/use-garage";
 import { useUserSettings } from "@/lib/hooks/use-user-settings";
+import { CAR_BODY_TYPES } from "@/lib/car-body-types";
 import type { Car } from "@/lib/types";
 import { cn } from "@/lib/utils";
 import { formatKm } from "@/lib/utils/format";
@@ -293,13 +294,19 @@ function Credits() {
       <div className="glass flex gap-3 rounded-[24px] p-4 text-sm text-muted-foreground">
         <RowIcon icon={Info} />
         <div className="space-y-1.5">
-          <p>
-            Modelo 3D: “Classic Coupe” de{" "}
-            <a href="https://tevy.dev" target="_blank" rel="noreferrer" className="font-semibold text-primary underline-offset-2 hover:underline">
-              tevy.dev
-            </a>{" "}
-            (CC0), recoloreado.
-          </p>
+          {CAR_BODY_TYPES.map(({ id, credit }) => (
+            <p key={id}>
+              Modelo 3D:{" "}
+              <a href={credit.url} target="_blank" rel="noreferrer" className="font-semibold text-primary underline-offset-2 hover:underline">
+                “{credit.title}”
+              </a>{" "}
+              de {credit.author} (
+              <a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noreferrer" className="font-semibold text-primary underline-offset-2 hover:underline">
+                CC BY 4.0
+              </a>
+              ), optimizado, recoloreado y con piezas animadas.
+            </p>
+          ))}
           <p>
             Íconos 3D:{" "}
             <a href="https://www.thiings.co" target="_blank" rel="noreferrer" className="font-semibold text-primary underline-offset-2 hover:underline">

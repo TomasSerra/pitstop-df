@@ -1,4 +1,6 @@
+import type { CarBodyType } from "@/lib/car-body-types";
 import type { HomeSectionId } from "@/lib/sections";
+import { CAR_MODELS } from "./car-models";
 
 type Vec3 = [number, number, number];
 
@@ -81,8 +83,9 @@ export const ZONES: Record<HomeSectionId, Zone> = {
     pose: { bonnet: 1, highlight: "battery" },
   },
   carroceria: {
-    camera: [4.3, 2.1, -3.2],
-    target: [0, 0.65, -0.3],
+    // Centred and a bit further back so the open doors and boot stay in frame on narrow screens.
+    camera: [5.0, 2.4, -3.4],
+    target: [0, 0.65, 0],
     anchor: [0.9, 1.05, -0.3],
     pose: { doors: 1, boot: 1 },
   },
@@ -95,6 +98,13 @@ export const ZONES: Record<HomeSectionId, Zone> = {
   },
 };
 
-export function poseFor(section: HomeSectionId | null): CarPose {
-  return section ? { ...REST_POSE, ...ZONES[section].pose } : REST_POSE;
+/** Zone for a section, with the car model's own framing/anchors applied. */
+export function getZone(section: HomeSectionId, bodyType: CarBodyType): Zone {
+  const base = ZONES[section];
+  const override = CAR_MODELS[bodyType].zones[section];
+  return override ? { ...base, ...override, pose: override.pose ?? base.pose } : base;
+}
+
+export function poseFor(section: HomeSectionId | null, bodyType: CarBodyType): CarPose {
+  return section ? { ...REST_POSE, ...getZone(section, bodyType).pose } : REST_POSE;
 }

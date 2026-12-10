@@ -6,11 +6,19 @@ import * as THREE from "three";
 import type { CarPose } from "./zones";
 
 /**
- * Stylized engine + battery placed under the bonnet. The coupe model ships
- * without an engine, so this is built from primitives that read as "engine"
+ * Stylized engine + battery placed under the bonnet. The car models ship
+ * without a usable engine, so this is built from primitives that read as "engine"
  * at a glance (block, red valve covers, intake runners, air filter, battery).
  */
-export function EngineBay({ highlight, visible }: { highlight: CarPose["highlight"]; visible: boolean }) {
+export function EngineBay({
+  position,
+  highlight,
+  visible,
+}: {
+  position: [number, number, number];
+  highlight: CarPose["highlight"];
+  visible: boolean;
+}) {
   const group = useRef<THREE.Group>(null);
   // Follows the bonnet animation so the engine doesn't vanish while the bonnet is still closing.
   const openness = useRef(0);
@@ -59,8 +67,8 @@ export function EngineBay({ highlight, visible }: { highlight: CarPose["highligh
   });
 
   return (
-    // Sits below the closed bonnet line (y≈0.79) and only shows while the bonnet is open.
-    <group ref={group} position={[0, 0.36, 1.05]}>
+    // Sits below the closed bonnet line and only shows while the bonnet is open.
+    <group ref={group} position={position}>
       <mesh position={[0, 0.05, 0]} material={mats.block}>
         <boxGeometry args={[0.5, 0.22, 0.6]} />
       </mesh>
