@@ -5,6 +5,7 @@ import * as DialogPrimitive from "@radix-ui/react-dialog";
 import { XIcon } from "lucide-react";
 import { Drawer as DrawerPrimitive } from "vaul";
 
+import { bindSheetSwipe } from "@/lib/sheet-swipe";
 import { cn } from "@/lib/utils";
 
 /**
@@ -29,6 +30,7 @@ function useIsDesktop() {
 }
 
 const DrawerModeContext = React.createContext(false);
+const DrawerSwipeContext = React.createContext(true);
 const useModal = () => React.useContext(DrawerModeContext);
 
 function Drawer({
@@ -64,7 +66,11 @@ function Drawer({
           noBodyStyles
           repositionInputs={false}
         >
-          {children}
+          <DrawerSwipeContext.Provider
+            value={props.dismissible !== false && !props.snapPoints?.length && (props.direction ?? "bottom") === "bottom"}
+          >
+            {children}
+          </DrawerSwipeContext.Provider>
         </DrawerPrimitive.Root>
       )}
     </DrawerModeContext.Provider>
@@ -114,6 +120,9 @@ function SheetContent({
   ...props
 }: React.ComponentProps<typeof DrawerPrimitive.Content>) {
   const { footers, body } = splitDrawerChildren(children);
+  const canSwipe = React.useContext(DrawerSwipeContext);
+  const closeRef = React.useRef<HTMLButtonElement>(null);
+  const dismiss = React.useCallback(() => closeRef.current?.click(), []);
 
   return (
     <DrawerPortal data-slot="drawer-portal">
@@ -123,21 +132,44 @@ function SheetContent({
         onOpenAutoFocus={(e) => e.preventDefault()}
         className={cn(
           "mobile-sheet glass-strong glass-modal group/drawer-content fixed z-50 flex h-auto flex-col overflow-hidden",
-          "data-[vaul-drawer-direction=bottom]:inset-x-0 data-[vaul-drawer-direction=bottom]:bottom-[var(--sheet-keyboard-inset,0px)] data-[vaul-drawer-direction=bottom]:max-h-[var(--sheet-max-height)] data-[vaul-drawer-direction=bottom]:rounded-t-[32px] md:mx-auto md:max-w-lg",
+          "data-[vaul-drawer-direction=bottom]:inset-x-0 data-[vaul-drawer-direction=bottom]:bottom-[var(--sheet-bottom-inset,0px)] data-[vaul-drawer-direction=bottom]:max-h-[var(--sheet-max-height)] data-[vaul-drawer-direction=bottom]:rounded-t-[32px] md:mx-auto md:max-w-lg",
           className
         )}
         {...props}
       >
-        <DrawerPrimitive.Handle preventCycle className="mt-4 h-1.5! w-12! shrink-0 touch-none! bg-muted-foreground/30!" />
-        <SheetScrollArea>{body}</SheetScrollArea>
+        <div
+          className="shrink-0 pt-4"
+          onPointerDownCapture={(event) => {
+            // The touch gesture owns the handle. Vaul still handles mouse drags.
+            if (canSwipe && event.pointerType === "touch") event.stopPropagation();
+          }}
+        >
+          <DrawerPrimitive.Handle preventCycle className="h-1.5! w-12! touch-none! bg-muted-foreground/30!" />
+        </div>
+        <SheetScrollArea onSwipeDismiss={canSwipe ? dismiss : undefined}>{body}</SheetScrollArea>
         {footers}
+        {canSwipe && <DrawerPrimitive.Close ref={closeRef} hidden />}
       </DrawerPrimitive.Content>
     </DrawerPortal>
   );
 }
 
-function SheetScrollArea({ children }: { children: React.ReactNode }) {
+function SheetScrollArea({
+  children,
+  onSwipeDismiss,
+}: {
+  children: React.ReactNode;
+  onSwipeDismiss?: () => void;
+}) {
   const scrollRef = React.useRef<HTMLDivElement>(null);
+
+  React.useLayoutEffect(() => {
+    const scroller = scrollRef.current;
+    const sheet = scroller?.parentElement;
+    if (scroller && sheet && onSwipeDismiss) {
+      return bindSheetSwipe(sheet, scroller, onSwipeDismiss);
+    }
+  }, [onSwipeDismiss]);
 
   React.useLayoutEffect(() => {
     const scroller = scrollRef.current;
@@ -146,36 +178,26 @@ function SheetScrollArea({ children }: { children: React.ReactNode }) {
     if (!scroller || !sheet || !viewport) return;
 
     let frame = 0;
-    let keyboardOpen = false;
     function updateViewport() {
       frame = 0;
       if (!scroller || !sheet || !viewport) return;
-      if (window.innerHeight - viewport.height < 80) {
-        if (keyboardOpen) {
-          sheet.style.removeProperty("--sheet-visible-height");
-          sheet.style.removeProperty("--sheet-keyboard-inset");
-          sheet.style.removeProperty("--sheet-resting-height");
-          keyboardOpen = false;
-        }
-        return;
-      }
-
-      if (!keyboardOpen) {
-        sheet.style.setProperty("--sheet-resting-height", `${sheet.offsetHeight}px`);
-        keyboardOpen = true;
-      }
-      const bottom = Math.max(0, window.innerHeight - viewport.height - viewport.offsetTop);
+      const viewportOverlap = window.innerHeight - viewport.height;
+      const bottom = Math.max(0, viewportOverlap - viewport.offsetTop);
       sheet.style.setProperty("--sheet-visible-height", `${viewport.height}px`);
-      sheet.style.setProperty("--sheet-keyboard-inset", `${bottom}px`);
+      sheet.style.setProperty("--sheet-bottom-inset", `${bottom}px`);
+      sheet.toggleAttribute("data-keyboard-open", viewportOverlap >= 80);
 
       const field = document.activeElement;
-      if (restoreField || !(field instanceof HTMLElement) || !scroller.contains(field)) return;
+      if (
+        restoreField || !(field instanceof HTMLElement) || !scroller.contains(field) ||
+        !field.matches("input, textarea, [contenteditable]:not([contenteditable=false])")
+      ) return;
       const bounds = scroller.getBoundingClientRect();
       const area = field.getBoundingClientRect();
-      if (area.bottom > bounds.bottom - 8) {
-        scroller.scrollTop += area.bottom - bounds.bottom + 8;
-      } else if (area.top < bounds.top + 8) {
+      if (area.top < bounds.top + 8) {
         scroller.scrollTop += area.top - bounds.top - 8;
+      } else if (area.bottom > bounds.bottom - 8) {
+        scroller.scrollTop += Math.min(area.bottom - bounds.bottom + 8, area.top - bounds.top - 8);
       }
     }
 
@@ -228,15 +250,17 @@ function SheetScrollArea({ children }: { children: React.ReactNode }) {
 
     viewport.addEventListener("resize", scheduleUpdate);
     viewport.addEventListener("scroll", scheduleUpdate);
+    window.addEventListener("resize", scheduleUpdate);
     scroller.addEventListener("focusin", scheduleUpdate);
     if (isTouchWebKit) {
       scroller.addEventListener("touchstart", onTouchStart, { passive: true });
       scroller.addEventListener("touchend", onTouchEnd, { passive: false });
     }
-    scheduleUpdate();
+    updateViewport();
     return () => {
       viewport.removeEventListener("resize", scheduleUpdate);
       viewport.removeEventListener("scroll", scheduleUpdate);
+      window.removeEventListener("resize", scheduleUpdate);
       scroller.removeEventListener("focusin", scheduleUpdate);
       scroller.removeEventListener("touchstart", onTouchStart);
       scroller.removeEventListener("touchend", onTouchEnd);
@@ -246,7 +270,7 @@ function SheetScrollArea({ children }: { children: React.ReactNode }) {
   }, []);
 
   return (
-    <div ref={scrollRef} data-slot="drawer-scroll" className="min-h-0 flex-1 touch-pan-y overflow-x-hidden overflow-y-auto overscroll-contain">
+    <div ref={scrollRef} data-slot="drawer-scroll" className="min-h-0 flex-1 touch-pan-y overflow-x-hidden overflow-y-auto overscroll-none">
       {children}
     </div>
   );
@@ -307,7 +331,7 @@ function DrawerFooter({ className, ...props }: React.ComponentProps<"div">) {
     <div
       data-slot="drawer-footer"
       className={cn(
-        "flex shrink-0 flex-col gap-2 px-6 pb-[max(1.5rem,env(safe-area-inset-bottom))] pt-2",
+        "flex shrink-0 flex-col gap-2 px-6 pb-[var(--sheet-footer-bottom,max(1.5rem,env(safe-area-inset-bottom)))] pt-2",
         "lg:flex-row lg:items-stretch lg:justify-end lg:gap-3 lg:border-t lg:border-border/60 lg:py-4",
         className
       )}

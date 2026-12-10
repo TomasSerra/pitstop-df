@@ -101,7 +101,7 @@ export function CarDetailDrawer({
       </Drawer>
 
       <KmDrawer open={kmOpen} onOpenChange={setKmOpen} car={car} />
-      <CarFormDrawer open={editOpen} onOpenChange={setEditOpen} car={car} showDelete={false} />
+      <CarFormDrawer open={editOpen} onOpenChange={setEditOpen} car={car} />
       <DeleteCarDialog open={deleteOpen} onOpenChange={setDeleteOpen} car={car} />
     </>
   );

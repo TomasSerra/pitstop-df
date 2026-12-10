@@ -1,8 +1,8 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { toast } from "sonner";
-import { Gauge, Trash2 } from "lucide-react";
+import { Gauge, MoreHorizontal, Trash2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import {
   AlertDialog,
@@ -24,6 +24,12 @@ import {
   DrawerHeader,
   DrawerTitle,
 } from "@/components/ui/drawer";
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuTrigger,
+} from "@/components/ui/dropdown-menu";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { useCarMutations } from "@/lib/hooks/use-car-mutations";
@@ -41,14 +47,11 @@ export function CarFormDrawer({
   onOpenChange,
   car,
   onDone,
-  showDelete = true,
 }: {
   open: boolean;
   onOpenChange: (open: boolean) => void;
   car?: Car | null;
   onDone?: () => void;
-  /** Hide "Eliminar auto" when the caller already offers it elsewhere. */
-  showDelete?: boolean;
 }) {
   const { addCar, updateCar, isSaving } = useCarMutations();
   const [name, setName] = useState("");
@@ -106,11 +109,36 @@ export function CarFormDrawer({
     <>
       <Drawer open={open} onOpenChange={onOpenChange}>
         <DrawerContent>
-          <DrawerHeader>
+          <DrawerHeader className={car ? "relative pr-16 text-left lg:pr-28" : undefined}>
             <DrawerTitle>{car ? "Editar auto" : "Agregar auto"}</DrawerTitle>
             <DrawerDescription>
               {car ? "Actualizá los datos de tu auto." : "Contanos qué auto manejás."}
             </DrawerDescription>
+            {car && (
+              <DropdownMenu modal={false}>
+                <DropdownMenuTrigger asChild>
+                  <Button
+                    type="button"
+                    variant="ghost"
+                    size="icon"
+                    aria-label="Más opciones"
+                    className="absolute top-2 right-4 text-muted-foreground lg:top-3 lg:right-16 lg:size-9 lg:bg-muted/70"
+                  >
+                    <MoreHorizontal />
+                  </Button>
+                </DropdownMenuTrigger>
+                <DropdownMenuContent
+                  align="end"
+                  onCloseAutoFocus={(event) => {
+                    if (confirmDelete) event.preventDefault();
+                  }}
+                >
+                  <DropdownMenuItem variant="destructive" onSelect={() => setConfirmDelete(true)}>
+                    <Trash2 /> Eliminar auto
+                  </DropdownMenuItem>
+                </DropdownMenuContent>
+              </DropdownMenu>
+            )}
           </DrawerHeader>
           <DrawerBody>
             <form id="car-form" onSubmit={handleSubmit} className="space-y-4">
@@ -146,16 +174,6 @@ export function CarFormDrawer({
             <Button type="submit" form="car-form" size="lg" disabled={isSaving} className="lg:order-last">
               {isSaving ? "Guardando…" : car ? "Guardar cambios" : "Agregar auto"}
             </Button>
-            {car && showDelete && (
-              <Button
-                type="button"
-                variant="ghost"
-                className="text-destructive hover:text-destructive lg:order-first lg:mr-auto"
-                onClick={() => setConfirmDelete(true)}
-              >
-                <Trash2 className="size-4" /> Eliminar auto
-              </Button>
-            )}
           </DrawerFooter>
         </DrawerContent>
       </Drawer>
@@ -188,6 +206,7 @@ export function DeleteCarDialog({
   onDeleted?: () => void;
 }) {
   const { deleteCar, isDeleting } = useCarMutations();
+  const cancelRef = useRef<HTMLButtonElement>(null);
 
   const handleDelete = async () => {
     try {
@@ -202,7 +221,12 @@ export function DeleteCarDialog({
 
   return (
     <AlertDialog open={open} onOpenChange={onOpenChange}>
-      <AlertDialogContent>
+      <AlertDialogContent
+        onOpenAutoFocus={(event) => {
+          event.preventDefault();
+          cancelRef.current?.focus({ preventScroll: true });
+        }}
+      >
         <AlertDialogHeader>
           <AlertDialogTitle>¿Eliminar {car.name}?</AlertDialogTitle>
           <AlertDialogDescription>
@@ -210,7 +234,7 @@ export function DeleteCarDialog({
           </AlertDialogDescription>
         </AlertDialogHeader>
         <AlertDialogFooter>
-          <AlertDialogCancel>Cancelar</AlertDialogCancel>
+          <AlertDialogCancel ref={cancelRef}>Cancelar</AlertDialogCancel>
           <AlertDialogAction
             onClick={(e) => {
               e.preventDefault();

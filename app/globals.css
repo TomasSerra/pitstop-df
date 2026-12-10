@@ -4,29 +4,13 @@
 /* Dark mode is never enabled; keep `dark:` utilities inert instead of following the OS. */
 @custom-variant dark (&:is(.dark *));
 
-@property --garage-stage-height {
-  syntax: "<length>";
-  inherits: true;
-  initial-value: 0px;
-}
-
-/* The canvas and the sheet spacer inherit the same height throughout the transition. */
+/* The scene keeps the same drawing buffer when the mobile sheet opens. */
 .garage-layout {
   --garage-stage-height: clamp(300px, 46svh, 680px);
 }
 
-.garage-layout[data-focused="true"] {
-  --garage-stage-height: clamp(260px, 40svh, 640px);
-}
-
-@media (width < 64rem) and (prefers-reduced-motion: no-preference) {
-  .garage-layout {
-    transition: --garage-stage-height 320ms cubic-bezier(0.22, 1, 0.36, 1);
-  }
-}
-
 @media (width >= 64rem) {
-  .garage-layout[data-focused] {
+  .garage-layout {
     --garage-stage-height: calc(
       100dvh - var(--app-header-h) - var(--app-header-fade) - 7rem - 16px -
         var(--app-header-inset) - env(safe-area-inset-bottom)
@@ -88,6 +72,18 @@
     :root {
       --app-header-inset: calc(env(safe-area-inset-top) + 12px);
     }
+  }
+}
+
+@media (width < 64rem), (pointer: coarse) {
+  *,
+  *::before,
+  *::after {
+    scrollbar-width: none;
+  }
+
+  *::-webkit-scrollbar {
+    display: none;
   }
 }
 
@@ -185,10 +181,13 @@
 @layer components {
   .mobile-sheet {
     --sheet-max-height: min(
-      85svh,
-      calc(var(--sheet-visible-height, 100svh) - max(12px, env(safe-area-inset-top))),
-      max(12rem, calc(var(--sheet-resting-height, 85svh) - var(--sheet-keyboard-inset, 0px)))
+      calc(var(--sheet-visible-height, 100dvh) * 0.9),
+      calc(var(--sheet-visible-height, 100dvh) - max(12px, var(--app-header-inset)))
     );
+  }
+
+  .mobile-sheet[data-keyboard-open] {
+    --sheet-footer-bottom: 0.75rem;
   }
 
   .mobile-sheet [data-slot="drawer-scroll"] :is(input, textarea) {

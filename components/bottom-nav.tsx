@@ -3,6 +3,7 @@
 import { Car, History, Settings } from "lucide-react";
 import Link from "next/link";
 import { usePathname, useSearchParams } from "next/navigation";
+import { useEffect, useRef } from "react";
 import { motion } from "motion/react";
 import { cn } from "@/lib/utils";
 
@@ -15,18 +16,67 @@ const navItems = [
 export function BottomNav() {
   const pathname = usePathname();
   const params = useSearchParams();
+  const navRef = useRef<HTMLElement>(null);
   // On the home, a focused section/component gets the whole screen: the nav slides away.
   const hidden = pathname === "/" && (params.has("s") || params.has("c"));
 
+  useEffect(() => {
+    const nav = navRef.current;
+    if (!nav) return;
+    let tap: { origin: Touch; link: HTMLAnchorElement } | undefined;
+
+    function start(event: TouchEvent) {
+      const link = event.target instanceof Element ? event.target.closest<HTMLAnchorElement>("a[href]") : null;
+      tap = event.touches.length === 1 && link ? { origin: event.touches[0], link } : undefined;
+    }
+
+    function moved(touch: Touch) {
+      return !tap || touch.identifier !== tap.origin.identifier ||
+        Math.hypot(touch.clientX - tap.origin.clientX, touch.clientY - tap.origin.clientY) > 8;
+    }
+
+    function move(event: TouchEvent) {
+      if (event.touches.length !== 1 || moved(event.touches[0])) cancel();
+    }
+
+    function end(event: TouchEvent) {
+      const link = tap?.link;
+      const touch = event.changedTouches[0];
+      const valid = link && touch && !moved(touch);
+      cancel();
+      if (!valid || nav?.inert || event.defaultPrevented) return;
+
+      // WebKit can swallow a synthesized click while the page coasts.
+      if (event.cancelable) event.preventDefault();
+      link.click();
+    }
+
+    function cancel() {
+      tap = undefined;
+    }
+
+    nav.addEventListener("touchstart", start, { passive: true });
+    nav.addEventListener("touchmove", move, { passive: true });
+    nav.addEventListener("touchend", end, { passive: false });
+    nav.addEventListener("touchcancel", cancel);
+    return () => {
+      nav.removeEventListener("touchstart", start);
+      nav.removeEventListener("touchmove", move);
+      nav.removeEventListener("touchend", end);
+      nav.removeEventListener("touchcancel", cancel);
+    };
+  }, []);
+
   return (
     <motion.nav
+      ref={navRef}
       aria-label="Navegación principal"
       aria-hidden={hidden || undefined}
       inert={hidden || undefined}
       initial={false}
       animate={hidden ? { y: "calc(100% + 40px)", opacity: 0 } : { y: 0, opacity: 1 }}
       transition={{ type: "spring", stiffness: 380, damping: 36 }}
-      className="glass-strong fixed inset-x-0 bottom-[calc(env(safe-area-inset-bottom)+12px)] z-40 mx-auto w-[calc(100%-32px)] max-w-md rounded-[28px] px-2 py-1.5"
+      className="glass-strong fixed inset-x-0 bottom-[calc(env(safe-area-inset-bottom)+12px)] z-40 mx-auto w-[calc(100%-32px)] max-w-md touch-none rounded-[28px] px-2 py-1.5"
     >
       <ul className="flex items-stretch justify-between">
         {navItems.map((item) => {

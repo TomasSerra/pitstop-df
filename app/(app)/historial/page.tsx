@@ -127,15 +127,17 @@ export default function HistorialPage() {
 
         {/* Section filter */}
         {usedSections.length > 0 && (
-          <div className="scrollbar-none -mx-4 flex gap-2 overflow-x-auto px-4 pb-1 lg:mx-0 lg:flex-wrap lg:px-0">
-            <FilterChip active={filter === "all"} onClick={() => setFilter("all")}>
-              Todas
-            </FilterChip>
-            {usedSections.map((s) => (
-              <FilterChip key={s.id} active={filter === s.id} onClick={() => setFilter(s.id)}>
-                {s.label}
+          <div className="flow-root">
+            <div className="flex gap-2 max-lg:scrollbar-none max-lg:-mx-4 max-lg:-mt-2 max-lg:-mb-5 max-lg:overflow-x-auto max-lg:px-4 max-lg:pt-2 max-lg:pb-5 lg:flex-wrap">
+              <FilterChip active={filter === "all"} onClick={() => setFilter("all")}>
+                Todas
               </FilterChip>
-            ))}
+              {usedSections.map((s) => (
+                <FilterChip key={s.id} active={filter === s.id} onClick={() => setFilter(s.id)}>
+                  {s.label}
+                </FilterChip>
+              ))}
+            </div>
           </div>
         )}
 
