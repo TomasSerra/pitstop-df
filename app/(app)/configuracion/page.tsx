@@ -304,8 +304,8 @@ function Credits() {
             Íconos 3D:{" "}
             <a href="https://www.thiings.co" target="_blank" rel="noreferrer" className="font-semibold text-primary underline-offset-2 hover:underline">
               thiings.co
-            </a>
-            .
+            </a>{" "}
+            e ilustraciones personalizadas de Pitstop DF.
           </p>
           <p>Íconos de interfaz: Lucide.</p>
         </div>

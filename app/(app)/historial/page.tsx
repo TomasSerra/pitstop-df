@@ -26,7 +26,7 @@ import { useCar } from "@/lib/hooks/use-car";
 import { useDocuments } from "@/lib/hooks/use-documents";
 import { useGarage, type ComponentWithStatus } from "@/lib/hooks/use-garage";
 import { useUserSettings } from "@/lib/hooks/use-user-settings";
-import { PartIcon, iconKeyFor } from "@/lib/part-icons";
+import { PartIcon, iconKeyForComponent } from "@/lib/part-icons";
 import { SECTION_LIST, type SectionId } from "@/lib/sections";
 import type { ServiceRecord } from "@/lib/types";
 import { cn } from "@/lib/utils";
@@ -201,7 +201,7 @@ function ServiceRow({ service, component }: { service: ServiceRecord; component?
   const detail = [service.brand, service.model].filter(Boolean).join(" ");
   const content = (
     <>
-      <PartIcon iconKey={iconKeyFor(name, component?.icon)} size="sm" />
+      <PartIcon iconKey={component ? iconKeyForComponent(component, "generic") : "generic"} size="sm" />
       <div className="min-w-0 flex-1">
         <p className="truncate font-semibold">{name}</p>
         <p className="truncate text-sm text-muted-foreground">
@@ -232,7 +232,7 @@ function UpcomingRow({ component }: { component: ComponentWithStatus }) {
       href={componentHref(component)}
       className="tile-3d flex items-center gap-3 rounded-[22px] p-3 pr-4 transition active:scale-[0.98]"
     >
-      <PartIcon iconKey={iconKeyFor(component.name, component.icon)} size="sm" />
+      <PartIcon iconKey={iconKeyForComponent(component, "generic")} size="sm" />
       <div className="min-w-0 flex-1">
         <p className="truncate font-semibold">{component.name}</p>
         <p className="truncate text-sm text-muted-foreground">{remaining ?? "Sin próximo cambio"}</p>

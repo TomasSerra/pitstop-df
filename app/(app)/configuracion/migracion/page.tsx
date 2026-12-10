@@ -12,7 +12,7 @@ import { useCar } from "@/lib/hooks/use-car";
 import { useCarMutations } from "@/lib/hooks/use-car-mutations";
 import { useGarage, useGarageMutations, type ComponentWithStatus } from "@/lib/hooks/use-garage";
 import { useUserSettings } from "@/lib/hooks/use-user-settings";
-import { PartIcon, iconKeyFor } from "@/lib/part-icons";
+import { PartIcon, iconKeyForComponent } from "@/lib/part-icons";
 import { SECTION_LIST, SECTIONS, type SectionId } from "@/lib/sections";
 import { cn } from "@/lib/utils";
 
@@ -128,7 +128,7 @@ export default function MigracionPage() {
                         className="flex w-full items-center gap-3 p-3 pr-4 text-left transition-colors hover:bg-white/50 active:bg-white/70"
                         aria-expanded={isOpen}
                       >
-                        <PartIcon iconKey={iconKeyFor(c.name, c.icon)} size="sm" />
+                        <PartIcon iconKey={iconKeyForComponent(c, "generic")} size="sm" />
                         <div className="min-w-0 flex-1">
                           <p className="truncate font-semibold">{c.name}</p>
                           <p className="truncate text-sm text-muted-foreground">

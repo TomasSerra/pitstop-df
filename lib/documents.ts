@@ -11,7 +11,7 @@ export interface DocumentType {
   /** Short hint shown in the form. */
   hint: string;
   icon: LucideIcon;
-  /** Key of a 3D illustration in lib/part-icons.tsx (thiings.co). */
+  /** Key of a 3D illustration in lib/part-icons.tsx. */
   iconKey: string;
   /** Usual validity, used to suggest the expiry date from the issue date. */
   validity_months: number | null;
@@ -23,7 +23,7 @@ export const DOCUMENT_TYPES: Record<DocumentTypeId, DocumentType> = {
     label: "VTV",
     hint: "Verificación técnica vehicular",
     icon: ClipboardCheck,
-    iconKey: "clipboard",
+    iconKey: "vtv_vehicular",
     validity_months: 12,
   },
   licencia: {
@@ -39,7 +39,7 @@ export const DOCUMENT_TYPES: Record<DocumentTypeId, DocumentType> = {
     label: "Seguro",
     hint: "Póliza del auto",
     icon: ShieldCheck,
-    iconKey: "insurance",
+    iconKey: "seguro_auto",
     validity_months: 12,
   },
   cedula: {
@@ -47,7 +47,7 @@ export const DOCUMENT_TYPES: Record<DocumentTypeId, DocumentType> = {
     label: "Cédula",
     hint: "Cédula verde / azul",
     icon: CreditCard,
-    iconKey: "idcard",
+    iconKey: "cedula_vehicular",
     validity_months: null,
   },
   patente: {
@@ -55,7 +55,7 @@ export const DOCUMENT_TYPES: Record<DocumentTypeId, DocumentType> = {
     label: "Patente",
     hint: "Impuesto automotor",
     icon: RectangleHorizontal,
-    iconKey: "plate",
+    iconKey: "patente_impuesto",
     validity_months: null,
   },
   gnc: {
@@ -63,7 +63,7 @@ export const DOCUMENT_TYPES: Record<DocumentTypeId, DocumentType> = {
     label: "Oblea GNC",
     hint: "Revisión anual del equipo",
     icon: Fuel,
-    iconKey: "gas",
+    iconKey: "oblea_gnc",
     validity_months: 12,
   },
   otro: {

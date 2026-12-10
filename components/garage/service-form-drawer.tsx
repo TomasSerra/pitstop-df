@@ -20,8 +20,8 @@ import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import type { Car, CarComponent, ServiceRecord } from "@/lib/types";
 import { useGarageMutations, type GaragePart } from "@/lib/hooks/use-garage";
-import { PartIcon, iconKeyFor } from "@/lib/part-icons";
-import { SECTIONS, SECTION_LIST, type SectionId } from "@/lib/sections";
+import { PartIcon, iconKeyForComponent } from "@/lib/part-icons";
+import { SECTION_LIST, type SectionId } from "@/lib/sections";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { computeNextDue, todayISO } from "@/lib/utils/component-status";
 import { formatKm } from "@/lib/utils/format";
@@ -40,10 +40,6 @@ interface FormState {
 function parseIntOrNull(v: string): number | null {
   const n = parseInt(v.replace(/\D/g, ""), 10);
   return Number.isFinite(n) ? n : null;
-}
-
-function partIconKey(p: GaragePart) {
-  return iconKeyFor(p.name, p.icon, p.section ? SECTIONS[p.section].icon : "generic");
 }
 
 /** Pick the part a change was made to. */
@@ -66,7 +62,7 @@ function PartSelect({
       <SelectContent>
         {parts.map((p) => (
           <SelectItem key={p.id} value={p.id}>
-            <PartIcon iconKey={partIconKey(p)} size="sm" className="size-7 shrink-0 rounded-lg [&_svg]:size-3.5" />
+            <PartIcon iconKey={iconKeyForComponent(p)} size="sm" className="size-7 shrink-0 rounded-lg [&_svg]:size-3.5" />
             <span className="truncate">{p.name}</span>
           </SelectItem>
         ))}

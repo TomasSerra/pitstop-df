@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { buildSectionParts, type ComponentWithStatus } from "@/lib/garage-parts";
+import { iconKeyForComponent } from "@/lib/part-icons";
 import { PARTS_CATALOG, matchCatalogPart, partsOfSection } from "@/lib/parts-catalog";
 import { SECTION_IDS } from "@/lib/sections";
 import { getComponentStatus } from "@/lib/utils/component-status";
@@ -47,6 +48,28 @@ describe("parts catalog", () => {
     expect(matchCatalogPart("Pastillas traseras", "frenos")?.id).toBe("pastillas_tras");
     expect(matchCatalogPart("Filtro de habitáculo", "motor")?.id).toBe("filtro_habitaculo");
     expect(matchCatalogPart("Turbo", "motor")).toBeNull();
+  });
+});
+
+describe("component icons", () => {
+  it("uses current artwork for stored catalog links and migrated names", () => {
+    expect(iconKeyForComponent(comp({
+      id: "cat_filtro_combustible",
+      name: "Repuesto original",
+      catalog_id: "filtro_combustible",
+      icon: "fuel",
+    }))).toBe("filtro_combustible");
+    expect(iconKeyForComponent(comp({
+      id: "mig_1",
+      name: "Cambio de bomba de agua",
+      icon: "coolant",
+    }))).toBe("bomba_agua");
+  });
+
+  it("keeps the saved icon or section fallback for custom components", () => {
+    const component = comp({ id: "custom_1", name: "Turbo", icon: "generic" });
+    expect(iconKeyForComponent(component)).toBe("generic");
+    expect(iconKeyForComponent({ ...component, icon: null })).toBe("engine");
   });
 });
 

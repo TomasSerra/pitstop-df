@@ -38,20 +38,21 @@ import {
   Zap,
   type LucideIcon,
 } from "lucide-react";
-import { normalizeText } from "@/lib/sections";
+import { catalogPartOf } from "@/lib/garage-parts";
+import { normalizeText, SECTIONS } from "@/lib/sections";
+import type { CarComponent } from "@/lib/types";
 import { cn } from "@/lib/utils";
 
 interface PartIconDef {
   label: string;
   lucide: LucideIcon;
   /**
-   * Optional 3D illustration in /public/icons/parts (thiings.co, free tier with
-   * attribution). When missing we render a 3D-styled badge with the Lucide icon.
+   * Local 3D illustration. If it cannot load, render the Lucide icon.
    */
   src?: string;
 }
 
-const BASE_ICONS: Record<string, Omit<PartIconDef, "src">> = {
+const BASE_ICONS = {
   engine: { label: "Motor", lucide: Cog },
   suspension: { label: "Suspensión", lucide: Waves },
   axle: { label: "Eje", lucide: Orbit },
@@ -90,12 +91,95 @@ const BASE_ICONS: Record<string, Omit<PartIconDef, "src">> = {
   plate: { label: "Patente", lucide: RectangleHorizontal },
   gas: { label: "GNC", lucide: Fuel },
   paper: { label: "Documento", lucide: FileText },
+} satisfies Record<string, Omit<PartIconDef, "src">>;
+
+const CUSTOM_ICON_FALLBACKS: Record<string, keyof typeof BASE_ICONS> = {
+  tren_delantero: "suspension",
+  tren_trasero: "axle",
+  seccion_frenos: "brake",
+  electrico: "battery",
+  filtro_aire_motor: "air",
+  filtro_habitaculo: "ac",
+  filtro_combustible: "fuel",
+  cables_bujia: "spark",
+  bobinas: "spark",
+  distribucion: "belt",
+  correa_accesorios: "belt",
+  refrigerante: "coolant",
+  bomba_agua: "coolant",
+  termostato: "coolant",
+  radiador: "coolant",
+  inyectores: "fuel",
+  cuerpo_aceleracion: "engine",
+  bomba_combustible: "fuel",
+  sonda_lambda: "engine",
+  junta_tapa: "engine",
+  soportes_motor: "engine",
+  embrague: "engine",
+  aceite_caja: "oil",
+  escape: "engine",
+  amortiguadores: "suspension",
+  cazoletas: "suspension",
+  rotulas: "axle",
+  extremos_direccion: "steering",
+  axiales: "steering",
+  bujes_parrilla: "axle",
+  bieletas: "axle",
+  homocineticas: "axle",
+  fuelles: "axle",
+  semiejes: "axle",
+  rulemanes: "wheel",
+  cremallera: "steering",
+  liquido_direccion: "oil",
+  bujes_tras: "axle",
+  barra_tras: "axle",
+  diferencial: "oil",
+  pastillas: "brake",
+  discos: "brake",
+  cintas: "brake",
+  liquido_frenos: "oil",
+  calipers: "brake",
+  flexibles: "brake",
+  rotacion: "tire",
+  alineacion: "wheel",
+  balanceo: "wheel",
+  auxilio: "tire",
+  alternador: "battery",
+  arranque: "battery",
+  aire_acondicionado: "ac",
+  compresor_ac: "ac",
+  calefaccion: "fan",
+  electroventilador: "fan",
+  luces_del: "light",
+  luces_tras: "light",
+  fusibles: "fuse",
+  bocina: "horn",
+  levantavidrios: "battery",
+  escobillas: "wash",
+  liquido_limpia: "wash",
+  encerado: "wash",
+  tapizados: "seat",
+  lubricacion_cerraduras: "keys",
+  burletes: "body",
+  pintura_automotriz: "paint",
+  vtv_vehicular: "clipboard",
+  seguro_auto: "insurance",
+  cedula_vehicular: "idcard",
+  patente_impuesto: "plate",
+  oblea_gnc: "gas",
 };
 
-/** Every key has a 3D illustration in /public/icons/parts/<key>.webp (thiings.co). */
-export const PART_ICONS: Record<string, PartIconDef> = Object.fromEntries(
-  Object.entries(BASE_ICONS).map(([key, def]) => [key, { ...def, src: `/icons/parts/${key}.webp` }])
-);
+export const PART_ICONS: Record<string, PartIconDef> = {
+  ...Object.fromEntries(
+    Object.entries(BASE_ICONS).map(([key, def]) => [key, { ...def, src: `/icons/parts/${key}.webp` }])
+  ),
+  ...Object.fromEntries(
+    Object.entries(CUSTOM_ICON_FALLBACKS).map(([key, fallback]) => [
+      key,
+      { ...BASE_ICONS[fallback], src: `/icons/parts/custom/${key}.webp` },
+    ])
+  ),
+};
 
 const NAME_RULES: Array<[string, string]> = [
   ["freno de mano", "handbrake"],
@@ -153,6 +237,14 @@ export function iconKeyFor(name: string, explicit?: string | null, fallback = "g
   return fallback;
 }
 
+/** Catalog artwork takes precedence over icon keys saved on older components. */
+export function iconKeyForComponent(
+  component: CarComponent,
+  fallback = component.section ? SECTIONS[component.section].icon : "generic"
+): string {
+  return iconKeyFor(component.name, catalogPartOf(component)?.icon ?? component.icon, fallback);
+}
+
 const SIZES = {
   sm: { box: "size-10 rounded-[14px]", icon: "size-5", img: "size-10" },
   md: { box: "size-14 rounded-[18px]", icon: "size-7", img: "size-14" },
@@ -170,20 +262,21 @@ export function PartIcon({
 }) {
   const def = PART_ICONS[iconKey] ?? PART_ICONS.generic;
   const s = SIZES[size];
-  const [failed, setFailed] = useState(false);
-  if (def.src && !failed) {
+  const [failedSrc, setFailedSrc] = useState<string>();
+  const { src } = def;
+  if (src && src !== failedSrc) {
     return (
       // eslint-disable-next-line @next/next/no-img-element
       <img
         data-slot="part-icon"
-        src={def.src}
+        src={src}
         alt=""
         aria-hidden
         draggable={false}
         decoding="async"
         width={320}
         height={320}
-        onError={() => setFailed(true)}
+        onError={() => setFailedSrc(src)}
         className={cn(s.img, "shrink-0 object-contain drop-shadow-[0_8px_10px_rgba(190,20,40,0.25)]", className)}
       />
     );

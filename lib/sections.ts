@@ -18,7 +18,7 @@ export interface SectionConfig {
   id: SectionId;
   label: string;
   description: string;
-  /** Key of an icon in lib/part-icons.ts */
+  /** Key of an icon in lib/part-icons.tsx */
   icon: string;
 }
 
@@ -33,19 +33,19 @@ export const SECTIONS: Record<SectionId, SectionConfig> = {
     id: "tren_delantero",
     label: "Tren delantero",
     description: "Suspensión, dirección y transmisión delantera",
-    icon: "suspension",
+    icon: "tren_delantero",
   },
   tren_trasero: {
     id: "tren_trasero",
     label: "Tren trasero",
     description: "Suspensión y componentes del eje trasero",
-    icon: "axle",
+    icon: "tren_trasero",
   },
   frenos: {
     id: "frenos",
     label: "Frenos",
     description: "Pastillas, discos y líquido de frenos",
-    icon: "brake",
+    icon: "seccion_frenos",
   },
   neumaticos: {
     id: "neumaticos",
@@ -57,7 +57,7 @@ export const SECTIONS: Record<SectionId, SectionConfig> = {
     id: "electrico",
     label: "Eléctrico",
     description: "Batería, luces, aire acondicionado y climatización",
-    icon: "battery",
+    icon: "electrico",
   },
   carroceria: {
     id: "carroceria",

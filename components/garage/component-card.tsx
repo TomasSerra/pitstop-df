@@ -2,7 +2,7 @@
 
 import { ChevronRight } from "lucide-react";
 import type { ComponentWithStatus } from "@/lib/hooks/use-garage";
-import { PartIcon, iconKeyFor } from "@/lib/part-icons";
+import { PartIcon, iconKeyForComponent } from "@/lib/part-icons";
 import { SECTIONS } from "@/lib/sections";
 import { formatDuration, formatKm, formatRemaining } from "@/lib/utils/format";
 import { cn } from "@/lib/utils";
@@ -31,7 +31,6 @@ export function ComponentCard({
     : formatSince(info) ?? "Sin registros";
   const next = formatRemaining(info.kmRemaining, info.daysRemaining);
   const model = [component.brand, component.model].filter(Boolean).join(" ");
-  const fallbackIcon = component.section ? SECTIONS[component.section].icon : "generic";
 
   return (
     <button
@@ -44,7 +43,7 @@ export function ComponentCard({
     >
       <div className={cn("relative shrink-0", component.virtual && "opacity-60 lg:grayscale-[35%]")}>
         <PartIcon
-          iconKey={iconKeyFor(component.name, component.icon, fallbackIcon)}
+          iconKey={iconKeyForComponent(component)}
           size={component.virtual ? "sm" : "md"}
         />
         {!component.virtual && <StatusDot status={info.status} className="absolute -right-0.5 -top-0.5" />}
