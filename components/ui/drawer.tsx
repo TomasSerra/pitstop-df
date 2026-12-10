@@ -6,6 +6,7 @@ import { XIcon } from "lucide-react";
 import { Drawer as DrawerPrimitive } from "vaul";
 
 import { bindSheetSwipe } from "@/lib/sheet-swipe";
+import { updateScrollTopFade } from "@/lib/scroll-top-fade";
 import { cn } from "@/lib/utils";
 
 /**
@@ -167,7 +168,7 @@ function SheetScrollArea({
     const scroller = scrollRef.current;
     const sheet = scroller?.parentElement;
     if (scroller && sheet && onSwipeDismiss) {
-      return bindSheetSwipe(sheet, scroller, onSwipeDismiss);
+      return bindSheetSwipe(sheet, scroller, { onDismiss: onSwipeDismiss });
     }
   }, [onSwipeDismiss]);
 
@@ -270,7 +271,7 @@ function SheetScrollArea({
   }, []);
 
   return (
-    <div ref={scrollRef} data-slot="drawer-scroll" className="min-h-0 flex-1 touch-pan-y overflow-x-hidden overflow-y-auto overscroll-none">
+    <div ref={scrollRef} onScroll={updateScrollTopFade} data-slot="drawer-scroll" className="scroll-top-fade min-h-0 flex-1 touch-pan-y overflow-x-hidden overflow-y-auto overscroll-none">
       {children}
     </div>
   );
@@ -297,7 +298,7 @@ function ModalContent({
         )}
         {...(props as React.ComponentProps<typeof DialogPrimitive.Content>)}
       >
-        <div className="flex min-h-0 flex-1 flex-col overflow-y-auto overflow-x-hidden overscroll-contain pt-2">
+        <div onScroll={updateScrollTopFade} className="scroll-top-fade flex min-h-0 flex-1 flex-col overflow-y-auto overflow-x-hidden overscroll-contain pt-2">
           {body}
         </div>
         {footers}

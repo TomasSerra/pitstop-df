@@ -23,6 +23,7 @@ import {
   type SectionSummary,
 } from "@/components/garage/home-panels";
 import type { SectionLabel } from "@/components/car3d/car-scene";
+import { CarStageLoading } from "@/components/car3d/car-stage-loading";
 import { useAuth } from "@/lib/firebase/auth-context";
 import { useCar } from "@/lib/hooks/use-car";
 import { useDocuments } from "@/lib/hooks/use-documents";
@@ -30,6 +31,7 @@ import { useGarage, type ComponentWithStatus, type GaragePart } from "@/lib/hook
 import { buildSectionParts } from "@/lib/garage-parts";
 import { useUserSettings } from "@/lib/hooks/use-user-settings";
 import { PartIcon } from "@/lib/part-icons";
+import { updateScrollTopFade } from "@/lib/scroll-top-fade";
 import {
   DOCUMENTS_SECTION_ID,
   HOME_SECTIONS,
@@ -45,11 +47,7 @@ import { cn } from "@/lib/utils";
 
 const CarScene = dynamic(() => import("@/components/car3d/car-scene"), {
   ssr: false,
-  loading: () => (
-    <div className="flex h-full items-center justify-center">
-      <div className="h-24 w-3/4 animate-pulse rounded-full bg-gradient-to-r from-accent via-white to-accent" />
-    </div>
-  ),
+  loading: CarStageLoading,
 });
 
 const panelMotion = {
@@ -80,7 +78,7 @@ function HomeContent() {
   const pathname = usePathname();
   const params = useSearchParams();
   const { loading: authLoading } = useAuth();
-  const { currentCar, isLoading: carLoading } = useCar();
+  const { currentCar, isLoading: carLoading, error: carError } = useCar();
   const { settings } = useUserSettings();
   const { components, services, isLoading } = useGarage(currentCar, settings);
   const { documents, alerts: documentAlerts, isLoading: documentsLoading } = useDocuments(currentCar, settings);
@@ -234,7 +232,9 @@ function HomeContent() {
   const registeredParts = sectionParts.filter((p) => !p.virtual);
   const pendingParts = sectionParts.filter((p) => p.virtual);
 
-  const loading = authLoading || carLoading || (currentCar && (isLoading || documentsLoading));
+  const vehicleLoading = authLoading || carLoading;
+  const showVehicle = !vehicleLoading && (!carError || !!currentCar);
+  const loading = vehicleLoading || (currentCar && (isLoading || documentsLoading));
   const mode: "home" | "section" | "documents" | "component" = selectedComponent
     ? "component"
     : section
@@ -401,27 +401,31 @@ function HomeContent() {
               so the panel sheet always covers them. */}
           <div className="relative isolate h-[var(--garage-stage-height)]">
             <div className="absolute inset-0">
-              <CarScene
-                section={focus}
-                mobile={!isDesktop}
-                chassisColor={currentCar?.chassis_color}
-                labels={labels}
-                resetKey={resetKey}
-                onViewRotatedChange={setViewRotated}
-                onSelect={(id) => go({ s: id })}
-              />
+              {vehicleLoading ? (
+                <CarStageLoading />
+              ) : showVehicle && (
+                <CarScene
+                  section={focus}
+                  mobile={!isDesktop}
+                  chassisColor={currentCar?.chassis_color}
+                  labels={labels}
+                  resetKey={resetKey}
+                  onViewRotatedChange={setViewRotated}
+                  onSelect={(id) => go({ s: id })}
+                />
+              )}
             </div>
             {/* Car summary over the stage; tap to see and edit every field. */}
             <div className="pointer-events-none absolute inset-x-0 top-0 z-20 mx-auto max-w-md px-4 lg:max-w-lg">
               <AnimatePresence>
-                {mode === "home" && currentCar && (
+                {showVehicle && mode === "home" && currentCar && (
                   <CarBanner key="car-banner" car={currentCar} onOpen={() => setCarDetailOpen(true)} />
                 )}
               </AnimatePresence>
             </div>
             <div className="pointer-events-none absolute inset-x-0 bottom-2 z-20 flex justify-center">
               <AnimatePresence mode="wait">
-                {mode === "home" && !viewRotated ? (
+                {!showVehicle ? null : mode === "home" && !viewRotated ? (
                   <motion.div key="hint" {...panelMotion} className="glass-strong flex items-center gap-2 rounded-full px-4 py-2 text-sm font-medium">
                     <Pointer aria-hidden="true" className="size-4 text-primary" /> Tocá una parte del auto
                   </motion.div>
@@ -451,7 +455,11 @@ function HomeContent() {
         {!sheet && (
           <div
             ref={panelRef}
-            className="relative z-10 px-4 pt-4 lg:max-h-[var(--garage-stage-height)] lg:overflow-y-auto lg:overscroll-contain lg:px-0 lg:pt-0 lg:[overflow-anchor:none] lg:[scrollbar-gutter:stable]"
+            onScroll={updateScrollTopFade}
+            className={cn(
+              "relative z-10 px-4 pt-4 lg:max-h-[var(--garage-stage-height)] lg:overflow-y-auto lg:overscroll-contain lg:px-0 lg:pt-0 lg:[overflow-anchor:none] lg:[scrollbar-gutter:stable]",
+              isDesktop && mode !== "home" && "scroll-top-fade",
+            )}
           >
             {panelContent}
           </div>
@@ -462,7 +470,6 @@ function HomeContent() {
               key="garage-sheet"
               viewKey={`${mode}:${focus ?? ""}:${cParam ?? ""}`}
               stageRef={stageRef}
-              onDismiss={goBack}
             >
               {panelContent}
             </GarageSheet>

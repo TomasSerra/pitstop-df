@@ -200,6 +200,15 @@
 }
 
 @layer components {
+  .scroll-top-fade {
+    scroll-padding-top: 1.25rem;
+  }
+
+  .scroll-top-fade[data-scroll-top-faded] {
+    -webkit-mask-image: linear-gradient(to bottom, transparent var(--scroll-top-fade-start), #000 var(--scroll-top-fade-end));
+    mask-image: linear-gradient(to bottom, transparent var(--scroll-top-fade-start), #000 var(--scroll-top-fade-end));
+  }
+
   .mobile-sheet {
     --sheet-max-height: min(
       calc(var(--sheet-visible-height, 100dvh) * 0.9),

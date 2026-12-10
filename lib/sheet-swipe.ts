@@ -9,13 +9,14 @@ type Swipe = {
   velocity: number;
 };
 
-/** Keep native scrolling until a downward gesture has used up the scroll at the top. */
+/** Route stage swipes to the panel, or let a modal dismiss after scrolling reaches the top. */
 export function bindSheetSwipe(
   sheet: HTMLElement,
   scroller: HTMLElement,
-  onDismiss: () => void,
-  scrollProxy?: HTMLElement | null,
+  options: { onDismiss: () => void } | { scrollProxy: HTMLElement },
 ) {
+  const onDismiss = "onDismiss" in options ? options.onDismiss : undefined;
+  const scrollProxy = "scrollProxy" in options ? options.scrollProxy : undefined;
   let swipe: Swipe | undefined;
   let settling: Animation | undefined;
   let dismissing = false;
@@ -32,12 +33,11 @@ export function bindSheetSwipe(
     }
 
     const origin = event.touches[0];
-    const fromStage = event.currentTarget === scrollProxy;
     swipe = {
       origin,
-      scroller: fromStage || scroller.contains(target) ? scroller : null,
+      scroller: scroller.contains(target) ? scroller : null,
       vertical: false,
-      manualScroll: fromStage,
+      manualScroll: false,
       distance: 0,
       lastY: origin.clientY,
       lastTime: event.timeStamp,
@@ -63,6 +63,15 @@ export function bindSheetSwipe(
     const elapsed = Math.max(1, event.timeStamp - swipe.lastTime);
     swipe.lastY = touch.clientY;
     swipe.lastTime = event.timeStamp;
+
+    if (scrollProxy) {
+      if (event.cancelable) {
+        event.preventDefault();
+        scroller.scrollTop -= dy;
+      }
+      return;
+    }
+
     const area = swipe.scroller;
 
     if (swipe.distance === 0 && area) {
@@ -98,7 +107,11 @@ export function bindSheetSwipe(
   function end(event: TouchEvent) {
     if (!swipe || swipe.origin.identifier !== event.changedTouches[0]?.identifier) return;
     const { distance, lastTime, velocity, vertical, manualScroll } = swipe;
-    if (vertical && (distance > 0 || manualScroll) && event.cancelable) event.preventDefault();
+    if (vertical && (scrollProxy || distance > 0 || manualScroll) && event.cancelable) event.preventDefault();
+    if (!onDismiss) {
+      swipe = undefined;
+      return;
+    }
     const closeDistance = Math.max(56, Math.min(120, sheet.offsetHeight * 0.25));
     const flick = distance >= 32 && velocity >= 0.5 && event.timeStamp - lastTime < 100;
     if (distance >= closeDistance || flick) {
@@ -123,20 +136,16 @@ export function bindSheetSwipe(
     }
   }
 
-  const targets = scrollProxy ? [sheet, scrollProxy] : [sheet];
-  for (const target of targets) {
-    target.addEventListener("touchstart", start, { passive: true });
-    target.addEventListener("touchmove", move, { passive: false });
-    target.addEventListener("touchend", end, { capture: true, passive: false });
-    target.addEventListener("touchcancel", reset);
-  }
+  const target = scrollProxy ?? sheet;
+  target.addEventListener("touchstart", start, { passive: true });
+  target.addEventListener("touchmove", move, { passive: false });
+  target.addEventListener("touchend", end, { capture: true, passive: false });
+  target.addEventListener("touchcancel", reset);
   return () => {
-    for (const target of targets) {
-      target.removeEventListener("touchstart", start);
-      target.removeEventListener("touchmove", move);
-      target.removeEventListener("touchend", end, true);
-      target.removeEventListener("touchcancel", reset);
-    }
+    target.removeEventListener("touchstart", start);
+    target.removeEventListener("touchmove", move);
+    target.removeEventListener("touchend", end, true);
+    target.removeEventListener("touchcancel", reset);
     settling?.cancel();
     sheet.style.removeProperty("translate");
   };

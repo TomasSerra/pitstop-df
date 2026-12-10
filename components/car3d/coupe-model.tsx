@@ -47,10 +47,12 @@ export function CoupeModel({
   pose,
   onSelect,
   chassisColor,
+  onReady,
 }: {
   pose: CarPose;
   onSelect?: (section: SectionId) => void;
   chassisColor?: ChassisColor;
+  onReady: () => void;
 }) {
   const gl = useThree((s) => s.gl);
   const { scene } = useGLTF(MODEL_URL, false, true, (loader) => {
@@ -154,8 +156,14 @@ export function CoupeModel({
   }, [chassisColor, paintMaterials]);
 
   const wheelSpin = useRef(0);
+  const ready = useRef(false);
 
   useFrame(({ clock }, delta) => {
+    if (!ready.current) {
+      ready.current = true;
+      onReady();
+    }
+
     const k = 5; // damping speed
     const dampRot = (o: THREE.Object3D | null, axis: "x" | "y", target: number) => {
       if (!o) return;

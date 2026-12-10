@@ -17,6 +17,7 @@ import { useAuth } from "@/lib/firebase/auth-context";
 import { CURRENT_SCHEMA_VERSION } from "@/lib/migration/run-migration";
 import { queryKeys } from "@/lib/query-keys";
 import type { ChassisColor } from "@/lib/chassis-colors";
+import type { Car } from "@/lib/types";
 
 export interface CarInput {
   name: string;
@@ -106,8 +107,14 @@ export function useCarMutations() {
         ...updates,
         updated_at: serverTimestamp(),
       });
+      return u.uid;
     },
-    onSuccess: invalidate,
+    onSuccess: (uid, { carId, updates }) => {
+      queryClient.setQueryData<Car[]>(queryKeys.cars.list(uid), (cars) =>
+        cars?.map((car) => car.id === carId ? { ...car, ...updates } : car),
+      );
+      invalidate();
+    },
   });
 
   const deleteCar = useMutation({

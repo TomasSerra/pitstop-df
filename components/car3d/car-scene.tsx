@@ -8,7 +8,6 @@ import {
   ContactShadows,
   Environment,
   Lightformer,
-  useProgress,
 } from "@react-three/drei";
 import * as THREE from "three";
 import type { ChassisColor } from "@/lib/chassis-colors";
@@ -19,6 +18,7 @@ import {
 } from "@/lib/sections";
 import type { ComponentStatus } from "@/lib/utils/component-status";
 import { CoupeModel } from "./coupe-model";
+import { CarStageLoading } from "./car-stage-loading";
 import { OVERVIEW, ZONES, poseFor } from "./zones";
 import { cn } from "@/lib/utils";
 
@@ -400,18 +400,6 @@ function MobileFloor() {
   );
 }
 
-function Loader() {
-  const { progress, active } = useProgress();
-  if (!active) return null;
-  return (
-    <div className="pointer-events-none absolute inset-0 flex items-center justify-center">
-      <div className="glass rounded-full px-4 py-2 text-xs font-medium text-muted-foreground">
-        Cargando auto… {Math.round(progress)}%
-      </div>
-    </div>
-  );
-}
-
 export default function CarScene({
   section,
   onSelect,
@@ -424,6 +412,8 @@ export default function CarScene({
 }: CarSceneProps) {
   const reducedMotion = usePrefersReducedMotion();
   const pose = useMemo(() => poseFor(section), [section]);
+  const [modelReady, setModelReady] = useState(false);
+  const handleModelReady = useCallback(() => setModelReady(true), []);
   const anchorEls: AnchorEls = useRef({});
   // Pointer input comes from the stage only, not from the bleed around it.
   const stageRef = useRef<HTMLDivElement>(null!);
@@ -437,6 +427,7 @@ export default function CarScene({
         className,
       )}
     >
+      {!modelReady && <CarStageLoading />}
       <div
         className="pointer-events-none absolute"
         style={{
@@ -521,7 +512,7 @@ export default function CarScene({
             />
           </Environment>
           <Suspense fallback={null}>
-            <CoupeModel pose={pose} onSelect={onSelect} chassisColor={chassisColor} />
+            <CoupeModel pose={pose} onSelect={onSelect} chassisColor={chassisColor} onReady={handleModelReady} />
             <AnchorTracker els={anchorEls} />
           </Suspense>
           {mobile ? <MobileFloor /> : (
@@ -554,7 +545,6 @@ export default function CarScene({
         onSelect={onSelect}
         els={anchorEls}
       />
-      <Loader />
     </div>
   );
 }
