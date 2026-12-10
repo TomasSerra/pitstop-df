@@ -346,9 +346,9 @@ function HomeContent() {
             </div>
           </motion.div>
         ) : (
-          <motion.div key="home" {...panelMotion} className="space-y-4">
+          <motion.div key="home" {...panelMotion} initial={isDesktop ? panelMotion.initial : false} className="space-y-4">
             {showReview && <ReviewMigrationCard unassigned={unassigned} />}
-            <SectionGrid summaries={summaries} active={focus} onSelect={(id) => go({ s: id })} />
+            <SectionGrid summaries={summaries} active={focus} animateEntrance={isDesktop} onSelect={(id) => go({ s: id })} />
             <NextServiceCard
               component={nextOverall}
               onOpen={() => nextOverall && go({ s: nextOverall.section, c: nextOverall.id })}
@@ -404,7 +404,7 @@ function HomeContent() {
               <CarScene
                 section={focus}
                 mobile={!isDesktop}
-                allowTouchScroll={sheet}
+                chassisColor={currentCar?.chassis_color}
                 labels={labels}
                 resetKey={resetKey}
                 onViewRotatedChange={setViewRotated}

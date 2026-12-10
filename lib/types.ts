@@ -1,4 +1,5 @@
 import type { SectionId } from "@/lib/sections";
+import type { ChassisColor } from "@/lib/chassis-colors";
 
 export type { SectionId };
 
@@ -9,6 +10,7 @@ export interface Car {
   model: string;
   year: number;
   current_km: number;
+  chassis_color?: ChassisColor;
   /** 2 = data lives in components/services. Missing = legacy data not migrated yet. */
   schema_version?: number;
   /** True once the user confirmed the sections assigned by the migration. */

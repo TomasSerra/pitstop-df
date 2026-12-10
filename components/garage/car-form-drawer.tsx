@@ -32,6 +32,7 @@ import {
 } from "@/components/ui/dropdown-menu";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { CHASSIS_COLORS, getChassisColor, type ChassisColor } from "@/lib/chassis-colors";
 import { useCarMutations } from "@/lib/hooks/use-car-mutations";
 import type { Car } from "@/lib/types";
 import { formatKm } from "@/lib/utils/format";
@@ -59,6 +60,7 @@ export function CarFormDrawer({
   const [model, setModel] = useState("");
   const [year, setYear] = useState("");
   const [km, setKm] = useState("");
+  const [chassisColor, setChassisColor] = useState<ChassisColor>(CHASSIS_COLORS[0].id);
   const [error, setError] = useState<string | null>(null);
   const [confirmDelete, setConfirmDelete] = useState(false);
 
@@ -69,6 +71,7 @@ export function CarFormDrawer({
     setModel(car?.model ?? "");
     setYear(car?.year ? String(car.year) : "");
     setKm(car ? String(car.current_km ?? 0) : "");
+    setChassisColor(getChassisColor(car?.chassis_color).id);
     setError(null);
   }, [open, car]);
 
@@ -89,7 +92,14 @@ export function CarFormDrawer({
       setError("Ingresá el kilometraje actual.");
       return;
     }
-    const input = { name: name.trim(), brand: brand.trim(), model: model.trim(), year: y, current_km: k };
+    const input = {
+      name: name.trim(),
+      brand: brand.trim(),
+      model: model.trim(),
+      year: y,
+      current_km: k,
+      chassis_color: chassisColor,
+    };
     try {
       if (car) {
         await updateCar({ carId: car.id, updates: input });
@@ -166,6 +176,27 @@ export function CarFormDrawer({
                   <Input id="car-km" inputMode="numeric" placeholder="50000" value={km} onChange={(e) => setKm(e.target.value)} />
                 </div>
               </div>
+              <fieldset className="min-w-0">
+                <legend className="mb-2 text-sm font-medium">Color del chasis</legend>
+                <div className="grid grid-cols-4 gap-2">
+                  {CHASSIS_COLORS.map((color) => (
+                    <label key={color.id} className="relative cursor-pointer">
+                      <input
+                        type="radio"
+                        name="chassis_color"
+                        value={color.id}
+                        checked={chassisColor === color.id}
+                        onChange={() => setChassisColor(color.id)}
+                        className="peer sr-only"
+                      />
+                      <span className="flex min-h-12 flex-wrap items-center justify-center gap-x-1.5 gap-y-1 rounded-2xl border border-input bg-white/70 px-1 py-2 text-xs font-medium peer-checked:border-primary peer-checked:bg-primary/5 peer-focus-visible:outline-2 peer-focus-visible:outline-offset-2 peer-focus-visible:outline-ring">
+                        <span aria-hidden="true" className="size-3.5 shrink-0 rounded-full border border-black/20" style={{ backgroundColor: color.hex }} />
+                        {color.label}
+                      </span>
+                    </label>
+                  ))}
+                </div>
+              </fieldset>
               {error && <p className="text-sm font-medium text-destructive">{error}</p>}
             </form>
           </DrawerBody>

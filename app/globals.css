@@ -178,6 +178,27 @@
   filter: none;
 }
 
+@supports (-webkit-touch-callout: none) {
+  /* WebKit needs a scrollable hit target to pass vertical swipes to the outer
+   * scroller, which lets touches through to the car above the sheet. */
+  .garage-sheet-touch-target {
+    overflow-x: scroll;
+    overflow-y: hidden;
+    overscroll-behavior-x: none;
+    touch-action: pan-y;
+  }
+
+  .garage-sheet-touch-target::after {
+    content: "";
+    position: absolute;
+    top: 0;
+    left: 100%;
+    width: 1px;
+    height: 1px;
+    pointer-events: none;
+  }
+}
+
 @layer components {
   .mobile-sheet {
     --sheet-max-height: min(

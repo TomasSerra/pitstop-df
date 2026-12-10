@@ -45,10 +45,10 @@ export function GarageSheet({
           data-slot="garage-sheet"
           className="glass-strong glass-modal pointer-events-auto relative mt-auto flow-root rounded-[32px] backdrop-filter-none"
         >
-          <div className="glass-modal sticky top-0 z-10 flex justify-center rounded-t-[32px] pt-2.5 pb-2">
+          <div className="garage-sheet-touch-target glass-modal sticky top-0 z-10 flex justify-center rounded-t-[32px] pt-2.5 pb-2">
             <div className="h-1.5 w-12 rounded-full bg-muted-foreground/20" />
           </div>
-          {children}
+          <div className="garage-sheet-touch-target relative">{children}</div>
         </div>
       </div>
     </motion.div>

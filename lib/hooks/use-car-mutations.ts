@@ -16,6 +16,7 @@ import { db } from "@/lib/firebase/config";
 import { useAuth } from "@/lib/firebase/auth-context";
 import { CURRENT_SCHEMA_VERSION } from "@/lib/migration/run-migration";
 import { queryKeys } from "@/lib/query-keys";
+import type { ChassisColor } from "@/lib/chassis-colors";
 
 export interface CarInput {
   name: string;
@@ -23,6 +24,7 @@ export interface CarInput {
   model: string;
   year: number;
   current_km: number;
+  chassis_color: ChassisColor;
 }
 
 const BATCH_LIMIT = 400;

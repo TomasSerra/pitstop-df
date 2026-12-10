@@ -24,10 +24,12 @@ export interface SectionSummary {
 export function SectionGrid({
   summaries,
   active,
+  animateEntrance,
   onSelect,
 }: {
   summaries: Record<HomeSectionId, SectionSummary>;
   active: HomeSectionId | null;
+  animateEntrance: boolean;
   onSelect: (id: HomeSectionId) => void;
 }) {
   return (
@@ -40,7 +42,7 @@ export function SectionGrid({
             type="button"
             onClick={() => onSelect(s.id)}
             data-active={active === s.id}
-            initial={{ opacity: 0, y: 12 }}
+            initial={animateEntrance ? { opacity: 0, y: 12 } : false}
             animate={{ opacity: 1, y: 0 }}
             transition={{ delay: i * 0.03 }}
             whileHover={{ y: -2 }}

@@ -1,16 +1,16 @@
 "use client";
 
-import { useEffect, useMemo, useRef } from "react";
+import { useEffect, useLayoutEffect, useMemo, useRef } from "react";
 import { useFrame, useThree, type ThreeEvent } from "@react-three/fiber";
 import { useGLTF } from "@react-three/drei";
 import { KTX2Loader } from "three/examples/jsm/loaders/KTX2Loader.js";
 import * as THREE from "three";
+import { getChassisColor, type ChassisColor } from "@/lib/chassis-colors";
 import type { SectionId } from "@/lib/sections";
 import { EngineBay } from "./engine-bay";
 import type { CarPose } from "./zones";
 
 export const MODEL_URL = "/models/coupe.glb";
-const PAINT = new THREE.Color("#c40d1c");
 
 type Wheel = "FL" | "FR" | "RL" | "RR";
 const WHEELS: Wheel[] = ["FL", "FR", "RL", "RR"];
@@ -46,9 +46,11 @@ function sectionFromHit(object: THREE.Object3D, point: THREE.Vector3): SectionId
 export function CoupeModel({
   pose,
   onSelect,
+  chassisColor,
 }: {
   pose: CarPose;
   onSelect?: (section: SectionId) => void;
+  chassisColor?: ChassisColor;
 }) {
   const gl = useThree((s) => s.gl);
   const { scene } = useGLTF(MODEL_URL, false, true, (loader) => {
@@ -104,8 +106,8 @@ export function CoupeModel({
     windshield.userData.fitted = true;
   }, [scene]);
 
-  // Paint it red and make it glossy; shadows on.
-  const caliperMaterial = useMemo(() => {
+  const { paintMaterials, caliperMaterial } = useMemo(() => {
+    const paintMaterials = new Set<THREE.MeshStandardMaterial>();
     let caliper: THREE.MeshStandardMaterial | null = null;
     scene.traverse((o) => {
       const mesh = o as THREE.Mesh;
@@ -114,7 +116,7 @@ export function CoupeModel({
       const mats = Array.isArray(mesh.material) ? mesh.material : [mesh.material];
       for (const m of mats as THREE.MeshPhysicalMaterial[]) {
         if (m.name.startsWith("paint")) {
-          m.color.copy(PAINT);
+          paintMaterials.add(m);
           m.metalness = 0.35;
           m.roughness = 0.28;
           if ("clearcoat" in m) {
@@ -143,8 +145,13 @@ export function CoupeModel({
         }
       }
     });
-    return caliper as THREE.MeshStandardMaterial | null;
+    return { paintMaterials, caliperMaterial: caliper as THREE.MeshStandardMaterial | null };
   }, [scene]);
+
+  useLayoutEffect(() => {
+    const { hex } = getChassisColor(chassisColor);
+    paintMaterials.forEach((material) => material.color.set(hex));
+  }, [chassisColor, paintMaterials]);
 
   const wheelSpin = useRef(0);
 

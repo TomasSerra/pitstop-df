@@ -11,6 +11,7 @@ import {
   useProgress,
 } from "@react-three/drei";
 import * as THREE from "three";
+import type { ChassisColor } from "@/lib/chassis-colors";
 import {
   HOME_SECTIONS,
   HOME_SECTION_IDS,
@@ -34,7 +35,7 @@ export interface CarSceneProps {
   resetKey?: number;
   onViewRotatedChange?: (rotated: boolean) => void;
   mobile?: boolean;
-  allowTouchScroll?: boolean;
+  chassisColor?: ChassisColor;
   className?: string;
 }
 
@@ -79,9 +80,10 @@ function Rig({
   resetKey,
   onViewRotatedChange,
   reducedMotion,
-  allowTouchScroll,
-}: Pick<CarSceneProps, "section" | "resetKey" | "onViewRotatedChange" | "allowTouchScroll"> & {
+  stageRef,
+}: Pick<CarSceneProps, "section" | "resetKey" | "onViewRotatedChange"> & {
   reducedMotion: boolean;
+  stageRef: React.RefObject<HTMLDivElement | null>;
 }) {
   const controls = useRef<CameraControls>(null);
   const size = useThree((s) => s.size);
@@ -109,17 +111,51 @@ function Rig({
     onViewRotatedChange?.(orbitPosition.distanceTo(position) > 0.05 * distanceScale);
   }, [section, orbitPosition, position, distanceScale, onViewRotatedChange]);
 
-  // Rotate only: no wheel / pinch zoom, no pan.
+  // Enable touch rotation only after a horizontal swipe. Vertical swipes
+  // can then scroll the page or the garage sheet without moving the camera.
   useEffect(() => {
     const c = controls.current;
-    if (!c) return;
+    const stage = stageRef.current;
+    if (!c || !stage) return;
     const { ACTION } = CameraControlsImpl;
     c.mouseButtons.wheel = ACTION.NONE;
     c.mouseButtons.middle = ACTION.NONE;
     c.mouseButtons.right = ACTION.NONE;
+    c.touches.one = ACTION.NONE;
     c.touches.two = ACTION.NONE;
     c.touches.three = ACTION.NONE;
-  }, []);
+
+    let touchStart: PointerEvent | null = null;
+    function start(event: PointerEvent) {
+      if (event.pointerType !== "touch" || !c) return;
+      c.touches.one = ACTION.NONE;
+      touchStart = event.isPrimary ? event : null;
+    }
+    function move(event: PointerEvent) {
+      if (!c || !touchStart || event.pointerId !== touchStart.pointerId) return;
+      const dx = Math.abs(event.clientX - touchStart.clientX);
+      const dy = Math.abs(event.clientY - touchStart.clientY);
+      if (Math.max(dx, dy) < 8) return;
+      if (dx >= dy) c.touches.one = ACTION.TOUCH_ROTATE;
+      touchStart = null;
+    }
+    function end(event: PointerEvent) {
+      if (event.pointerType !== "touch" || !c) return;
+      c.touches.one = ACTION.NONE;
+      touchStart = null;
+    }
+
+    stage.addEventListener("pointerdown", start, true);
+    stage.addEventListener("pointermove", move, true);
+    stage.addEventListener("pointerup", end, true);
+    stage.addEventListener("pointercancel", end, true);
+    return () => {
+      stage.removeEventListener("pointerdown", start, true);
+      stage.removeEventListener("pointermove", move, true);
+      stage.removeEventListener("pointerup", end, true);
+      stage.removeEventListener("pointercancel", end, true);
+    };
+  }, [stageRef]);
 
   useLayoutEffect(() => {
     const c = controls.current;
@@ -138,7 +174,7 @@ function Rig({
       maxDistance={11}
       minPolarAngle={0.25}
       maxPolarAngle={Math.PI / 2 - 0.04}
-      polarRotateSpeed={allowTouchScroll ? 0 : 1}
+      polarRotateSpeed={0}
       smoothTime={0.55}
       draggingSmoothTime={0.12}
       truckSpeed={0}
@@ -383,7 +419,7 @@ export default function CarScene({
   resetKey,
   onViewRotatedChange,
   mobile = false,
-  allowTouchScroll = false,
+  chassisColor,
   className,
 }: CarSceneProps) {
   const reducedMotion = usePrefersReducedMotion();
@@ -396,9 +432,8 @@ export default function CarScene({
     <div
       ref={stageRef}
       className={cn(
-        "relative h-full w-full",
         // CameraControls sets an inline touch-action when it connects.
-        allowTouchScroll && "touch-pan-y!",
+        "relative h-full w-full touch-pan-y!",
         className,
       )}
     >
@@ -486,7 +521,7 @@ export default function CarScene({
             />
           </Environment>
           <Suspense fallback={null}>
-            <CoupeModel pose={pose} onSelect={onSelect} />
+            <CoupeModel pose={pose} onSelect={onSelect} chassisColor={chassisColor} />
             <AnchorTracker els={anchorEls} />
           </Suspense>
           {mobile ? <MobileFloor /> : (
@@ -508,7 +543,7 @@ export default function CarScene({
             resetKey={resetKey}
             onViewRotatedChange={onViewRotatedChange}
             reducedMotion={reducedMotion}
-            allowTouchScroll={allowTouchScroll}
+            stageRef={stageRef}
           />
           <RedrawOnResize />
         </Canvas>
