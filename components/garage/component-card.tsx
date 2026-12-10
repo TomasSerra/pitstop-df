@@ -40,9 +40,8 @@ export function ComponentCard({
       type="button"
       onClick={onClick}
       whileHover={{ y: -2 }}
-      whileTap={{ scale: 0.98 }}
       className={cn(
-        "tile-3d group flex w-full items-center gap-3 rounded-[22px] p-3 text-left",
+        "tile-3d group flex w-full items-center gap-3 rounded-[22px] p-3 text-left motion-safe:active:scale-[0.98]",
         component.virtual && "py-2.5"
       )}
     >

@@ -54,9 +54,10 @@ function Button({
 
   const handlePointerDown = React.useCallback(
     (e: React.PointerEvent<HTMLButtonElement>) => {
-      setIsPressed(true);
-      // Reset después de que termine la animación
-      setTimeout(() => setIsPressed(false), PRESS_ANIMATION_DURATION);
+      if (e.pointerType !== "touch") {
+        setIsPressed(true);
+        setTimeout(() => setIsPressed(false), PRESS_ANIMATION_DURATION);
+      }
       onPointerDown?.(e);
     },
     [onPointerDown]

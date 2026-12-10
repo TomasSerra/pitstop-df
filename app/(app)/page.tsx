@@ -1,6 +1,6 @@
 "use client";
 
-import { Suspense, useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { Suspense, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import dynamic from "next/dynamic";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { AnimatePresence, motion } from "motion/react";
@@ -241,12 +241,23 @@ function HomeContent() {
   // scrolls over it as a sheet (see the scroll layer below).
   const sheet = !isDesktop && mode !== "home";
 
+  const garageRef = useRef<HTMLDivElement>(null);
   const panelRef = useRef<HTMLDivElement>(null);
+  const wasSheet = useRef(false);
 
-  const sheetCls = cn(
-    "glass-strong rounded-[32px]",
-    sheet && "pointer-events-auto shrink-0"
-  );
+  useLayoutEffect(() => {
+    const returningHome = wasSheet.current && !sheet;
+    wasSheet.current = sheet;
+    if (isDesktop || (!sheet && !returningHome)) return;
+    const scrollToTop = () => window.scrollTo({ top: 0, behavior: "instant" });
+    scrollToTop();
+    if (sheet) return;
+    // Browser Back can restore the old page scroll after the layout commits.
+    const frame = window.requestAnimationFrame(scrollToTop);
+    return () => window.cancelAnimationFrame(frame);
+  }, [isDesktop, sheet]);
+
+  const sheetCls = "glass-strong rounded-[32px]";
   const sheetBody = "px-4 pt-1 pb-[calc(env(safe-area-inset-bottom)+1.25rem)] sm:px-5";
 
   const header =
@@ -279,17 +290,23 @@ function HomeContent() {
       {header}
 
       <div
+        ref={garageRef}
         data-focused={mode !== "home"}
-        className="garage-layout mx-auto w-full max-w-6xl lg:grid lg:grid-cols-[minmax(0,1fr)_440px] lg:gap-8 lg:px-8"
+        className={cn(
+          "garage-layout mx-auto w-full max-w-6xl lg:grid lg:grid-cols-[minmax(0,1fr)_440px] lg:gap-8 lg:px-8",
+          sheet && "fixed inset-x-0 bottom-0 top-[var(--app-header-space)] flex touch-pan-y flex-col overflow-x-hidden overflow-y-auto overscroll-contain scrollbar-none [overflow-anchor:none]",
+        )}
       >
         {/* 3D stage */}
-        <div className="lg:self-start">
+        <div className={cn("lg:self-start", sheet && "sticky top-0 shrink-0")}>
           {/* `isolate` keeps the stage's own layers (hotspot labels, banner) inside it,
               so the panel sheet always covers them. */}
           <div className="relative isolate h-[var(--garage-stage-height)]">
             <div className="absolute inset-0">
               <CarScene
                 section={focus}
+                mobile={!isDesktop}
+                allowTouchScroll={sheet}
                 labels={labels}
                 resetKey={resetKey}
                 onViewRotatedChange={setViewRotated}
@@ -333,28 +350,14 @@ function HomeContent() {
           </div>
         </div>
 
-        {/* Panel. As a sheet it lives in a fixed scroll layer from the header down: a
-            spacer the size of the stage lets the car show, then the panel scrolls up over it
-            until it meets the header and its items keep scrolling inside. The layer ignores
-            touches so the car stays draggable; only the panel takes them (and still scrolls the layer). */}
+        {/* The focused mobile panel scrolls over the sticky stage. Both share one scroll area. */}
         <div
           ref={panelRef}
-          className={
-            sheet
-              ? // The clip rounds the layer's top edge at the panel's width: once the panel meets
-                // it, the panel keeps rounded corners and its items scroll away cleanly beneath.
-                "pointer-events-none fixed inset-x-0 bottom-0 top-[calc(env(safe-area-inset-top)+var(--app-header-h)+var(--app-header-fade))] z-10 flex flex-col overflow-y-auto overscroll-contain px-4 [clip-path:inset(0_16px_0_16px_round_32px_32px_0_0)] [overflow-anchor:none] [scrollbar-width:none]"
-              : "relative z-10 px-4 pt-4 lg:max-h-[var(--garage-stage-height)] lg:overflow-y-auto lg:overscroll-contain lg:px-0 lg:pt-0 lg:[overflow-anchor:none] lg:[scrollbar-gutter:stable]"
-          }
-        >
-          {sheet && (
-            // At least the stage's height; it grows when the panel is short, so a panel
-            // with nothing to scroll rests at the bottom of the screen and doesn't move.
-            <div
-              aria-hidden
-              className="min-h-[calc(var(--garage-stage-height)+1rem)] shrink-0 grow"
-            />
+          className={cn(
+            "relative z-10 px-4 pt-4 lg:max-h-[var(--garage-stage-height)] lg:overflow-y-auto lg:overscroll-contain lg:px-0 lg:pt-0 lg:[overflow-anchor:none] lg:[scrollbar-gutter:stable]",
+            sheet && "mt-auto shrink-0",
           )}
+        >
           {loading ? (
             <div className="grid grid-cols-3 gap-3">
               {Array.from({ length: 6 }).map((_, i) => (
@@ -376,7 +379,8 @@ function HomeContent() {
               mode="wait"
               initial={sheet}
               onExitComplete={() => {
-                if (panelRef.current) panelRef.current.scrollTop = 0;
+                const scroller = sheet ? garageRef.current : panelRef.current;
+                if (scroller) scroller.scrollTop = 0;
               }}
             >
               {mode === "component" && selectedComponent ? (

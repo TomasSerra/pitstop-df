@@ -33,6 +33,8 @@ export interface CarSceneProps {
   /** Bumping this number restores the current view's framing. */
   resetKey?: number;
   onViewRotatedChange?: (rotated: boolean) => void;
+  mobile?: boolean;
+  allowTouchScroll?: boolean;
   className?: string;
 }
 
@@ -77,7 +79,8 @@ function Rig({
   resetKey,
   onViewRotatedChange,
   reducedMotion,
-}: Pick<CarSceneProps, "section" | "resetKey" | "onViewRotatedChange"> & {
+  allowTouchScroll,
+}: Pick<CarSceneProps, "section" | "resetKey" | "onViewRotatedChange" | "allowTouchScroll"> & {
   reducedMotion: boolean;
 }) {
   const controls = useRef<CameraControls>(null);
@@ -135,6 +138,7 @@ function Rig({
       maxDistance={11}
       minPolarAngle={0.25}
       maxPolarAngle={Math.PI / 2 - 0.04}
+      polarRotateSpeed={allowTouchScroll ? 0 : 1}
       smoothTime={0.55}
       draggingSmoothTime={0.12}
       truckSpeed={0}
@@ -309,6 +313,57 @@ function Floor() {
   );
 }
 
+// Avoid both a filtered canvas texture and a shadow render target on mobile.
+const mobileFloorUniforms = {
+  blush: { value: new THREE.Color("#ffecef") },
+  edge: { value: new THREE.Color("#ffc8d0") },
+  ring: { value: new THREE.Color("#e0162b") },
+  shadow: { value: new THREE.Color("#3a0a10") },
+};
+
+function MobileFloor() {
+  return (
+    <mesh rotation={[-Math.PI / 2, 0, 0]} position={[0, 0.001, 0]} renderOrder={-1}>
+      <circleGeometry args={[3.6, 64]} />
+      <shaderMaterial
+        uniforms={mobileFloorUniforms}
+        transparent
+        depthWrite={false}
+        toneMapped={false}
+        vertexShader={`
+          varying vec2 floorUv;
+
+          void main() {
+            floorUv = uv * 2.0 - 1.0;
+            gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
+          }
+        `}
+        fragmentShader={`
+          varying vec2 floorUv;
+          uniform vec3 blush, edge, ring, shadow;
+
+          void main() {
+            float radius = length(floorUv);
+            float inner = min(radius / 0.55, 1.0);
+            float outer = clamp((radius - 0.55) / 0.25, 0.0, 1.0);
+            vec3 color = mix(mix(vec3(1.0), blush, inner), edge, outer);
+            float alpha = mix(mix(0.95, 0.75, inner), 0.35, outer);
+            alpha *= clamp((1.0 - radius) / 0.2, 0.0, 1.0);
+
+            float ringEdge = max(fwidth(radius), 0.001);
+            float ringAlpha = 0.35 * (1.0 - smoothstep(0.005, 0.005 + ringEdge, abs(radius - 0.86)));
+            float shadowAlpha = 0.38 * (1.0 - smoothstep(0.32, 1.0, length(floorUv / vec2(0.28, 0.69))));
+            vec3 composite = mix(mix(color * alpha, ring, ringAlpha), shadow, shadowAlpha);
+            alpha = 1.0 - (1.0 - alpha) * (1.0 - ringAlpha) * (1.0 - shadowAlpha);
+            gl_FragColor = vec4(composite / max(alpha, 0.0001), alpha);
+            #include <colorspace_fragment>
+          }
+        `}
+      />
+    </mesh>
+  );
+}
+
 function Loader() {
   const { progress, active } = useProgress();
   if (!active) return null;
@@ -327,6 +382,8 @@ export default function CarScene({
   labels,
   resetKey,
   onViewRotatedChange,
+  mobile = false,
+  allowTouchScroll = false,
   className,
 }: CarSceneProps) {
   const reducedMotion = usePrefersReducedMotion();
@@ -338,8 +395,12 @@ export default function CarScene({
   return (
     <div
       ref={stageRef}
-      className={cn("relative h-full w-full", className)}
-      style={{ touchAction: "pan-y" }}
+      className={cn(
+        "relative h-full w-full",
+        // CameraControls sets an inline touch-action when it connects.
+        allowTouchScroll && "touch-pan-y!",
+        className,
+      )}
     >
       <div
         className="pointer-events-none absolute"
@@ -428,21 +489,26 @@ export default function CarScene({
             <CoupeModel pose={pose} onSelect={onSelect} />
             <AnchorTracker els={anchorEls} />
           </Suspense>
-          <Floor />
-          <ContactShadows
-            position={[0, 0.005, 0]}
-            scale={7}
-            blur={2.4}
-            far={2}
-            opacity={0.55}
-            resolution={512}
-            color="#3a0a10"
-          />
+          {mobile ? <MobileFloor /> : (
+            <>
+              <Floor />
+              <ContactShadows
+                position={[0, 0.005, 0]}
+                scale={7}
+                blur={2.4}
+                far={2}
+                opacity={0.55}
+                resolution={512}
+                color="#3a0a10"
+              />
+            </>
+          )}
           <Rig
             section={section}
             resetKey={resetKey}
             onViewRotatedChange={onViewRotatedChange}
             reducedMotion={reducedMotion}
+            allowTouchScroll={allowTouchScroll}
           />
           <RedrawOnResize />
         </Canvas>

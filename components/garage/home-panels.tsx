@@ -44,8 +44,7 @@ export function SectionGrid({
             animate={{ opacity: 1, y: 0 }}
             transition={{ delay: i * 0.03 }}
             whileHover={{ y: -2 }}
-            whileTap={{ scale: 0.96 }}
-            className="tile-3d relative flex flex-col items-center gap-2 rounded-[22px] px-2 pb-3 pt-4"
+            className="tile-3d relative flex flex-col items-center gap-2 rounded-[22px] px-2 pb-3 pt-4 motion-safe:active:scale-[0.96]"
           >
             {(sum.status === "overdue" || sum.status === "critical") && (
               <StatusDot status={sum.status} className="absolute right-3 top-3" />

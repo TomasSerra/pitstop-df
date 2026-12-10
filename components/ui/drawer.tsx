@@ -60,6 +60,9 @@ function Drawer({
           onOpenChange={onOpenChange}
           modal={modal}
           {...props}
+          handleOnly
+          noBodyStyles
+          repositionInputs={false}
         >
           {children}
         </DrawerPrimitive.Root>
@@ -98,26 +101,19 @@ function DrawerContent(props: React.ComponentProps<typeof DrawerPrimitive.Conten
   return useModal() ? <ModalContent {...props} /> : <SheetContent {...props} />;
 }
 
-/** Mobile: vaul bottom sheet (unchanged). */
+function splitDrawerChildren(children: React.ReactNode) {
+  const items = React.Children.toArray(children);
+  const isFooter = (child: React.ReactNode) =>
+    React.isValidElement(child) && child.type === DrawerFooter;
+  return { footers: items.filter(isFooter), body: items.filter((child) => !isFooter(child)) };
+}
+
 function SheetContent({
   className,
   children,
   ...props
 }: React.ComponentProps<typeof DrawerPrimitive.Content>) {
-  // Separate footer from other children so it stays outside the scrollable area
-  const childArray = React.Children.toArray(children);
-  const footer = childArray.find(
-    (child): child is React.ReactElement =>
-      React.isValidElement(child) &&
-      (child.props as { "data-slot"?: string })["data-slot"] === "drawer-footer"
-  );
-  const otherChildren = childArray.filter(
-    (child) =>
-      !(
-        React.isValidElement(child) &&
-        (child.props as { "data-slot"?: string })["data-slot"] === "drawer-footer"
-      )
-  );
+  const { footers, body } = splitDrawerChildren(children);
 
   return (
     <DrawerPortal data-slot="drawer-portal">
@@ -126,22 +122,133 @@ function SheetContent({
         data-slot="drawer-content"
         onOpenAutoFocus={(e) => e.preventDefault()}
         className={cn(
-          "glass-strong glass-modal group/drawer-content fixed z-50 flex h-auto flex-col",
-          "data-[vaul-drawer-direction=bottom]:inset-x-0 data-[vaul-drawer-direction=bottom]:bottom-0 data-[vaul-drawer-direction=bottom]:mt-24 data-[vaul-drawer-direction=bottom]:max-h-[85svh] data-[vaul-drawer-direction=bottom]:rounded-t-[32px] md:mx-auto md:max-w-lg",
+          "mobile-sheet glass-strong glass-modal group/drawer-content fixed z-50 flex h-auto flex-col overflow-hidden",
+          "data-[vaul-drawer-direction=bottom]:inset-x-0 data-[vaul-drawer-direction=bottom]:bottom-[var(--sheet-keyboard-inset,0px)] data-[vaul-drawer-direction=bottom]:max-h-[var(--sheet-max-height)] data-[vaul-drawer-direction=bottom]:rounded-t-[32px] md:mx-auto md:max-w-lg",
           className
         )}
         {...props}
       >
-        {/* Handle */}
-        <div className="mx-auto mt-4 h-1.5 w-12 shrink-0 rounded-full bg-muted-foreground/30" />
-        {/* Scrollable content wrapper */}
-        <div className="flex flex-1 flex-col overflow-y-auto overflow-x-hidden overscroll-contain">
-          {otherChildren}
-        </div>
-        {/* Footer outside scroll area, always at bottom */}
-        {footer}
+        <DrawerPrimitive.Handle preventCycle className="mt-4 h-1.5! w-12! shrink-0 touch-none! bg-muted-foreground/30!" />
+        <SheetScrollArea>{body}</SheetScrollArea>
+        {footers}
       </DrawerPrimitive.Content>
     </DrawerPortal>
+  );
+}
+
+function SheetScrollArea({ children }: { children: React.ReactNode }) {
+  const scrollRef = React.useRef<HTMLDivElement>(null);
+
+  React.useLayoutEffect(() => {
+    const scroller = scrollRef.current;
+    const sheet = scroller?.parentElement;
+    const viewport = window.visualViewport;
+    if (!scroller || !sheet || !viewport) return;
+
+    let frame = 0;
+    let keyboardOpen = false;
+    function updateViewport() {
+      frame = 0;
+      if (!scroller || !sheet || !viewport) return;
+      if (window.innerHeight - viewport.height < 80) {
+        if (keyboardOpen) {
+          sheet.style.removeProperty("--sheet-visible-height");
+          sheet.style.removeProperty("--sheet-keyboard-inset");
+          sheet.style.removeProperty("--sheet-resting-height");
+          keyboardOpen = false;
+        }
+        return;
+      }
+
+      if (!keyboardOpen) {
+        sheet.style.setProperty("--sheet-resting-height", `${sheet.offsetHeight}px`);
+        keyboardOpen = true;
+      }
+      const bottom = Math.max(0, window.innerHeight - viewport.height - viewport.offsetTop);
+      sheet.style.setProperty("--sheet-visible-height", `${viewport.height}px`);
+      sheet.style.setProperty("--sheet-keyboard-inset", `${bottom}px`);
+
+      const field = document.activeElement;
+      if (restoreField || !(field instanceof HTMLElement) || !scroller.contains(field)) return;
+      const bounds = scroller.getBoundingClientRect();
+      const area = field.getBoundingClientRect();
+      if (area.bottom > bounds.bottom - 8) {
+        scroller.scrollTop += area.bottom - bounds.bottom + 8;
+      } else if (area.top < bounds.top + 8) {
+        scroller.scrollTop += area.top - bounds.top - 8;
+      }
+    }
+
+    function scheduleUpdate() {
+      if (!frame) frame = window.requestAnimationFrame(updateViewport);
+    }
+
+    // WebKit may pan the entire viewport when a tap focuses a field near the keyboard.
+    // Handle that first focus synchronously, then reveal the field in the sheet's scroller.
+    const isTouchWebKit = CSS.supports("-webkit-touch-callout", "none");
+    let start: Touch | undefined;
+    let restoreField: (() => void) | undefined;
+    function onTouchStart(event: TouchEvent) {
+      start = event.touches.length === 1 ? event.touches[0] : undefined;
+    }
+
+    function onTouchEnd(event: TouchEvent) {
+      const origin = start;
+      const touch = event.changedTouches[0];
+      const field = event.target;
+      start = undefined;
+      if (!origin || !touch || touch.identifier !== origin.identifier || event.defaultPrevented || !event.cancelable) return;
+      if (Math.hypot(touch.clientX - origin.clientX, touch.clientY - origin.clientY) > 8) return;
+      const isKeyboardField = field instanceof HTMLTextAreaElement || (
+        field instanceof HTMLInputElement &&
+        ["text", "number", "search", "url", "email", "tel", "password"].includes(field.type)
+      );
+      if (!isKeyboardField || field.disabled || field.readOnly || field === document.activeElement) return;
+
+      event.preventDefault();
+      restoreField?.();
+      const previousTranslate = field.style.translate;
+      const previousTransition = field.style.transition;
+      field.style.transition = "none";
+      field.style.translate = "0 -2000px";
+      const resetFrame = window.requestAnimationFrame(() => {
+        restoreField?.();
+        scheduleUpdate();
+      });
+      restoreField = () => {
+        window.cancelAnimationFrame(resetFrame);
+        field.style.translate = previousTranslate;
+        // Commit the return to its original position with transitions still disabled.
+        field.getBoundingClientRect();
+        field.style.transition = previousTransition;
+        restoreField = undefined;
+      };
+      field.focus({ preventScroll: true });
+    }
+
+    viewport.addEventListener("resize", scheduleUpdate);
+    viewport.addEventListener("scroll", scheduleUpdate);
+    scroller.addEventListener("focusin", scheduleUpdate);
+    if (isTouchWebKit) {
+      scroller.addEventListener("touchstart", onTouchStart, { passive: true });
+      scroller.addEventListener("touchend", onTouchEnd, { passive: false });
+    }
+    scheduleUpdate();
+    return () => {
+      viewport.removeEventListener("resize", scheduleUpdate);
+      viewport.removeEventListener("scroll", scheduleUpdate);
+      scroller.removeEventListener("focusin", scheduleUpdate);
+      scroller.removeEventListener("touchstart", onTouchStart);
+      scroller.removeEventListener("touchend", onTouchEnd);
+      window.cancelAnimationFrame(frame);
+      restoreField?.();
+    };
+  }, []);
+
+  return (
+    <div ref={scrollRef} data-slot="drawer-scroll" className="min-h-0 flex-1 touch-pan-y overflow-x-hidden overflow-y-auto overscroll-contain">
+      {children}
+    </div>
   );
 }
 
@@ -151,11 +258,7 @@ function ModalContent({
   children,
   ...props
 }: React.ComponentProps<typeof DrawerPrimitive.Content>) {
-  const childArray = React.Children.toArray(children);
-  const isFooter = (child: React.ReactNode) =>
-    React.isValidElement(child) && child.type === DrawerFooter;
-  const footer = childArray.find(isFooter);
-  const otherChildren = childArray.filter((child) => !isFooter(child));
+  const { footers, body } = splitDrawerChildren(children);
 
   return (
     <DialogPrimitive.Portal>
@@ -171,9 +274,9 @@ function ModalContent({
         {...(props as React.ComponentProps<typeof DialogPrimitive.Content>)}
       >
         <div className="flex min-h-0 flex-1 flex-col overflow-y-auto overflow-x-hidden overscroll-contain pt-2">
-          {otherChildren}
+          {body}
         </div>
-        {footer}
+        {footers}
         <DialogPrimitive.Close
           aria-label="Cerrar"
           className="absolute top-5 right-5 flex size-9 items-center justify-center rounded-full bg-muted/70 text-muted-foreground transition-colors hover:bg-muted hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
@@ -204,7 +307,7 @@ function DrawerFooter({ className, ...props }: React.ComponentProps<"div">) {
     <div
       data-slot="drawer-footer"
       className={cn(
-        "flex flex-col gap-2 px-6 pb-6 pt-2",
+        "flex shrink-0 flex-col gap-2 px-6 pb-[max(1.5rem,env(safe-area-inset-bottom))] pt-2",
         "lg:flex-row lg:items-stretch lg:justify-end lg:gap-3 lg:border-t lg:border-border/60 lg:py-4",
         className
       )}

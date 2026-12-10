@@ -29,7 +29,7 @@
   .garage-layout[data-focused] {
     --garage-stage-height: calc(
       100dvh - var(--app-header-h) - var(--app-header-fade) - 7rem - 16px -
-        env(safe-area-inset-top) - env(safe-area-inset-bottom)
+        var(--app-header-inset) - env(safe-area-inset-bottom)
     );
   }
 }
@@ -40,10 +40,11 @@
  */
 :root {
   --background: oklch(0.985 0.006 17);
-  /* Fixed app header row height (the safe-area inset is added where it's used). */
+  --app-header-inset: env(safe-area-inset-top);
   --app-header-h: 72px;
   /* How far the header fade reaches below it. Content starts after it, so nothing sits in the fade. */
   --app-header-fade: 28px;
+  --app-header-space: calc(var(--app-header-inset) + var(--app-header-h) + var(--app-header-fade));
   --foreground: oklch(0.2 0.02 20);
   --card: oklch(1 0 0);
   --card-foreground: oklch(0.2 0.02 20);
@@ -80,6 +81,32 @@
 
   --red-gradient: linear-gradient(180deg, #ff4152 0%, #e0162b 55%, #c00c1f 100%);
   --red-glow: 0 10px 24px -8px rgba(224, 22, 43, 0.55);
+}
+
+@supports (-webkit-touch-callout: none) {
+  @media (display-mode: standalone) and (pointer: coarse) {
+    :root {
+      --app-header-inset: calc(env(safe-area-inset-top) + 12px);
+    }
+  }
+}
+
+@media (pointer: coarse) {
+  body {
+    -webkit-touch-callout: none;
+    -webkit-user-select: none;
+    user-select: none;
+  }
+
+  :is(a, img, svg) {
+    -webkit-user-drag: none;
+  }
+
+  :is(input, textarea, [contenteditable]:not([contenteditable="false"])) {
+    -webkit-touch-callout: default;
+    -webkit-user-select: text;
+    user-select: text;
+  }
 }
 
 @theme inline {
@@ -151,6 +178,18 @@
 }
 
 @layer components {
+  .mobile-sheet {
+    --sheet-max-height: min(
+      85svh,
+      calc(var(--sheet-visible-height, 100svh) - max(12px, env(safe-area-inset-top))),
+      max(12rem, calc(var(--sheet-resting-height, 85svh) - var(--sheet-keyboard-inset, 0px)))
+    );
+  }
+
+  .mobile-sheet [data-slot="drawer-scroll"] :is(input, textarea) {
+    font-size: 1rem;
+  }
+
   /* Frosted surface used for cards, nav, header, sheets */
   /* Sticky header backdrop: page bg fading out, with a blur that fades with it. */
   .header-fade {
@@ -226,8 +265,7 @@
   }
 
   /*
-   * Desktop-only hover for the shared surfaces when they are clickable. Touch
-   * devices keep only the press feedback (active / whileTap).
+   * Desktop-only hover for the shared surfaces when they are clickable.
    */
   @media (hover: hover) and (pointer: fine) {
     :is(a, button).tile-3d:not(:disabled, [data-active="true"]):hover {

@@ -348,7 +348,7 @@ export function WishlistTabContent({ carId }: WishlistTabContentProps) {
           if (!open) setNewSectionName("");
         }}
       >
-        <DrawerContent className="max-lg:min-h-[40dvh]">
+        <DrawerContent className="max-lg:min-h-[min(40svh,var(--sheet-max-height))]">
           <DrawerHeader>
             <DrawerTitle>Nueva Sección</DrawerTitle>
           </DrawerHeader>
@@ -379,7 +379,7 @@ export function WishlistTabContent({ carId }: WishlistTabContentProps) {
           if (!open) setNewSectionName("");
         }}
       >
-        <DrawerContent className="max-lg:min-h-[40dvh]">
+        <DrawerContent className="max-lg:min-h-[min(40svh,var(--sheet-max-height))]">
           <DrawerHeader>
             <DrawerTitle>Editar Sección</DrawerTitle>
           </DrawerHeader>

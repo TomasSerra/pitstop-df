@@ -15,9 +15,8 @@ export function CarBanner({ car, onOpen }: { car: Car; onOpen: () => void }) {
       initial={{ opacity: 0, y: -8 }}
       animate={{ opacity: 1, y: 0 }}
       exit={{ opacity: 0, y: -8 }}
-      whileTap={{ scale: 0.98 }}
       aria-label={`Ver los datos de ${car.name}`}
-      className="glass-strong pointer-events-auto flex w-full items-center gap-3 rounded-[24px] py-2.5 pl-4 pr-3 text-left shadow-lg"
+      className="glass-strong pointer-events-auto flex w-full items-center gap-3 rounded-[24px] py-2.5 pl-4 pr-3 text-left shadow-lg motion-safe:active:scale-[0.98]"
     >
       <div className="min-w-0 flex-1">
         <p className="truncate font-bold leading-tight">{car.name}</p>
