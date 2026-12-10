@@ -72,7 +72,7 @@ function useIsDesktop() {
 
 function SheetHandle() {
   return (
-    <div className="flex justify-center pt-2.5 pb-2">
+    <div className="flex shrink-0 justify-center pt-2.5 pb-2">
       <div className="h-1.5 w-12 rounded-full bg-muted-foreground/20" />
     </div>
   );
@@ -138,12 +138,22 @@ function HomeContent() {
       const nextDepth = next.c ? 2 : next.s ? 1 : 0;
       if (nextDepth > depth) {
         pushedInApp.current += 1;
-        router.push(url, { scroll: false });
+        if (!isDesktop && depth === 0) {
+          // Disable restoration on the home entry before leaving it. Safari can
+          // restore the old position after the section's layout has committed.
+          const history = window.history;
+          const restoration = history.scrollRestoration;
+          history.scrollRestoration = "manual";
+          history.pushState(null, "", url);
+          history.scrollRestoration = restoration;
+        } else {
+          router.push(url, { scroll: false });
+        }
       } else {
         router.replace(url, { scroll: false });
       }
     },
-    [router, pathname, depth]
+    [router, pathname, depth, isDesktop]
   );
 
   // Back from the browser/OS lands on home: nothing pushed in-app remains.
@@ -243,21 +253,26 @@ function HomeContent() {
 
   const garageRef = useRef<HTMLDivElement>(null);
   const panelRef = useRef<HTMLDivElement>(null);
+  const sheetScrollRef = useRef<HTMLDivElement>(null);
   const wasSheet = useRef(false);
+  const [sheetExpanded, setSheetExpanded] = useState(false);
 
   useLayoutEffect(() => {
     const returningHome = wasSheet.current && !sheet;
     wasSheet.current = sheet;
     if (isDesktop || (!sheet && !returningHome)) return;
-    const scrollToTop = () => window.scrollTo({ top: 0, behavior: "instant" });
-    scrollToTop();
-    if (sheet) return;
-    // Browser Back can restore the old page scroll after the layout commits.
-    const frame = window.requestAnimationFrame(scrollToTop);
-    return () => window.cancelAnimationFrame(frame);
+    window.scrollTo({ top: 0, behavior: "instant" });
   }, [isDesktop, sheet]);
 
-  const sheetCls = "glass-strong rounded-[32px]";
+  useLayoutEffect(() => {
+    if (!sheet) return;
+    garageRef.current?.scrollTo({ top: 0, behavior: "instant" });
+    sheetScrollRef.current?.scrollTo({ top: 0, behavior: "instant" });
+    setSheetExpanded(false);
+  }, [sheet, focus, cParam]);
+
+  const panelAnimation = sheet ? {} : panelMotion;
+  const panelClass = sheet ? undefined : "glass-strong rounded-[32px]";
   const sheetBody = "px-4 pt-1 pb-[calc(env(safe-area-inset-bottom)+1.25rem)] sm:px-5";
 
   const header =
@@ -291,6 +306,11 @@ function HomeContent() {
 
       <div
         ref={garageRef}
+        onScroll={sheet ? (event) => {
+          const { scrollTop, scrollHeight, clientHeight } = event.currentTarget;
+          const maxScroll = scrollHeight - clientHeight;
+          setSheetExpanded(maxScroll > 0 && scrollTop >= maxScroll - 1);
+        } : undefined}
         data-focused={mode !== "home"}
         className={cn(
           "garage-layout mx-auto w-full max-w-6xl lg:grid lg:grid-cols-[minmax(0,1fr)_440px] lg:gap-8 lg:px-8",
@@ -298,7 +318,7 @@ function HomeContent() {
         )}
       >
         {/* 3D stage */}
-        <div className={cn("lg:self-start", sheet && "sticky top-0 shrink-0")}>
+        <div className={cn("lg:self-start", sheet && "sticky top-0 mb-4 shrink-0")}>
           {/* `isolate` keeps the stage's own layers (hotspot labels, banner) inside it,
               so the panel sheet always covers them. */}
           <div className="relative isolate h-[var(--garage-stage-height)]">
@@ -350,111 +370,118 @@ function HomeContent() {
           </div>
         </div>
 
-        {/* The focused mobile panel scrolls over the sticky stage. Both share one scroll area. */}
+        {/* The outer scroller raises the sheet. Its content scrolls once the sheet reaches its height limit. */}
         <div
           ref={panelRef}
+          data-slot={sheet ? "garage-sheet" : undefined}
           className={cn(
-            "relative z-10 px-4 pt-4 lg:max-h-[var(--garage-stage-height)] lg:overflow-y-auto lg:overscroll-contain lg:px-0 lg:pt-0 lg:[overflow-anchor:none] lg:[scrollbar-gutter:stable]",
-            sheet && "mt-auto shrink-0",
+            "relative z-10",
+            sheet
+              ? "glass-strong glass-modal mx-4 mt-auto flex max-h-[calc(100%-0.75rem)] shrink-0 flex-col overflow-clip rounded-[32px] backdrop-filter-none"
+              : "px-4 pt-4 lg:max-h-[var(--garage-stage-height)] lg:overflow-y-auto lg:overscroll-contain lg:px-0 lg:pt-0 lg:[overflow-anchor:none] lg:[scrollbar-gutter:stable]",
           )}
         >
-          {loading ? (
-            <div className="grid grid-cols-3 gap-3">
-              {Array.from({ length: 6 }).map((_, i) => (
-                <div key={i} className="tile-3d h-28 animate-pulse rounded-[22px]" />
-              ))}
-            </div>
-          ) : !currentCar ? (
-            <EmptyPanel className="pointer-events-auto space-y-3 text-base">
-              <p className="text-lg font-semibold text-foreground">Sumá tu primer auto</p>
-              <p>Registrá tu auto para empezar a seguir sus mantenimientos.</p>
-              <Button size="lg" className="w-full" onClick={() => setAddCarOpen(true)}>
-                <Plus /> Agregar mi auto
-              </Button>
-            </EmptyPanel>
-          ) : (
-            // Remount across panel layouts. Within a layout, reset scroll after the old panel fades.
-            <AnimatePresence
-              key={sheet ? "sheet" : "inline"}
-              mode="wait"
-              initial={sheet}
-              onExitComplete={() => {
-                const scroller = sheet ? garageRef.current : panelRef.current;
-                if (scroller) scroller.scrollTop = 0;
-              }}
-            >
-              {mode === "component" && selectedComponent ? (
-                <motion.div key={`c-${selectedComponent.id}`} {...panelMotion} className={sheetCls}>
-                  {sheet && <SheetHandle />}
-                  <div className={sheet ? "px-5 pt-1 pb-[calc(env(safe-area-inset-bottom)+1.25rem)]" : "p-5"}>
-                    <ComponentDetail
-                      car={currentCar}
-                      component={selectedComponent}
-                      services={services}
-                      onDeleted={goBack}
+          {sheet && <SheetHandle />}
+          <div
+            ref={sheetScrollRef}
+            className={cn(
+              sheet && "min-h-0 flex-auto scrollbar-none [overflow-anchor:none]",
+              sheet && (sheetExpanded ? "overflow-x-hidden overflow-y-auto" : "overflow-clip"),
+            )}
+          >
+            {loading ? (
+              <div className="grid grid-cols-3 gap-3">
+                {Array.from({ length: 6 }).map((_, i) => (
+                  <div key={i} className="tile-3d h-28 animate-pulse rounded-[22px]" />
+                ))}
+              </div>
+            ) : !currentCar ? (
+              <EmptyPanel className="pointer-events-auto space-y-3 text-base">
+                <p className="text-lg font-semibold text-foreground">Sumá tu primer auto</p>
+                <p>Registrá tu auto para empezar a seguir sus mantenimientos.</p>
+                <Button size="lg" className="w-full" onClick={() => setAddCarOpen(true)}>
+                  <Plus /> Agregar mi auto
+                </Button>
+              </EmptyPanel>
+            ) : (
+              // Remount across panel layouts. Within a layout, reset scroll after the old panel fades.
+              <AnimatePresence
+                key={sheet ? "sheet" : "inline"}
+                mode="wait"
+                onExitComplete={() => {
+                  if (!sheet && panelRef.current) panelRef.current.scrollTop = 0;
+                }}
+              >
+                {mode === "component" && selectedComponent ? (
+                  <motion.div key={`c-${selectedComponent.id}`} {...panelAnimation} className={panelClass}>
+                    <div className={sheet ? "px-5 pt-1 pb-[calc(env(safe-area-inset-bottom)+1.25rem)]" : "p-5"}>
+                      <ComponentDetail
+                        car={currentCar}
+                        component={selectedComponent}
+                        services={services}
+                        onDeleted={goBack}
+                      />
+                    </div>
+                  </motion.div>
+                ) : mode === "documents" ? (
+                  <motion.div key="documents" {...panelAnimation} className={panelClass}>
+                    <div className={sheet ? sheetBody : "p-4 sm:p-5"}>
+                      <DocumentsPanel car={currentCar} documents={documents} />
+                    </div>
+                  </motion.div>
+                ) : mode === "section" && section ? (
+                  <motion.div key={`s-${section}`} {...panelAnimation} className={panelClass}>
+                    <div className={cn("space-y-4", sheet ? sheetBody : "p-4 sm:p-5")}>
+                      <div className="flex items-center gap-3">
+                        <PartIcon iconKey={SECTIONS[section].icon} size="md" />
+                        <div className="min-w-0">
+                          <h2 className="text-lg font-bold leading-tight">Piezas de {SECTIONS[section].label.toLowerCase()}</h2>
+                          <p className="text-sm text-muted-foreground">{SECTIONS[section].description}</p>
+                        </div>
+                      </div>
+                      <Button size="lg" className="w-full" onClick={() => setServiceOpen(true)}>
+                        <Plus /> Registrar cambio
+                      </Button>
+                      {registeredParts.length > 0 && (
+                        <div className="space-y-2">
+                          <h3 className="px-1 text-sm font-semibold text-muted-foreground">Tus piezas</h3>
+                          <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-1">
+                            {registeredParts.map((c) => (
+                              <ComponentCard key={c.id} component={c} onClick={() => go({ s: section, c: c.id })} />
+                            ))}
+                          </div>
+                        </div>
+                      )}
+                      {pendingParts.length > 0 && (
+                        <div className="space-y-2">
+                          <h3 className="px-1 text-sm font-semibold text-muted-foreground">
+                            {registeredParts.length ? "Sin registrar" : `Piezas de ${SECTIONS[section].label.toLowerCase()}`}
+                          </h3>
+                          <div className="grid gap-2 sm:grid-cols-2 lg:grid-cols-1">
+                            {pendingParts.map((c) => (
+                              <ComponentCard key={c.id} component={c} onClick={() => go({ s: section, c: c.id })} />
+                            ))}
+                          </div>
+                        </div>
+                      )}
+                    </div>
+                  </motion.div>
+                ) : (
+                  <motion.div key="home" {...panelMotion} className="space-y-4">
+                    {showReview && <ReviewMigrationCard unassigned={unassigned} />}
+                    <SectionGrid summaries={summaries} active={focus} onSelect={(id) => go({ s: id })} />
+                    <NextServiceCard
+                      component={nextOverall}
+                      onOpen={() => nextOverall && go({ s: nextOverall.section, c: nextOverall.id })}
                     />
-                  </div>
-                </motion.div>
-              ) : mode === "documents" ? (
-                <motion.div key="documents" {...panelMotion} className={sheetCls}>
-                  {sheet && <SheetHandle />}
-                  <div className={sheet ? sheetBody : "p-4 sm:p-5"}>
-                    <DocumentsPanel car={currentCar} documents={documents} />
-                  </div>
-                </motion.div>
-              ) : mode === "section" && section ? (
-                <motion.div key={`s-${section}`} {...panelMotion} className={sheetCls}>
-                  {sheet && <SheetHandle />}
-                  <div className={cn("space-y-4", sheet ? sheetBody : "p-4 sm:p-5")}>
-                  <div className="flex items-center gap-3">
-                    <PartIcon iconKey={SECTIONS[section].icon} size="md" />
-                    <div className="min-w-0">
-                      <h2 className="text-lg font-bold leading-tight">Piezas de {SECTIONS[section].label.toLowerCase()}</h2>
-                      <p className="text-sm text-muted-foreground">{SECTIONS[section].description}</p>
-                    </div>
-                  </div>
-                  <Button size="lg" className="w-full" onClick={() => setServiceOpen(true)}>
-                    <Plus /> Registrar cambio
-                  </Button>
-                  {registeredParts.length > 0 && (
-                    <div className="space-y-2">
-                      <h3 className="px-1 text-sm font-semibold text-muted-foreground">Tus piezas</h3>
-                      <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-1">
-                        {registeredParts.map((c) => (
-                          <ComponentCard key={c.id} component={c} onClick={() => go({ s: section, c: c.id })} />
-                        ))}
-                      </div>
-                    </div>
-                  )}
-                  {pendingParts.length > 0 && (
-                    <div className="space-y-2">
-                      <h3 className="px-1 text-sm font-semibold text-muted-foreground">
-                        {registeredParts.length ? "Sin registrar" : `Piezas de ${SECTIONS[section].label.toLowerCase()}`}
-                      </h3>
-                      <div className="grid gap-2 sm:grid-cols-2 lg:grid-cols-1">
-                        {pendingParts.map((c) => (
-                          <ComponentCard key={c.id} component={c} onClick={() => go({ s: section, c: c.id })} />
-                        ))}
-                      </div>
-                    </div>
-                  )}
-                  </div>
-                </motion.div>
-              ) : (
-                <motion.div key="home" {...panelMotion} className="space-y-4">
-                  {showReview && <ReviewMigrationCard unassigned={unassigned} />}
-                  <SectionGrid summaries={summaries} active={focus} onSelect={(id) => go({ s: id })} />
-                  <NextServiceCard
-                    component={nextOverall}
-                    onOpen={() => nextOverall && go({ s: nextOverall.section, c: nextOverall.id })}
-                  />
-                  {components.length === 0 && (
-                    <EmptyPanel>Elegí una parte del auto y registrá el último cambio de cada pieza para empezar.</EmptyPanel>
-                  )}
-                </motion.div>
-              )}
-            </AnimatePresence>
-          )}
+                    {components.length === 0 && (
+                      <EmptyPanel>Elegí una parte del auto y registrá el último cambio de cada pieza para empezar.</EmptyPanel>
+                    )}
+                  </motion.div>
+                )}
+              </AnimatePresence>
+            )}
+          </div>
         </div>
       </div>
 

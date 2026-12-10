@@ -177,6 +177,11 @@
   }
 }
 
+/* Keep the images in the scrolling sheet out of WebKit's filter layers. */
+[data-slot="garage-sheet"] [data-slot="part-icon"] {
+  filter: none;
+}
+
 @layer components {
   .mobile-sheet {
     --sheet-max-height: min(

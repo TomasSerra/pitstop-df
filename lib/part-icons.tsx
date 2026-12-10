@@ -175,6 +175,7 @@ export function PartIcon({
     return (
       // eslint-disable-next-line @next/next/no-img-element
       <img
+        data-slot="part-icon"
         src={def.src}
         alt=""
         aria-hidden

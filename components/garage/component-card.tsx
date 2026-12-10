@@ -1,7 +1,6 @@
 "use client";
 
 import { ChevronRight } from "lucide-react";
-import { motion } from "motion/react";
 import type { ComponentWithStatus } from "@/lib/hooks/use-garage";
 import { PartIcon, iconKeyFor } from "@/lib/part-icons";
 import { SECTIONS } from "@/lib/sections";
@@ -35,17 +34,15 @@ export function ComponentCard({
   const fallbackIcon = component.section ? SECTIONS[component.section].icon : "generic";
 
   return (
-    <motion.button
-      layout
+    <button
       type="button"
       onClick={onClick}
-      whileHover={{ y: -2 }}
       className={cn(
-        "tile-3d group flex w-full items-center gap-3 rounded-[22px] p-3 text-left motion-safe:active:scale-[0.98]",
+        "tile-3d group flex w-full items-center gap-3 rounded-[22px] p-3 text-left motion-safe:active:scale-[0.98] lg:motion-safe:hover:-translate-y-0.5",
         component.virtual && "py-2.5"
       )}
     >
-      <div className={cn("relative", component.virtual && "opacity-60 grayscale-[35%]")}>
+      <div className={cn("relative shrink-0", component.virtual && "opacity-60 lg:grayscale-[35%]")}>
         <PartIcon
           iconKey={iconKeyFor(component.name, component.icon, fallbackIcon)}
           size={component.virtual ? "sm" : "md"}
@@ -70,6 +67,6 @@ export function ComponentCard({
         )}
       </div>
       <ChevronRight className="size-5 shrink-0 text-primary transition-transform group-hover:translate-x-0.5" />
-    </motion.button>
+    </button>
   );
 }
