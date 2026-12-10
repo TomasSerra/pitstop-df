@@ -59,10 +59,13 @@ export function GarageSheet({
           data-slot="garage-sheet"
           className="glass-strong glass-modal pointer-events-auto relative mt-auto flow-root rounded-t-[32px] backdrop-filter-none"
         >
-          <div ref={handleRef} className="garage-sheet-touch-target glass-modal sticky top-0 z-10 flex justify-center rounded-t-[32px] pt-2.5 pb-2">
+          {/* The shared sheet background keeps the sticky handle from leaving a seam. */}
+          <div ref={handleRef} className="garage-sheet-touch-target sticky top-0 z-10 flex justify-center rounded-t-[32px] pt-2.5 pb-2">
             <div className="h-1.5 w-12 rounded-full bg-muted-foreground/20" />
           </div>
-          <div ref={bodyRef} className="garage-sheet-touch-target scroll-top-fade relative">{children}</div>
+          <div ref={bodyRef} className="garage-sheet-touch-target scroll-top-fade relative [--scroll-top-fade-size:2rem]">
+            {children}
+          </div>
         </div>
       </div>
     </motion.div>

@@ -9,7 +9,10 @@ export function setScrollTopFade(element: HTMLElement, distance: number, start =
   }
 
   element.style.setProperty("--scroll-top-fade-start", `${start}px`);
-  element.style.setProperty("--scroll-top-fade-end", `calc(${start}px + min(${distance}px, 1.25rem))`);
+  element.style.setProperty(
+    "--scroll-top-fade-end",
+    `calc(${start}px + min(${distance}px, var(--scroll-top-fade-size, 1.25rem)))`,
+  );
 }
 
 export function updateScrollTopFade(event: UIEvent<HTMLDivElement>) {
