@@ -15,7 +15,6 @@ import type { ChassisColor } from "@/lib/chassis-colors";
 import type { HomeSectionId } from "@/lib/sections";
 import type { ComponentStatus } from "@/lib/utils/component-status";
 import { homeSectionIdsOf, homeSectionsOf, type VehicleTypeId } from "@/lib/vehicle-types";
-import { CarStageLoading } from "./car-stage-loading";
 import { VehicleModel } from "./vehicle-model";
 import { VEHICLE_MODELS } from "./vehicle-models";
 import { getZone, overviewFor, poseFor } from "./zones";
@@ -33,6 +32,7 @@ export interface CarSceneProps {
   /** Bumping this number restores the current view's framing. */
   resetKey?: number;
   onViewRotatedChange?: (rotated: boolean) => void;
+  onReady: () => void;
   mobile?: boolean;
   chassisColor?: ChassisColor;
   bodyType: CarBodyType;
@@ -196,24 +196,6 @@ function Rig({
       truckSpeed={0}
     />
   );
-}
-
-/** A model that fails to load (network, missing file) leaves the stage empty instead of breaking the page. */
-class ModelErrorBoundary extends React.Component<
-  { onError: () => void; children: React.ReactNode },
-  { failed: boolean }
-> {
-  state = { failed: false };
-  static getDerivedStateFromError() {
-    return { failed: true };
-  }
-  componentDidCatch(error: unknown) {
-    console.error("[car3d] model failed to load", error);
-    this.props.onError();
-  }
-  render() {
-    return this.state.failed ? null : this.props.children;
-  }
 }
 
 function RedrawOnResize() {
@@ -455,6 +437,7 @@ export default function CarScene({
   labels,
   resetKey,
   onViewRotatedChange,
+  onReady,
   mobile = false,
   chassisColor,
   bodyType,
@@ -462,12 +445,6 @@ export default function CarScene({
 }: CarSceneProps) {
   const reducedMotion = usePrefersReducedMotion();
   const pose = useMemo(() => poseFor(section, bodyType), [section, bodyType]);
-  // The loading overlay shows again while a newly picked model downloads.
-  const [readyModel, setReadyModel] = useState<CarBodyType | null>(null);
-  const modelReady = readyModel === bodyType;
-  const handleModelReady = useCallback(() => setReadyModel(bodyType), [bodyType]);
-  const [failedModel, setFailedModel] = useState<CarBodyType | null>(null);
-  const handleModelError = useCallback(() => setFailedModel(bodyType), [bodyType]);
   const anchorEls: AnchorEls = useRef({});
   // Pointer input comes from the stage only, not from the bleed around it.
   const stageRef = useRef<HTMLDivElement>(null!);
@@ -481,13 +458,6 @@ export default function CarScene({
         className,
       )}
     >
-      {failedModel === bodyType ? (
-        <div className="absolute inset-0 z-10 flex items-center justify-center p-6 text-center text-sm text-muted-foreground">
-          No se pudo cargar el vehículo en 3D. Elegí una sección abajo.
-        </div>
-      ) : (
-        !modelReady && <CarStageLoading />
-      )}
       <div
         className="pointer-events-none absolute"
         style={{
@@ -571,22 +541,18 @@ export default function CarScene({
               scale={4}
             />
           </Environment>
-          <ModelErrorBoundary key={bodyType} onError={handleModelError}>
-            <Suspense fallback={null}>
-              <VehicleModel
-                key={bodyType}
-                bodyType={bodyType}
-                pose={pose}
-                onSelect={onSelect}
-                chassisColor={chassisColor}
-                onReady={handleModelReady}
-              />
-              <AnchorTracker els={anchorEls} bodyType={bodyType} section={section} />
-            </Suspense>
-          </ModelErrorBoundary>
-          {mobile ? <MobileFloor /> : (
-            <>
-              <Floor />
+          <Suspense fallback={null}>
+            <VehicleModel
+              key={bodyType}
+              bodyType={bodyType}
+              pose={pose}
+              onSelect={onSelect}
+              chassisColor={chassisColor}
+              onReady={onReady}
+            />
+            <AnchorTracker els={anchorEls} bodyType={bodyType} section={section} />
+            {mobile ? <MobileFloor /> : <Floor />}
+            {!mobile && (
               <ContactShadows
                 position={[0, 0.005, 0]}
                 scale={7}
@@ -596,8 +562,8 @@ export default function CarScene({
                 resolution={512}
                 color="#3a0a10"
               />
-            </>
-          )}
+            )}
+          </Suspense>
           <Rig
             section={section}
             bodyType={bodyType}

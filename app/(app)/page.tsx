@@ -1,6 +1,7 @@
 "use client";
 
 import { Suspense, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
+import { preload } from "react-dom";
 import dynamic from "next/dynamic";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { AnimatePresence, motion } from "motion/react";
@@ -23,7 +24,7 @@ import {
   type SectionSummary,
 } from "@/components/garage/home-panels";
 import type { SectionLabel } from "@/components/car3d/car-scene";
-import { CarStageLoading } from "@/components/car3d/car-stage-loading";
+import { CarStageBoundary, CarStageLoading } from "@/components/car3d/car-stage-loading";
 import { useAuth } from "@/lib/firebase/auth-context";
 import { useCar } from "@/lib/hooks/use-car";
 import { useDocuments } from "@/lib/hooks/use-documents";
@@ -44,12 +45,10 @@ import {
 import { worstStatus } from "@/lib/utils/component-status";
 import { formatAgo, formatExpiry } from "@/lib/utils/format";
 import { cn } from "@/lib/utils";
-import { getCarBodyType } from "@/lib/car-body-types";
+import { getCarBodyType, getVehicleModelUrl, type CarBodyType } from "@/lib/car-body-types";
 
-const CarScene = dynamic(() => import("@/components/car3d/car-scene"), {
-  ssr: false,
-  loading: CarStageLoading,
-});
+const loadCarScene = () => import("@/components/car3d/car-scene");
+const CarScene = dynamic(loadCarScene, { ssr: false });
 
 const panelMotion = {
   initial: { opacity: 0, y: 24 },
@@ -241,6 +240,26 @@ function HomeContent() {
 
   const vehicleLoading = authLoading || carLoading;
   const showVehicle = !vehicleLoading && (!carError || !!currentCar);
+  const bodyType = showVehicle ? getCarBodyType(currentCar?.body_type, vehicleType).id : null;
+  const [scene, setScene] = useState<{ bodyType: CarBodyType | null; ready: boolean }>({ bodyType, ready: false });
+  if (scene.bodyType !== bodyType) setScene({ bodyType, ready: false });
+  const modelReady = scene.bodyType === bodyType && scene.ready;
+  const handleModelReady = useCallback(() => {
+    setScene((current) => (current.bodyType === bodyType ? { bodyType, ready: true } : current));
+  }, [bodyType]);
+
+  useEffect(() => {
+    if (!authLoading && carLoading) {
+      // The dynamic component handles any import error when the stage is rendered.
+      void loadCarScene().catch(() => {});
+    }
+  }, [authLoading, carLoading]);
+
+  if (bodyType && !modelReady) {
+    // Match Three.js FileLoader's fetch so it can reuse the in-flight request.
+    preload(getVehicleModelUrl(bodyType), { as: "fetch", crossOrigin: "anonymous" });
+  }
+
   const loading = vehicleLoading || (currentCar && (isLoading || documentsLoading));
   const mode: "home" | "section" | "documents" | "component" = selectedComponent
     ? "component"
@@ -404,7 +423,7 @@ function HomeContent() {
     );
 
   return (
-    <div className={cn("overflow-x-clip", !sheet && "pb-safe-nav")}>
+    <div className={cn("overflow-x-clip lg:h-dvh lg:overflow-clip lg:pb-0", !sheet && "pb-safe-nav")}>
       {header}
 
       <div className="garage-layout mx-auto w-full max-w-6xl lg:grid lg:grid-cols-[minmax(0,1fr)_440px] lg:gap-8 lg:px-8">
@@ -427,48 +446,50 @@ function HomeContent() {
               </AnimatePresence>
             </div>
             <div className="relative h-[var(--garage-stage-height)]">
-              <div className="absolute inset-0">
-                {vehicleLoading ? (
-                  <CarStageLoading />
-                ) : showVehicle && (
-                  <CarScene
-                    section={focus}
-                    mobile={!isDesktop}
-                    chassisColor={currentCar?.chassis_color}
-                    bodyType={getCarBodyType(currentCar?.body_type, vehicleType).id}
-                    labels={labels}
-                    resetKey={resetKey}
-                    onViewRotatedChange={setViewRotated}
-                    onSelect={(id) => go({ s: id })}
-                  />
+              <CarStageBoundary bodyType={bodyType}>
+                {bodyType && (
+                  <div inert={!modelReady} className={cn("absolute inset-0", !modelReady && "opacity-0")}>
+                    <CarScene
+                      section={focus}
+                      mobile={!isDesktop}
+                      chassisColor={currentCar?.chassis_color}
+                      bodyType={bodyType}
+                      labels={labels}
+                      resetKey={resetKey}
+                      onViewRotatedChange={setViewRotated}
+                      onSelect={(id) => go({ s: id })}
+                      onReady={handleModelReady}
+                    />
+                  </div>
                 )}
-              </div>
-              <div className="pointer-events-none absolute inset-x-0 bottom-2 z-20 flex justify-center">
-                <AnimatePresence mode="wait">
-                  {!showVehicle ? null : mode === "home" && !viewRotated ? (
-                    <motion.div key="hint" {...panelMotion} className="glass-strong flex items-center gap-2 rounded-full px-4 py-2 text-sm font-medium">
-                      <Pointer aria-hidden="true" className="size-4 text-primary" /> Tocá una parte {ofTheVehicle(vehicleType)}
-                    </motion.div>
-                  ) : (
-                    <motion.button
-                      key="reset"
-                      {...panelMotion}
-                      type="button"
-                      onClick={() => {
-                        setResetKey((k) => k + 1);
-                        if (mode === "section" || mode === "documents") goBack();
-                      }}
-                      className="glass-strong pointer-events-auto flex items-center gap-2 rounded-full px-4 py-2 text-sm font-semibold text-primary"
-                    >
-                      {mode === "home" ? (
-                        <><Focus aria-hidden="true" className="size-4" /> Volver a encuadrar</>
-                      ) : (
-                        <><RotateCcw aria-hidden="true" className="size-4" /> 360°</>
-                      )}
-                    </motion.button>
-                  )}
-                </AnimatePresence>
-              </div>
+                {(vehicleLoading || (bodyType && !modelReady)) && <CarStageLoading />}
+                <div inert={!modelReady} className={cn("pointer-events-none absolute inset-x-0 bottom-2 z-20 flex justify-center", !modelReady && "invisible")}>
+                  <AnimatePresence mode="wait">
+                    {modelReady && (mode === "home" && !viewRotated ? (
+                      <motion.div key="hint" {...panelMotion} className="glass-strong flex items-center gap-2 rounded-full px-4 py-2 text-sm font-medium">
+                        <Pointer aria-hidden="true" className="size-4 text-primary" /> Tocá una parte {ofTheVehicle(vehicleType)}
+                      </motion.div>
+                    ) : (
+                      <motion.button
+                        key="reset"
+                        {...panelMotion}
+                        type="button"
+                        onClick={() => {
+                          setResetKey((k) => k + 1);
+                          if (mode === "section" || mode === "documents") goBack();
+                        }}
+                        className="glass-strong pointer-events-auto flex items-center gap-2 rounded-full px-4 py-2 text-sm font-semibold text-primary"
+                      >
+                        {mode === "home" ? (
+                          <><Focus aria-hidden="true" className="size-4" /> Volver a encuadrar</>
+                        ) : (
+                          <><RotateCcw aria-hidden="true" className="size-4" /> 360°</>
+                        )}
+                      </motion.button>
+                    ))}
+                  </AnimatePresence>
+                </div>
+              </CarStageBoundary>
             </div>
           </div>
         </div>
@@ -478,7 +499,9 @@ function HomeContent() {
             ref={panelRef}
             onScroll={updateScrollTopFade}
             className={cn(
-              "relative z-10 px-4 pt-4 lg:max-h-[var(--garage-stage-height)] lg:overflow-y-auto lg:overscroll-contain lg:px-0 lg:pt-0 lg:[overflow-anchor:none] lg:[scrollbar-gutter:stable]",
+              "relative z-10 px-4 pt-4 lg:h-[calc(100dvh-var(--app-header-space)-env(safe-area-inset-bottom))] lg:overflow-y-auto lg:overscroll-contain lg:[overflow-anchor:none] lg:[scrollbar-gutter:stable]",
+              // Give panel shadows room inside the scrollport while keeping the cards aligned to the grid.
+              "lg:-mx-8 lg:px-8 lg:pt-0 lg:pb-8",
               isDesktop && mode !== "home" && "scroll-top-fade",
             )}
           >
@@ -515,7 +538,16 @@ function HomeContent() {
 
 export default function HomePage() {
   return (
-    <Suspense fallback={null}>
+    <Suspense fallback={
+      <>
+        <AppHeader />
+        <div className="garage-layout mx-auto w-full max-w-6xl lg:grid lg:grid-cols-[minmax(0,1fr)_440px] lg:gap-8 lg:px-8">
+          <div className="relative h-[var(--garage-stage-height)]">
+            <CarStageLoading />
+          </div>
+        </div>
+      </>
+    }>
       <HomeContent />
     </Suspense>
   );

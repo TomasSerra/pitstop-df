@@ -65,6 +65,10 @@ export const CAR_BODY_TYPES = [
 export type CarBodyTypeDef = (typeof CAR_BODY_TYPES)[number];
 export type CarBodyType = CarBodyTypeDef["id"];
 
+export function getVehicleModelUrl(bodyType: CarBodyType): string {
+  return `/models/${bodyType.replaceAll("_", "-")}.glb`;
+}
+
 export function bodyTypesOf(type: VehicleTypeId): CarBodyTypeDef[] {
   return CAR_BODY_TYPES.filter((t) => t.vehicleType === type);
 }

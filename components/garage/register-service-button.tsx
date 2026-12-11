@@ -41,12 +41,12 @@ export function RegisterServiceButton({ variant = "mobile" }: { variant?: "mobil
         className={cn(
           "btn-red flex items-center justify-center transition active:scale-95 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary disabled:opacity-50",
           desktop
-            ? "h-11 gap-2 whitespace-nowrap rounded-xl px-4 text-sm font-semibold"
+            ? "size-11 gap-2 whitespace-nowrap rounded-xl text-sm font-semibold xl:w-auto xl:px-4"
             : "size-12 rounded-full",
         )}
       >
         <Plus aria-hidden="true" className={desktop ? "size-5" : "size-7"} strokeWidth={2.5} />
-        {desktop && <span>Registrar mantenimiento</span>}
+        {desktop && <span className="hidden xl:inline">Registrar mantenimiento</span>}
       </button>
       {currentCar && (
         <ServiceFormDrawer

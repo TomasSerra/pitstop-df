@@ -4,7 +4,7 @@ import { Car, Heart, History, Settings } from "lucide-react";
 import Link from "next/link";
 import { usePathname, useSearchParams } from "next/navigation";
 import { useEffect, useRef } from "react";
-import { motion } from "motion/react";
+import { motion, useReducedMotion } from "motion/react";
 import { RegisterServiceButton } from "@/components/garage/register-service-button";
 import { Motorbike } from "@/components/icons/motorbike";
 import { useVehicleType } from "@/lib/hooks/use-car";
@@ -74,6 +74,8 @@ export function BottomNav() {
   const [home, history, wishlist, settings] = useNavItems();
   const navItems = [home, history, null, wishlist, settings];
   const pathname = usePathname();
+  const activeIndex = navItems.findIndex((item) => item && isActiveHref(pathname, item.href));
+  const reduceMotion = useReducedMotion();
   const params = useSearchParams();
   const navRef = useRef<HTMLElement>(null);
   // On the home, a focused section/component gets the whole screen: the nav slides away.
@@ -138,39 +140,42 @@ export function BottomNav() {
       className="fixed inset-x-0 lg:hidden bottom-[var(--mobile-nav-bottom)] z-40 mx-auto w-[calc(100%-32px)] max-w-md touch-none px-2 py-1.5"
     >
       <div aria-hidden="true" className="bottom-nav-surface glass-strong pointer-events-none absolute inset-0 rounded-[28px]" />
-      <ul className="relative grid grid-cols-5 items-stretch">
-        {navItems.map((item) => {
-          if (!item) return <RegisterNavItem key="register" />;
-          const isActive = isActiveHref(pathname, item.href);
-          const Icon = item.icon;
-          return (
-            <li key={item.href} className="min-w-0">
-              <Link
-                href={item.href}
-                aria-current={isActive ? "page" : undefined}
-                aria-label={item.label}
-                className={cn(
-                  "relative flex flex-col items-center justify-center gap-0.5 rounded-[22px] py-2 text-xs font-medium transition-colors active:scale-95",
-                  isActive ? "text-primary" : "text-muted-foreground hover:bg-white/50 hover:text-foreground"
-                )}
-              >
-                {isActive && (
-                  <motion.span
-                    layoutId="nav-active"
-                    className="absolute inset-0 rounded-[22px] bg-gradient-to-b from-white to-accent/70 shadow-[inset_0_1px_0_#fff,0_6px_14px_-8px_rgba(224,22,43,0.45)]"
-                    transition={{ type: "spring", stiffness: 420, damping: 34 }}
-                  />
-                )}
-                <Icon className="relative size-6" strokeWidth={isActive ? 2.4 : 2} />
-                <span className="relative">{item.mobileLabel ?? item.label}</span>
-                {isActive && (
-                  <span className="absolute -bottom-0.5 h-1 w-8 rounded-full bg-primary" />
-                )}
-              </Link>
-            </li>
-          );
-        })}
-      </ul>
+      <div className="relative">
+        <motion.span
+          aria-hidden="true"
+          hidden={activeIndex < 0}
+          initial={false}
+          animate={activeIndex >= 0 ? { x: `${activeIndex * 100}%` } : undefined}
+          transition={reduceMotion ? { duration: 0 } : { type: "spring", stiffness: 420, damping: 34 }}
+          className="pointer-events-none absolute inset-y-0 left-0 w-1/5 rounded-[22px] bg-gradient-to-b from-white to-accent/70 shadow-[inset_0_1px_0_#fff,0_6px_14px_-8px_rgba(224,22,43,0.45)]"
+        />
+        <ul className="relative z-10 grid grid-cols-5 items-stretch">
+          {navItems.map((item, index) => {
+            if (!item) return <RegisterNavItem key="register" />;
+            const isActive = index === activeIndex;
+            const Icon = item.icon;
+            return (
+              <li key={item.href} className="min-w-0">
+                <Link
+                  href={item.href}
+                  aria-current={isActive ? "page" : undefined}
+                  aria-label={item.label}
+                  className={cn(
+                    "relative flex flex-col items-center justify-center gap-0.5 rounded-[22px] py-2 text-xs font-medium transition-colors active:scale-95",
+                    isActive ? "text-primary" : "text-muted-foreground hover:bg-white/50 hover:text-foreground"
+                  )}
+                >
+                  <Icon className="size-6" strokeWidth={isActive ? 2.4 : 2} />
+                  <span>{item.mobileLabel ?? item.label}</span>
+                  {isActive && (
+                    <span className="absolute -bottom-0.5 h-1 w-8 rounded-full bg-primary" />
+                  )}
+                </Link>
+              </li>
+            );
+          })}
+        </ul>
+      </div>
     </motion.nav>
   );
 }

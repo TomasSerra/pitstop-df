@@ -1,5 +1,5 @@
 import * as THREE from "three";
-import type { CarBodyType } from "@/lib/car-body-types";
+import { getVehicleModelUrl, type CarBodyType } from "@/lib/car-body-types";
 import type { HomeSectionId } from "@/lib/sections";
 import type { RigSpec } from "./rig-car";
 import type { MotoRigSpec } from "./rig-moto";
@@ -57,7 +57,7 @@ const MOTO_PARTS = {
 export const VEHICLE_MODELS: Record<CarBodyType, VehicleModelConfig> = {
   audi_a4: {
     vehicleType: "car",
-    url: "/models/audi-a4.glb",
+    url: getVehicleModelUrl("audi_a4"),
     rig: {
       bonnet: { match: /^(hood|grill-hood|hood-grill)_\d+$/, pivot: { y: "max", z: "min" } },
       boot: { match: /^trunk(-lid)?_\d+$/, pivot: { y: "max", z: "max" } },
@@ -104,7 +104,7 @@ export const VEHICLE_MODELS: Record<CarBodyType, VehicleModelConfig> = {
   },
   porsche_911: {
     vehicleType: "car",
-    url: "/models/porsche-911.glb",
+    url: getVehicleModelUrl("porsche_911"),
     rig: {
       doors: [
         { side: "L", match: /^Left_door$/, pivot: { x: "max", z: "max" } },
@@ -148,7 +148,7 @@ export const VEHICLE_MODELS: Record<CarBodyType, VehicleModelConfig> = {
   },
   honda_twister_300: {
     vehicleType: "motorcycle",
-    url: "/models/honda-twister-300.glb",
+    url: getVehicleModelUrl("honda_twister_300"),
     rig: { ...MOTO_PARTS, rake: THREE.MathUtils.degToRad(25) },
     battery: { position: [0, 1.3, -0.28] },
     // The seat hinges at its back, so the battery only shows from the side/front.
@@ -159,7 +159,7 @@ export const VEHICLE_MODELS: Record<CarBodyType, VehicleModelConfig> = {
   },
   yamaha_r1: {
     vehicleType: "motorcycle",
-    url: "/models/yamaha-r1.glb",
+    url: getVehicleModelUrl("yamaha_r1"),
     rig: { ...MOTO_PARTS, rake: THREE.MathUtils.degToRad(24) },
     battery: { position: [0, 1.24, -0.5] },
     zones: {},

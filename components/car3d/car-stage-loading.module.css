@@ -1,0 +1,16 @@
+.indicator {
+  animation: loading 1.4s ease-in-out infinite alternate;
+}
+
+@keyframes loading {
+  to {
+    transform: translateX(200%);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .indicator {
+    animation: none;
+    transform: translateX(100%);
+  }
+}

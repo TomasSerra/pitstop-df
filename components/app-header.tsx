@@ -87,7 +87,7 @@ export function CarSwitcher() {
       <DropdownMenuTrigger asChild>
         <button
           type="button"
-          className="glass-strong flex h-11 max-w-[9rem] items-center gap-1 rounded-full px-4 text-sm font-semibold active:scale-95"
+          className="glass-strong flex h-11 min-w-0 max-w-[9rem] items-center gap-1 rounded-full px-4 text-sm font-semibold active:scale-95"
         >
           <span className="truncate">{currentCar.name}</span>
           <ChevronDown className="size-4 shrink-0 text-muted-foreground" />
@@ -133,18 +133,18 @@ export function AppHeader({
   return (
     <>
       <div aria-hidden className="h-[var(--app-header-space)] shrink-0" />
-      <header className="fixed inset-x-0 top-0 z-30 flex h-[calc(var(--app-header-inset)+var(--app-header-h))] items-center gap-3 px-4 pt-[var(--app-header-inset)] lg:gap-5 lg:px-8">
+      <header className="fixed inset-x-0 top-0 z-30 flex h-[calc(var(--app-header-inset)+var(--app-header-h))] items-center gap-3 px-4 pt-[var(--app-header-inset)] lg:grid lg:grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)] lg:gap-5 lg:px-8">
         {/* Fades from the page background into transparent so content scrolling under it is cut softly. */}
         <div
           aria-hidden
           className="header-fade pointer-events-none absolute inset-x-0 top-0 -bottom-[var(--app-header-fade)] -z-10"
         />
-        {onBack && (
-          <RoundButton onClick={onBack} label="Volver">
-            <ChevronLeft className="size-6" />
-          </RoundButton>
-        )}
         <div className="flex min-w-0 flex-1 items-center gap-3">
+          {onBack && (
+            <RoundButton onClick={onBack} label="Volver">
+              <ChevronLeft className="size-6" />
+            </RoundButton>
+          )}
           {title ? (
             <>
               {leading}
@@ -163,10 +163,12 @@ export function AppHeader({
             <Logo tagline={false} />
           )}
         </div>
-        <HeaderNav className="hidden shrink-0 lg:block" />
-        <CarSwitcher />
-        <div className="hidden shrink-0 lg:block">
-          <RegisterServiceButton variant="desktop" />
+        <HeaderNav className="hidden lg:block" />
+        <div className="contents lg:flex lg:min-w-0 lg:items-center lg:justify-end lg:gap-5">
+          <CarSwitcher />
+          <div className="hidden shrink-0 lg:block">
+            <RegisterServiceButton variant="desktop" />
+          </div>
         </div>
       </header>
     </>

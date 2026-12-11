@@ -81,11 +81,6 @@ export default function HistorialPage() {
   return (
     <div className="pb-safe-nav">
       <AppHeader
-        leading={
-          <span className="badge-3d flex size-11 items-center justify-center rounded-[16px] text-white">
-            <History className="size-5" />
-          </span>
-        }
         title="Historial"
         subtitle={
           currentCar
