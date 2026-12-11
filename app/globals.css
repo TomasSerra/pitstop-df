@@ -12,7 +12,7 @@
 @media (width >= 64rem) {
   .garage-layout {
     --garage-stage-height: calc(
-      100dvh - var(--app-header-h) - var(--app-header-fade) - 7rem - 16px -
+      100dvh - var(--app-header-h) - var(--app-header-fade) - 2rem -
         var(--app-header-inset) - env(safe-area-inset-bottom)
     );
   }
@@ -366,6 +366,12 @@
   }
   .pb-safe-nav {
     padding-bottom: calc(env(safe-area-inset-bottom) + 7rem);
+  }
+  /* Desktop has no bottom nav: the navigation lives in the header. */
+  @media (width >= 64rem) {
+    .pb-safe-nav {
+      padding-bottom: calc(env(safe-area-inset-bottom) + 2rem);
+    }
   }
 }
 

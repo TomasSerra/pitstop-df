@@ -7,11 +7,52 @@ import { useEffect, useRef } from "react";
 import { motion } from "motion/react";
 import { cn } from "@/lib/utils";
 
-const navItems = [
+export const navItems = [
   { href: "/", icon: Car, label: "Mi auto" },
   { href: "/historial", icon: History, label: "Historial" },
   { href: "/configuracion", icon: Settings, label: "Configuración" },
 ];
+
+function isActiveHref(pathname: string, href: string) {
+  return href === "/" ? pathname === "/" : pathname.startsWith(href);
+}
+
+/** Desktop navigation, shown in the header instead of the bottom bar. */
+export function HeaderNav({ className }: { className?: string }) {
+  const pathname = usePathname();
+  return (
+    <nav aria-label="Navegación principal" className={cn("glass-strong rounded-full p-1", className)}>
+      <ul className="flex items-center gap-1">
+        {navItems.map((item) => {
+          const isActive = isActiveHref(pathname, item.href);
+          const Icon = item.icon;
+          return (
+            <li key={item.href}>
+              <Link
+                href={item.href}
+                aria-current={isActive ? "page" : undefined}
+                className={cn(
+                  "relative flex h-9 items-center gap-2 rounded-full px-4 text-sm font-medium transition-colors active:scale-95",
+                  isActive ? "text-primary" : "text-muted-foreground hover:bg-white/50 hover:text-foreground"
+                )}
+              >
+                {isActive && (
+                  <motion.span
+                    layoutId="header-nav-active"
+                    className="absolute inset-0 rounded-full bg-gradient-to-b from-white to-accent/70 shadow-[inset_0_1px_0_#fff,0_6px_14px_-8px_rgba(224,22,43,0.45)]"
+                    transition={{ type: "spring", stiffness: 420, damping: 34 }}
+                  />
+                )}
+                <Icon className="relative size-[18px]" strokeWidth={isActive ? 2.4 : 2} />
+                <span className="relative">{item.label}</span>
+              </Link>
+            </li>
+          );
+        })}
+      </ul>
+    </nav>
+  );
+}
 
 export function BottomNav() {
   const pathname = usePathname();
@@ -76,11 +117,11 @@ export function BottomNav() {
       initial={false}
       animate={hidden ? { y: "calc(100% + 40px)", opacity: 0 } : { y: 0, opacity: 1 }}
       transition={{ type: "spring", stiffness: 380, damping: 36 }}
-      className="glass-strong fixed inset-x-0 bottom-[calc(env(safe-area-inset-bottom)+12px)] z-40 mx-auto w-[calc(100%-32px)] max-w-md touch-none rounded-[28px] px-2 py-1.5"
+      className="glass-strong fixed inset-x-0 lg:hidden bottom-[calc(env(safe-area-inset-bottom)+12px)] z-40 mx-auto w-[calc(100%-32px)] max-w-md touch-none rounded-[28px] px-2 py-1.5"
     >
       <ul className="flex items-stretch justify-between">
         {navItems.map((item) => {
-          const isActive = item.href === "/" ? pathname === "/" : pathname.startsWith(item.href);
+          const isActive = isActiveHref(pathname, item.href);
           const Icon = item.icon;
           return (
             <li key={item.href} className="flex-1">

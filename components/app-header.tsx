@@ -10,6 +10,7 @@ import {
   DropdownMenuItem,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
+import { HeaderNav } from "@/components/bottom-nav";
 import { RegisterServiceButton } from "@/components/garage/register-service-button";
 import { useCar } from "@/lib/hooks/use-car";
 import { cn } from "@/lib/utils";
@@ -165,6 +166,7 @@ export function AppHeader({
             <Logo tagline={false} />
           )}
         </div>
+        <HeaderNav className="hidden shrink-0 lg:block" />
         <CarSwitcher />
         {showAction && <RegisterServiceButton />}
       </header>
