@@ -122,21 +122,18 @@ export function AppHeader({
   subtitle,
   leading,
   onBack,
-  showAction = true,
 }: {
   title?: ReactNode;
   subtitle?: ReactNode;
   leading?: ReactNode;
   onBack?: () => void;
-  /** Shows the "Registrar mantenimiento" action. */
-  showAction?: boolean;
 }) {
   // Fixed (not sticky): sticky follows the rubber-band overscroll at the top/bottom
   // edges, fixed stays pinned to the viewport. The spacer reserves its height plus the fade, so content starts clear of it.
   return (
     <>
       <div aria-hidden className="h-[var(--app-header-space)] shrink-0" />
-      <header className="fixed inset-x-0 top-0 z-30 flex h-[calc(var(--app-header-inset)+var(--app-header-h))] items-center gap-3 px-4 pt-[var(--app-header-inset)] lg:px-8">
+      <header className="fixed inset-x-0 top-0 z-30 flex h-[calc(var(--app-header-inset)+var(--app-header-h))] items-center gap-3 px-4 pt-[var(--app-header-inset)] lg:gap-5 lg:px-8">
         {/* Fades from the page background into transparent so content scrolling under it is cut softly. */}
         <div
           aria-hidden
@@ -168,7 +165,9 @@ export function AppHeader({
         </div>
         <HeaderNav className="hidden shrink-0 lg:block" />
         <CarSwitcher />
-        {showAction && <RegisterServiceButton />}
+        <div className="hidden shrink-0 lg:block">
+          <RegisterServiceButton variant="desktop" />
+        </div>
       </header>
     </>
   );

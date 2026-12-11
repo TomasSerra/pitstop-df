@@ -26,6 +26,7 @@
   --background: oklch(0.985 0.006 17);
   --app-header-inset: env(safe-area-inset-top);
   --app-header-h: 72px;
+  --mobile-nav-bottom: calc(env(safe-area-inset-bottom, 0px) + 12px);
   /* How far the header fade reaches below it. Content starts after it, so nothing sits in the fade. */
   --app-header-fade: 28px;
   --app-header-space: calc(var(--app-header-inset) + var(--app-header-h) + var(--app-header-fade));
@@ -67,10 +68,17 @@
   --red-glow: 0 10px 24px -8px rgba(224, 22, 43, 0.55);
 }
 
+@media (display-mode: standalone) {
+  html {
+    overscroll-behavior-x: none;
+  }
+}
+
 @supports (-webkit-touch-callout: none) {
   @media (display-mode: standalone) and (pointer: coarse) {
     :root {
       --app-header-inset: calc(env(safe-area-inset-top) + 12px);
+      --mobile-nav-bottom: max(12px, env(safe-area-inset-bottom, 0px));
     }
   }
 }
@@ -173,6 +181,18 @@
   }
 }
 
+@media (width < 64rem) {
+  /* Draw the glow outside the image's compositing bounds on mobile. */
+  .part-icon-artwork::before {
+    content: "";
+    position: absolute;
+    inset: 24% -24% -24%;
+    z-index: -1;
+    pointer-events: none;
+    background: radial-gradient(ellipse, rgba(190, 20, 40, 0.19), transparent 70%);
+  }
+}
+
 /* Keep the images in the scrolling sheet out of WebKit's filter layers. */
 [data-slot="garage-sheet"] [data-slot="part-icon"] {
   filter: none;
@@ -255,6 +275,15 @@
     border: 1px solid var(--glass-border);
     box-shadow: var(--glass-shadow), var(--glass-highlight);
   }
+  /* Mask only the backdrop so the button and its focus ring stay visible. */
+  .bottom-nav-surface {
+    --notch-side: calc(50% - 47px);
+    mask:
+      linear-gradient(#000 0 0) left / var(--notch-side) 100% no-repeat,
+      url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 96 72' preserveAspectRatio='none'%3E%3Cpath d='M0 0H9C15 0 17 4 18 13C20 31 32 44 48 44S76 31 78 13C79 4 81 0 87 0H96V72H0Z'/%3E%3C/svg%3E") center / 96px 100% no-repeat,
+      linear-gradient(#000 0 0) right / var(--notch-side) 100% no-repeat;
+  }
+
   /* Drawers & modals: nearly opaque so the background doesn't distract */
   .glass-modal {
     background: var(--glass-bg-modal);
@@ -365,7 +394,7 @@
     display: none;
   }
   .pb-safe-nav {
-    padding-bottom: calc(env(safe-area-inset-bottom) + 7rem);
+    padding-bottom: calc(var(--mobile-nav-bottom) + 6.25rem);
   }
   /* Desktop has no bottom nav: the navigation lives in the header. */
   @media (width >= 64rem) {

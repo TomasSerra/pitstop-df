@@ -216,12 +216,11 @@ export function WishlistTabContent({ carId }: WishlistTabContentProps) {
 
   return (
     <>
-      <div className="flex items-center justify-between mb-2 pr-4">
-        <h2 className="text-xl font-semibold">Wishlist</h2>
-        {selectedSection && (
+      {selectedSection && (
+        <div className="mb-2 flex justify-end pr-4">
           <DropdownMenu>
             <DropdownMenuTrigger asChild>
-              <Button variant="ghost" size="icon" className="h-8 w-8">
+              <Button variant="ghost" size="icon" className="h-8 w-8" aria-label="Opciones de la sección">
                 <MoreVertical className="h-4 w-4" />
               </Button>
             </DropdownMenuTrigger>
@@ -244,8 +243,8 @@ export function WishlistTabContent({ carId }: WishlistTabContentProps) {
               </DropdownMenuItem>
             </DropdownMenuContent>
           </DropdownMenu>
-        )}
-      </div>
+        </div>
+      )}
 
       {isLoading ? (
         <LoadingSkeletonCards count={1} height="h-20" />

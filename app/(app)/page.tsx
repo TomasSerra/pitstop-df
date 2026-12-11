@@ -413,58 +413,62 @@ function HomeContent() {
           ref={stageRef}
           className={cn("lg:self-start", sheet && "fixed inset-x-0 top-[var(--app-header-space)]")}
         >
-          {/* `isolate` keeps the stage's own layers (hotspot labels, banner) inside it,
-              so the panel sheet always covers them. */}
-          <div className="relative isolate h-[var(--garage-stage-height)]">
-            <div className="absolute inset-0">
-              {vehicleLoading ? (
-                <CarStageLoading />
-              ) : showVehicle && (
-                <CarScene
-                  section={focus}
-                  mobile={!isDesktop}
-                  chassisColor={currentCar?.chassis_color}
-                  bodyType={getCarBodyType(currentCar?.body_type, vehicleType).id}
-                  labels={labels}
-                  resetKey={resetKey}
-                  onViewRotatedChange={setViewRotated}
-                  onSelect={(id) => go({ s: id })}
-                />
+          <div className="relative isolate">
+            <div
+              className={cn(
+                "pointer-events-none inset-x-0 top-0 z-20 mx-auto max-w-md px-4 lg:max-w-lg",
+                vehicleType === "motorcycle" && mode === "home" ? "relative lg:absolute" : "absolute",
               )}
-            </div>
-            {/* Car summary over the stage; tap to see and edit every field. */}
-            <div className="pointer-events-none absolute inset-x-0 top-0 z-20 mx-auto max-w-md px-4 lg:max-w-lg">
+            >
               <AnimatePresence>
                 {showVehicle && mode === "home" && currentCar && (
                   <CarBanner key="car-banner" car={currentCar} onOpen={() => setCarDetailOpen(true)} />
                 )}
               </AnimatePresence>
             </div>
-            <div className="pointer-events-none absolute inset-x-0 bottom-2 z-20 flex justify-center">
-              <AnimatePresence mode="wait">
-                {!showVehicle ? null : mode === "home" && !viewRotated ? (
-                  <motion.div key="hint" {...panelMotion} className="glass-strong flex items-center gap-2 rounded-full px-4 py-2 text-sm font-medium">
-                    <Pointer aria-hidden="true" className="size-4 text-primary" /> Tocá una parte {ofTheVehicle(vehicleType)}
-                  </motion.div>
-                ) : (
-                  <motion.button
-                    key="reset"
-                    {...panelMotion}
-                    type="button"
-                    onClick={() => {
-                      setResetKey((k) => k + 1);
-                      if (mode === "section" || mode === "documents") goBack();
-                    }}
-                    className="glass-strong pointer-events-auto flex items-center gap-2 rounded-full px-4 py-2 text-sm font-semibold text-primary"
-                  >
-                    {mode === "home" ? (
-                      <><Focus aria-hidden="true" className="size-4" /> Volver a encuadrar</>
-                    ) : (
-                      <><RotateCcw aria-hidden="true" className="size-4" /> 360°</>
-                    )}
-                  </motion.button>
+            <div className="relative h-[var(--garage-stage-height)]">
+              <div className="absolute inset-0">
+                {vehicleLoading ? (
+                  <CarStageLoading />
+                ) : showVehicle && (
+                  <CarScene
+                    section={focus}
+                    mobile={!isDesktop}
+                    chassisColor={currentCar?.chassis_color}
+                    bodyType={getCarBodyType(currentCar?.body_type, vehicleType).id}
+                    labels={labels}
+                    resetKey={resetKey}
+                    onViewRotatedChange={setViewRotated}
+                    onSelect={(id) => go({ s: id })}
+                  />
                 )}
-              </AnimatePresence>
+              </div>
+              <div className="pointer-events-none absolute inset-x-0 bottom-2 z-20 flex justify-center">
+                <AnimatePresence mode="wait">
+                  {!showVehicle ? null : mode === "home" && !viewRotated ? (
+                    <motion.div key="hint" {...panelMotion} className="glass-strong flex items-center gap-2 rounded-full px-4 py-2 text-sm font-medium">
+                      <Pointer aria-hidden="true" className="size-4 text-primary" /> Tocá una parte {ofTheVehicle(vehicleType)}
+                    </motion.div>
+                  ) : (
+                    <motion.button
+                      key="reset"
+                      {...panelMotion}
+                      type="button"
+                      onClick={() => {
+                        setResetKey((k) => k + 1);
+                        if (mode === "section" || mode === "documents") goBack();
+                      }}
+                      className="glass-strong pointer-events-auto flex items-center gap-2 rounded-full px-4 py-2 text-sm font-semibold text-primary"
+                    >
+                      {mode === "home" ? (
+                        <><Focus aria-hidden="true" className="size-4" /> Volver a encuadrar</>
+                      ) : (
+                        <><RotateCcw aria-hidden="true" className="size-4" /> 360°</>
+                      )}
+                    </motion.button>
+                  )}
+                </AnimatePresence>
+              </div>
             </div>
           </div>
         </div>

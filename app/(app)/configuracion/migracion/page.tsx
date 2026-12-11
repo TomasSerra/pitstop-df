@@ -75,7 +75,7 @@ export default function MigracionPage() {
   };
 
   return (
-    <div className="pb-[calc(env(safe-area-inset-bottom)+11rem)]">
+    <div className="pb-[calc(var(--mobile-nav-bottom)+10.25rem)]">
       <AppHeader
         onBack={() => router.push("/configuracion")}
         title="Organizar componentes"
@@ -176,7 +176,7 @@ export default function MigracionPage() {
       </div>
 
       {currentCar && (
-        <div className="fixed inset-x-0 bottom-[calc(env(safe-area-inset-bottom)+6.5rem)] z-40 px-4">
+        <div className="fixed inset-x-0 bottom-[calc(var(--mobile-nav-bottom)+5.75rem)] z-40 px-4">
           <div className="mx-auto max-w-md">
             <Button size="lg" className="w-full shadow-xl" onClick={finish} disabled={isSaving || !!savingId}>
               {isSaving

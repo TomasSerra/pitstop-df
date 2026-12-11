@@ -7,10 +7,27 @@ const pressable = 'button, a[href], summary, [role="button"], [role="tab"], [rol
 
 export function TouchInteractions() {
   useEffect(() => {
+    const standalone = window.matchMedia("(display-mode: standalone)");
+    const standaloneNavigator = navigator as Navigator & { standalone?: boolean };
     const coarsePointer = window.matchMedia("(pointer: coarse)");
     const reducedMotion = window.matchMedia("(prefers-reduced-motion: reduce)");
     const animations = new WeakMap<HTMLElement, Animation>();
     let press: { id: number; x: number; y: number; animation: Animation } | undefined;
+
+    function onTouchStart(event: TouchEvent) {
+      // WebKit starts history navigation on the initial touch at the edge.
+      if (event.cancelable && event.touches.length === 1 && event.touches[0].clientX < 16) {
+        event.preventDefault();
+      }
+    }
+
+    function syncEdgeGesture() {
+      if (standalone.matches || standaloneNavigator.standalone) {
+        document.addEventListener("touchstart", onTouchStart, { capture: true, passive: false });
+      } else {
+        document.removeEventListener("touchstart", onTouchStart, true);
+      }
+    }
 
     function onContextMenu(event: MouseEvent) {
       const pointerType = "pointerType" in event ? event.pointerType : undefined;
@@ -51,12 +68,16 @@ export function TouchInteractions() {
       press = undefined;
     }
 
+    syncEdgeGesture();
+    standalone.addEventListener("change", syncEdgeGesture);
     document.addEventListener("contextmenu", onContextMenu);
     document.addEventListener("pointerdown", onPointerDown, { capture: true, passive: true });
     document.addEventListener("pointermove", onPointerMove, { capture: true, passive: true });
     document.addEventListener("pointerup", onPointerEnd, true);
     document.addEventListener("pointercancel", onPointerEnd, true);
     return () => {
+      standalone.removeEventListener("change", syncEdgeGesture);
+      document.removeEventListener("touchstart", onTouchStart, true);
       document.removeEventListener("contextmenu", onContextMenu);
       document.removeEventListener("pointerdown", onPointerDown, true);
       document.removeEventListener("pointermove", onPointerMove, true);

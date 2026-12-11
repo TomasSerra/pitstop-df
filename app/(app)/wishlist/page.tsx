@@ -1,18 +1,15 @@
 "use client";
 
-import { useRouter } from "next/navigation";
 import { AppHeader } from "@/components/app-header";
 import { WishlistTabContent } from "@/components/wishlist-tab-content";
 import { useCar } from "@/lib/hooks/use-car";
 
 export default function WishlistPage() {
-  const router = useRouter();
   const { currentCar, isLoading } = useCar();
 
   return (
     <div className="pb-safe-nav">
       <AppHeader
-        onBack={() => router.push("/configuracion")}
         title="Wishlist"
         subtitle={currentCar ? `Para ${currentCar.name}` : undefined}
       />

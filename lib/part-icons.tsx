@@ -336,19 +336,21 @@ export function PartIcon({
   const { src } = def;
   if (src && src !== failedSrc) {
     return (
-      // eslint-disable-next-line @next/next/no-img-element
-      <img
-        data-slot="part-icon"
-        src={src}
-        alt=""
-        aria-hidden
-        draggable={false}
-        decoding="async"
-        width={320}
-        height={320}
-        onError={() => setFailedSrc(src)}
-        className={cn(s.img, "shrink-0 object-contain drop-shadow-[0_8px_10px_rgba(190,20,40,0.25)]", className)}
-      />
+      <span className={cn("part-icon-artwork relative isolate block shrink-0 overflow-visible", s.img, className)}>
+        {/* eslint-disable-next-line @next/next/no-img-element */}
+        <img
+          data-slot="part-icon"
+          src={src}
+          alt=""
+          aria-hidden
+          draggable={false}
+          decoding="async"
+          width={320}
+          height={320}
+          onError={() => setFailedSrc(src)}
+          className="size-full object-contain lg:drop-shadow-[0_8px_10px_rgba(190,20,40,0.25)]"
+        />
+      </span>
     );
   }
   const Icon = def.lucide;

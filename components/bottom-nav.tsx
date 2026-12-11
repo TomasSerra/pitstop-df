@@ -1,10 +1,11 @@
 "use client";
 
-import { Car, History, Settings } from "lucide-react";
+import { Car, Heart, History, Settings } from "lucide-react";
 import Link from "next/link";
 import { usePathname, useSearchParams } from "next/navigation";
 import { useEffect, useRef } from "react";
 import { motion } from "motion/react";
+import { RegisterServiceButton } from "@/components/garage/register-service-button";
 import { Motorbike } from "@/components/icons/motorbike";
 import { useVehicleType } from "@/lib/hooks/use-car";
 import { myVehicle } from "@/lib/vehicle-types";
@@ -16,8 +17,19 @@ function useNavItems() {
   return [
     { href: "/", icon: vehicleType === "motorcycle" ? Motorbike : Car, label: myVehicle(vehicleType) },
     { href: "/historial", icon: History, label: "Historial" },
-    { href: "/configuracion", icon: Settings, label: "Configuración" },
+    { href: "/wishlist", icon: Heart, label: "Wishlist" },
+    { href: "/configuracion", icon: Settings, label: "Configuración", mobileLabel: "Ajustes" },
   ];
+}
+
+function RegisterNavItem() {
+  return (
+    <li className="relative self-stretch">
+      <div className="absolute top-2 left-1/2 -translate-x-1/2 -translate-y-1/2">
+        <RegisterServiceButton />
+      </div>
+    </li>
+  );
 }
 
 function isActiveHref(pathname: string, href: string) {
@@ -29,8 +41,8 @@ export function HeaderNav({ className }: { className?: string }) {
   const pathname = usePathname();
   const navItems = useNavItems();
   return (
-    <nav aria-label="Navegación principal" className={cn("glass-strong rounded-full p-1", className)}>
-      <ul className="flex items-center gap-1">
+    <nav aria-label="Navegación principal" className={className}>
+      <ul className="flex items-center gap-4 xl:gap-7">
         {navItems.map((item) => {
           const isActive = isActiveHref(pathname, item.href);
           const Icon = item.icon;
@@ -40,19 +52,15 @@ export function HeaderNav({ className }: { className?: string }) {
                 href={item.href}
                 aria-current={isActive ? "page" : undefined}
                 className={cn(
-                  "relative flex h-9 items-center gap-2 rounded-full px-4 text-sm font-medium transition-colors active:scale-95",
-                  isActive ? "text-primary" : "text-muted-foreground hover:bg-white/50 hover:text-foreground"
+                  "relative flex h-11 items-center gap-1.5 whitespace-nowrap rounded-sm text-sm font-semibold transition-colors focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-primary",
+                  isActive ? "text-primary" : "text-muted-foreground hover:text-foreground",
                 )}
               >
+                <Icon aria-hidden="true" className="size-4 shrink-0" strokeWidth={isActive ? 2.4 : 2} />
+                {item.label}
                 {isActive && (
-                  <motion.span
-                    layoutId="header-nav-active"
-                    className="absolute inset-0 rounded-full bg-gradient-to-b from-white to-accent/70 shadow-[inset_0_1px_0_#fff,0_6px_14px_-8px_rgba(224,22,43,0.45)]"
-                    transition={{ type: "spring", stiffness: 420, damping: 34 }}
-                  />
+                  <span aria-hidden="true" className="absolute inset-x-0 bottom-0 h-0.5 rounded-full bg-primary" />
                 )}
-                <Icon className="relative size-[18px]" strokeWidth={isActive ? 2.4 : 2} />
-                <span className="relative">{item.label}</span>
               </Link>
             </li>
           );
@@ -63,7 +71,8 @@ export function HeaderNav({ className }: { className?: string }) {
 }
 
 export function BottomNav() {
-  const navItems = useNavItems();
+  const [home, history, wishlist, settings] = useNavItems();
+  const navItems = [home, history, null, wishlist, settings];
   const pathname = usePathname();
   const params = useSearchParams();
   const navRef = useRef<HTMLElement>(null);
@@ -77,7 +86,7 @@ export function BottomNav() {
 
     function start(event: TouchEvent) {
       const link = event.target instanceof Element ? event.target.closest<HTMLAnchorElement>("a[href]") : null;
-      tap = event.touches.length === 1 && link ? { origin: event.touches[0], link } : undefined;
+      tap = !event.defaultPrevented && event.touches.length === 1 && link ? { origin: event.touches[0], link } : undefined;
     }
 
     function moved(touch: Touch) {
@@ -126,17 +135,20 @@ export function BottomNav() {
       initial={false}
       animate={hidden ? { y: "calc(100% + 40px)", opacity: 0 } : { y: 0, opacity: 1 }}
       transition={{ type: "spring", stiffness: 380, damping: 36 }}
-      className="glass-strong fixed inset-x-0 lg:hidden bottom-[calc(env(safe-area-inset-bottom)+12px)] z-40 mx-auto w-[calc(100%-32px)] max-w-md touch-none rounded-[28px] px-2 py-1.5"
+      className="fixed inset-x-0 lg:hidden bottom-[var(--mobile-nav-bottom)] z-40 mx-auto w-[calc(100%-32px)] max-w-md touch-none px-2 py-1.5"
     >
-      <ul className="flex items-stretch justify-between">
+      <div aria-hidden="true" className="bottom-nav-surface glass-strong pointer-events-none absolute inset-0 rounded-[28px]" />
+      <ul className="relative grid grid-cols-5 items-stretch">
         {navItems.map((item) => {
+          if (!item) return <RegisterNavItem key="register" />;
           const isActive = isActiveHref(pathname, item.href);
           const Icon = item.icon;
           return (
-            <li key={item.href} className="flex-1">
+            <li key={item.href} className="min-w-0">
               <Link
                 href={item.href}
                 aria-current={isActive ? "page" : undefined}
+                aria-label={item.label}
                 className={cn(
                   "relative flex flex-col items-center justify-center gap-0.5 rounded-[22px] py-2 text-xs font-medium transition-colors active:scale-95",
                   isActive ? "text-primary" : "text-muted-foreground hover:bg-white/50 hover:text-foreground"
@@ -150,7 +162,7 @@ export function BottomNav() {
                   />
                 )}
                 <Icon className="relative size-6" strokeWidth={isActive ? 2.4 : 2} />
-                <span className="relative">{item.label}</span>
+                <span className="relative">{item.mobileLabel ?? item.label}</span>
                 {isActive && (
                   <span className="absolute -bottom-0.5 h-1 w-8 rounded-full bg-primary" />
                 )}

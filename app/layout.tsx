@@ -53,6 +53,8 @@ export default function RootLayout({
             {children}
             <Toaster
               position="top-center"
+              offset={{ top: "calc(var(--app-header-inset) + 12px)" }}
+              mobileOffset={{ top: "calc(var(--app-header-inset) + 12px)" }}
               richColors
               toastOptions={{ className: "glass-strong !rounded-2xl" }}
             />

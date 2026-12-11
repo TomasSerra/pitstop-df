@@ -9,7 +9,6 @@ import {
   Bell,
   Check,
   ChevronRight,
-  Heart,
   Info,
   ListChecks,
   LogOut,
@@ -20,6 +19,16 @@ import {
 import { AppHeader } from "@/components/app-header";
 import { CarFormDrawer } from "@/components/garage/car-form-drawer";
 import { Button } from "@/components/ui/button";
+import {
+  Drawer,
+  DrawerBody,
+  DrawerClose,
+  DrawerContent,
+  DrawerFooter,
+  DrawerHeader,
+  DrawerTitle,
+  DrawerTrigger,
+} from "@/components/ui/drawer";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { auth } from "@/lib/firebase/config";
@@ -80,7 +89,6 @@ export default function ConfiguracionPage() {
               }
               badge={unassigned || undefined}
             />
-            <RowLink href="/configuracion/wishlist" icon={Heart} title="Wishlist" subtitle="Repuestos y accesorios que querés comprar" />
           </Group>
         )}
 
@@ -295,11 +303,24 @@ const LICENSE_URLS: Record<(typeof CAR_BODY_TYPES)[number]["credit"]["license"],
 
 function Credits() {
   return (
-    <section className="space-y-2">
-      <SectionTitle>Créditos</SectionTitle>
-      <div className="glass flex gap-3 rounded-[24px] p-4 text-sm text-muted-foreground">
-        <RowIcon icon={Info} />
-        <div className="space-y-1.5">
+    <Drawer>
+      <Group>
+        <DrawerTrigger asChild>
+          <button
+            type="button"
+            className="flex w-full items-center gap-3 px-4 py-3 text-left font-semibold transition-colors hover:bg-white/50 active:bg-white/70"
+          >
+            <RowIcon icon={Info} />
+            <span className="flex-1">Créditos</span>
+            <ChevronRight aria-hidden="true" className="size-4 text-muted-foreground" />
+          </button>
+        </DrawerTrigger>
+      </Group>
+      <DrawerContent aria-describedby={undefined}>
+        <DrawerHeader>
+          <DrawerTitle>Créditos</DrawerTitle>
+        </DrawerHeader>
+        <DrawerBody className="space-y-3 text-sm text-muted-foreground">
           {CAR_BODY_TYPES.map(({ id, credit }) => (
             <p key={id}>
               Modelo 3D:{" "}
@@ -321,8 +342,13 @@ function Credits() {
             e ilustraciones personalizadas de Pitstop DF.
           </p>
           <p>Íconos de interfaz: Lucide.</p>
-        </div>
-      </div>
-    </section>
+        </DrawerBody>
+        <DrawerFooter className="lg:hidden">
+          <DrawerClose asChild>
+            <Button variant="outline">Cerrar</Button>
+          </DrawerClose>
+        </DrawerFooter>
+      </DrawerContent>
+    </Drawer>
   );
 }

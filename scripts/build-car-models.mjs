@@ -134,6 +134,7 @@ const MODELS = {
       { match: /^Main_Decals_-_Plastics$/, spec: { name: "paint_livery_plastic", keepTextures: true } },
       { match: /^Main_Decals_-_Aluminum$/, spec: { name: "paint_livery_metal", keepTextures: true } },
       { match: /^Windshield$/, spec: { name: "glass" } },
+      { match: /^Rims$/, spec: { name: "Rims", color: [0.022, 0.022, 0.022], metalness: 0.45, roughness: 0.36 } },
     ],
     liveryMasks: [{ match: /^paint_livery/, hue: [0.55, 0.86], minSat: 0.3, refValue: 0.5 }],
     parts: [

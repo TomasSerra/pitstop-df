@@ -5,7 +5,7 @@ import { ChevronRight, Gauge } from "lucide-react";
 import type { Car } from "@/lib/types";
 import { formatNumber } from "@/lib/utils/format";
 
-/** Compact summary of the current car shown over the 3D stage; tapping it opens the full car data. */
+/** Compact summary of the current car shown alongside the 3D stage; tapping it opens the full car data. */
 export function CarBanner({ car, onOpen }: { car: Car; onOpen: () => void }) {
   const detail = [car.brand, car.model, car.year].filter(Boolean).join(" · ");
   return (
