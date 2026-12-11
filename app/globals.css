@@ -184,6 +184,9 @@
 html:has([data-auth-shell]),
 html:has([data-auth-shell]) body {
   background-color: #fde3e6;
+  /* No rubber-band bounce (iOS) or overscroll stretch (Android) when the page
+     fits; a page that overflows (registro, keyboard open) still scrolls. */
+  overscroll-behavior: none;
 }
 
 @supports (height: 100dvh) {

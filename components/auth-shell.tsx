@@ -17,7 +17,6 @@ export function AuthShell({ children }: { children: ReactNode }) {
         className="pointer-events-none fixed -inset-y-24 inset-x-0 -z-10 overflow-hidden"
         style={{ "--auth-edge": AUTH_EDGE_COLOR } as CSSProperties}
       >
-        <div className="absolute -left-32 top-0 size-[28rem] rounded-full bg-[radial-gradient(circle,rgba(255,65,82,0.35),transparent_65%)] blur-2xl" />
         <div className="absolute -right-24 -bottom-16 size-[30rem] rounded-full bg-[radial-gradient(circle,rgba(224,22,43,0.28),transparent_65%)] blur-2xl" />
         <div className="absolute inset-x-0 top-0 h-[12rem] bg-[linear-gradient(to_bottom,var(--auth-edge)_6rem,transparent)]" />
         <div className="absolute inset-x-0 bottom-0 h-[12rem] bg-[linear-gradient(to_top,var(--auth-edge)_6rem,transparent)]" />
