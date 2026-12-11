@@ -33,8 +33,10 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     if (loading) return; // Wait for auth to initialize
 
     const isAuthPage = pathname.startsWith("/login") || pathname.startsWith("/register");
+    // Dev-only tools (app/dev/*) work signed out.
+    const isDevPage = process.env.NODE_ENV !== "production" && pathname.startsWith("/dev/");
 
-    if (!user && !isAuthPage) {
+    if (!user && !isAuthPage && !isDevPage) {
       router.push("/login");
     } else if (user && isAuthPage) {
       router.push("/");

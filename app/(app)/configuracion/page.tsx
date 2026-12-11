@@ -18,6 +18,7 @@ import {
 } from "lucide-react";
 import { AppHeader } from "@/components/app-header";
 import { CarFormDrawer } from "@/components/garage/car-form-drawer";
+import { VehicleStepperDialog } from "@/components/garage/vehicle-stepper";
 import { Button } from "@/components/ui/button";
 import {
   Drawer,
@@ -50,6 +51,7 @@ export default function ConfiguracionPage() {
   const { components } = useGarage(currentCar, settings);
 
   const [carDrawer, setCarDrawer] = useState<{ open: boolean; car: Car | null }>({ open: false, car: null });
+  const [addCarOpen, setAddCarOpen] = useState(false);
   const unassigned = components.filter((c) => !c.section).length;
 
   const handleLogout = async () => {
@@ -69,7 +71,7 @@ export default function ConfiguracionPage() {
         {!isLoading && !currentCar && (
           <div className="glass flex flex-col items-center gap-3 rounded-[32px] px-6 py-10 text-center">
             <p className="text-lg font-bold">Todavía no agregaste tu vehículo</p>
-            <Button size="lg" onClick={() => setCarDrawer({ open: true, car: null })}>
+            <Button size="lg" onClick={() => setAddCarOpen(true)}>
               <Plus className="size-4" /> Agregar mi vehículo
             </Button>
           </div>
@@ -99,7 +101,7 @@ export default function ConfiguracionPage() {
               action={
                 <button
                   type="button"
-                  onClick={() => setCarDrawer({ open: true, car: null })}
+                  onClick={() => setAddCarOpen(true)}
                   className="flex items-center gap-1 rounded-full text-sm font-semibold text-primary transition-opacity hover:opacity-75 active:opacity-60"
                 >
                   <Plus className="size-4" /> Agregar
@@ -175,11 +177,14 @@ export default function ConfiguracionPage() {
         <Credits />
       </div>
 
-      <CarFormDrawer
-        open={carDrawer.open}
-        onOpenChange={(open) => setCarDrawer((s) => ({ ...s, open }))}
-        car={carDrawer.car}
-      />
+      {carDrawer.car && (
+        <CarFormDrawer
+          open={carDrawer.open}
+          onOpenChange={(open) => setCarDrawer((s) => ({ ...s, open }))}
+          car={carDrawer.car}
+        />
+      )}
+      <VehicleStepperDialog open={addCarOpen} onOpenChange={setAddCarOpen} />
     </div>
   );
 }

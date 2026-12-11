@@ -104,8 +104,13 @@ function DrawerOverlay({
   return <Comp data-slot="drawer-overlay" className={cn(overlayClass, className)} {...props} />;
 }
 
-function DrawerContent(props: React.ComponentProps<typeof DrawerPrimitive.Content>) {
-  return useModal() ? <ModalContent {...props} /> : <SheetContent {...props} />;
+type DrawerContentProps = React.ComponentProps<typeof DrawerPrimitive.Content> & {
+  /** Mobile only: cover the whole screen (no handle, no rounded top). Desktop stays a modal. */
+  fullScreen?: boolean;
+};
+
+function DrawerContent({ fullScreen, ...props }: DrawerContentProps) {
+  return useModal() ? <ModalContent {...props} /> : <SheetContent fullScreen={fullScreen} {...props} />;
 }
 
 function splitDrawerChildren(children: React.ReactNode) {
@@ -118,8 +123,9 @@ function splitDrawerChildren(children: React.ReactNode) {
 function SheetContent({
   className,
   children,
+  fullScreen,
   ...props
-}: React.ComponentProps<typeof DrawerPrimitive.Content>) {
+}: DrawerContentProps) {
   const { footers, body } = splitDrawerChildren(children);
   const canSwipe = React.useContext(DrawerSwipeContext);
   const closeRef = React.useRef<HTMLButtonElement>(null);
@@ -134,19 +140,25 @@ function SheetContent({
         className={cn(
           "mobile-sheet glass-strong glass-modal group/drawer-content fixed z-50 flex h-auto flex-col overflow-hidden",
           "data-[vaul-drawer-direction=bottom]:inset-x-0 data-[vaul-drawer-direction=bottom]:bottom-[var(--sheet-bottom-inset,0px)] data-[vaul-drawer-direction=bottom]:max-h-[var(--sheet-max-height)] data-[vaul-drawer-direction=bottom]:rounded-t-[32px] md:mx-auto md:max-w-lg",
+          fullScreen &&
+            "mobile-sheet-full h-[var(--sheet-max-height)] data-[vaul-drawer-direction=bottom]:rounded-none md:max-w-none",
           className
         )}
         {...props}
       >
-        <div
-          className="shrink-0 pt-4"
-          onPointerDownCapture={(event) => {
-            // The touch gesture owns the handle. Vaul still handles mouse drags.
-            if (canSwipe && event.pointerType === "touch") event.stopPropagation();
-          }}
-        >
-          <DrawerPrimitive.Handle preventCycle className="h-1.5! w-12! touch-none! bg-muted-foreground/30!" />
-        </div>
+        {fullScreen ? (
+          <div className="shrink-0 pt-[env(safe-area-inset-top)]" />
+        ) : (
+          <div
+            className="shrink-0 pt-4"
+            onPointerDownCapture={(event) => {
+              // The touch gesture owns the handle. Vaul still handles mouse drags.
+              if (canSwipe && event.pointerType === "touch") event.stopPropagation();
+            }}
+          >
+            <DrawerPrimitive.Handle preventCycle className="h-1.5! w-12! touch-none! bg-muted-foreground/30!" />
+          </div>
+        )}
         <SheetScrollArea onSwipeDismiss={canSwipe ? dismiss : undefined}>{body}</SheetScrollArea>
         {footers}
         {canSwipe && <DrawerPrimitive.Close ref={closeRef} hidden />}

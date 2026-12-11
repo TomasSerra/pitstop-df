@@ -25,7 +25,7 @@ pnpm models:build # Rebuild public/models/*.glb from assets-src/{cars,motos}/ (S
 - **State Management**: TanStack React Query for server state caching
 - **UI**: shadcn/ui (new-york style) with Tailwind CSS v4
 - **Forms**: controlled forms inside vaul Drawers (form `id` + footer button `form=`)
-- **3D**: three + @react-three/fiber + @react-three/drei (`components/car3d/`). The user picks the vehicle's model (`Car.body_type`, `lib/car-body-types.ts`, filtered by vehicle type; missing or of another type = the type's first): cars `audi-a4.glb`, `porsche-911.glb` (CC BY 4.0); motorcycles `honda-twister-300.glb`, `yamaha-r1.glb` (Sketchfab Standard), all in `public/models/` (meshopt + webp, credited in Configuración), thumbnails in `public/models/thumbs/`
+- **3D**: three + @react-three/fiber + @react-three/drei (`components/car3d/`). The user picks the vehicle's model (`Car.body_type`, `lib/car-body-types.ts`, filtered by vehicle type; missing or of another type = the type's first): cars `audi-a4.glb`, `porsche-911.glb` (CC BY 4.0); motorcycles `honda-twister-300.glb`, `yamaha-r1.glb` (Sketchfab Standard), all in `public/models/` (meshopt + webp, credited in Configuración), thumbnails per chassis color in `public/models/thumbs/<bodyType>/<color>.webp` (`bodyTypeThumb`)
 - **Motion**: `motion/react` for UI transitions; visual tokens (`.glass`, `.tile-3d`, `.btn-red`, `.badge-3d`) in `app/globals.css`
 
 ### Vehicle types
@@ -34,6 +34,11 @@ pnpm models:build # Rebuild public/models/*.glb from assets-src/{cars,motos}/ (S
 - Switching type hides, never deletes: `useGarage`/`useDocuments` drop components/services/documents that don't exist in the current type (`lib/vehicle-switch.ts`); the car form lists them (`itemsHiddenBySwitch`) before saving, and they come back when switching back.
 - Adding a type: an entry in `VEHICLE_TYPES`, its defs in `lib/parts-catalog.ts`, its models in `CAR_BODY_TYPES` + `VEHICLE_MODELS` (with a rig/model component if it moves differently), and its zones in `components/car3d/zones.ts`.
 
+### Adding a vehicle / onboarding
+- New vehicles are added with `VehicleStepperDialog` (`components/garage/vehicle-stepper.tsx`): 4 steps (type → brand/model/year → km, optional → 3D model, color and name, optional). Full screen on mobile (`DrawerContent fullScreen`), a modal on desktop. `CarFormDrawer` only edits.
+- The same stepper is the first-time onboarding: `OnboardingGate` in `app/(app)/layout.tsx` opens it (mode `onboarding`, skippable) for a user with no vehicles and no `onboarding_completed`; skipping or finishing sets it.
+- Shared fields live in `components/garage/vehicle-fields.tsx`; validation in `lib/car-input.ts`.
+
 ### Data Layer
 - **Firebase config**: `lib/firebase/config.ts` - Singleton Firebase app initialization
 - **Auth context**: `lib/firebase/auth-context.tsx` - Client-side auth with navigation guards
@@ -41,6 +46,7 @@ pnpm models:build # Rebuild public/models/*.glb from assets-src/{cars,motos}/ (S
 - **Custom hooks**: `lib/hooks/` - TanStack Query hooks
   - `use-car.ts` - Cars list and current car selection
   - `use-car-mutations.ts` - Add/edit/delete car (cascade), update km
+  - `use-onboarding.ts` - First-time onboarding flag (`users/{uid}.onboarding_completed`)
   - `use-garage.ts` - Components + services of a car with derived status, and their mutations
   - `use-user-settings.ts` - Alert thresholds
   - `use-documents.ts` - Car paperwork (VTV, registro, seguro…) with expiry status, and its mutations
@@ -54,6 +60,7 @@ pnpm models:build # Rebuild public/models/*.glb from assets-src/{cars,motos}/ (S
 ```
 users/{userId}
   ├── current_car_id: string
+  ├── onboarding_completed: boolean   (first-time onboarding done or skipped)
   ├── settings: { critical_km, critical_days }
   └── cars/{carId}
         ├── name, brand, model, year, current_km, vehicle_type (car|motorcycle), body_type,
@@ -105,7 +112,7 @@ Every section and every item inside a section (catalog parts in `lib/parts-catal
   - Paint baked into a texture (the R1) is recolored with `liveryMasks`: the matching hue is turned gray and stored as a mask in the alpha channel; `paint_livery*` materials multiply it by the chassis color at runtime (`model-shared.tsx`).
 - `components/car3d/vehicle-models.ts` holds one config per model, discriminated by `vehicleType`: node regexes for the rig, engine bay/battery position, camera/anchor overrides per section on top of the type's zones (`getZone(section, bodyType)` in `zones.ts`). The Porsche has no opening bonnet: `pose.bonnet` scrubs its spoiler animation clip instead.
 - Rigs build the pivots at load time: `rig-car.ts` (`bonnet`, `boot`, `door_*`, `steer_F*`, `wheel_*`, `caliper_*`) and `rig-moto.ts` (`steer` on the raked steering axis, `wheel_F/R`, `caliper_F/R`, `seat`, `panel_L/R`, plus static `engine`/`chain`/`rear_suspension` groups). `car-model.tsx` / `moto-model.tsx` animate them from the section's `VehiclePose`; `vehicle-model.tsx` picks one by type. Shared materials, glow and tap handling live in `model-shared.tsx`.
-- Adding a model: drop its glTF in `assets-src/{cars,motos}/<dir>/`, add it to `MODELS` in the build script, `CAR_BODY_TYPES` (with its credit and vehicle type) and `VEHICLE_MODELS`, run `pnpm models:build --inspect` to set its node regexes, and capture a 480×270 thumbnail.
+- Adding a model: drop its glTF in `assets-src/{cars,motos}/<dir>/`, add it to `MODELS` in the build script, `CAR_BODY_TYPES` (with its credit and vehicle type) and `VEHICLE_MODELS`, run `pnpm models:build --inspect` to set its node regexes, and capture its 480×270 thumbnails, one per chassis color: the dev-only page `/dev/thumbs?model=<id>&color=<color>` renders it and `window.captureThumb(zoom, cx, cy)` returns the PNG data URL (save it as webp).
 
 ### Query invalidation
 Use query key factory from `lib/query-keys.ts`:

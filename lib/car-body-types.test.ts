@@ -6,7 +6,8 @@ import { rigCar } from "@/components/car3d/rig-car";
 import { rigMoto } from "@/components/car3d/rig-moto";
 import { VEHICLE_MODELS } from "@/components/car3d/vehicle-models";
 import { getZone, hasZone, poseFor } from "@/components/car3d/zones";
-import { bodyTypesOf, CAR_BODY_TYPES, getCarBodyType } from "./car-body-types";
+import { bodyTypesOf, bodyTypeThumb, CAR_BODY_TYPES, getCarBodyType } from "./car-body-types";
+import { CHASSIS_COLORS } from "./chassis-colors";
 import { homeSectionIdsOf, VEHICLE_TYPE_IDS } from "./vehicle-types";
 
 const publicFile = (url: string) => path.join(__dirname, "..", "public", url);
@@ -27,11 +28,11 @@ describe("car body types", () => {
     expect(bodyTypesOf(type).length).toBeGreaterThan(0);
   });
 
-  it.each(CAR_BODY_TYPES.map((t) => t.id))("%s has a model, a thumbnail and a credit", (id) => {
+  it.each(CAR_BODY_TYPES.map((t) => t.id))("%s has a model, a thumbnail per color and a credit", (id) => {
     const def = getCarBodyType(id, CAR_BODY_TYPES.find((t) => t.id === id)!.vehicleType);
     expect(VEHICLE_MODELS[id].vehicleType).toBe(def.vehicleType);
     expect(existsSync(publicFile(VEHICLE_MODELS[id].url))).toBe(true);
-    expect(existsSync(publicFile(`/models/thumbs/${id}.webp`))).toBe(true);
+    for (const color of CHASSIS_COLORS) expect(existsSync(publicFile(bodyTypeThumb(id, color.id))), color.id).toBe(true);
     expect(def.credit.url).toMatch(/^https:\/\/sketchfab\.com\//);
   });
 

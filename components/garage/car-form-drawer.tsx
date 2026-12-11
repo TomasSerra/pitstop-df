@@ -2,7 +2,7 @@
 
 import { useEffect, useRef, useState } from "react";
 import { toast } from "sonner";
-import { Car as CarIcon, Gauge, MoreHorizontal, Trash2 } from "lucide-react";
+import { Gauge, MoreHorizontal, Trash2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import {
   AlertDialog,
@@ -32,30 +32,27 @@ import {
 } from "@/components/ui/dropdown-menu";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import { Motorbike } from "@/components/icons/motorbike";
-import { bodyTypesOf, getCarBodyType, type CarBodyType } from "@/lib/car-body-types";
+import { BodyTypePicker, ChassisColorPicker, VehicleTypePicker } from "@/components/garage/vehicle-fields";
+import { getCarBodyType, type CarBodyType } from "@/lib/car-body-types";
+import { defaultVehicleName, toInt, validateCarBasics } from "@/lib/car-input";
 import { CHASSIS_COLORS, getChassisColor, type ChassisColor } from "@/lib/chassis-colors";
 import { useCarMutations, type CarInput } from "@/lib/hooks/use-car-mutations";
 import { useDocuments } from "@/lib/hooks/use-documents";
 import { useGarage } from "@/lib/hooks/use-garage";
 import type { Car } from "@/lib/types";
 import { formatKm } from "@/lib/utils/format";
-import { cn } from "@/lib/utils";
 import {
   DEFAULT_VEHICLE_TYPE,
-  VEHICLE_TYPE_LIST,
   getVehicleType,
   vehicleTypeOf,
   type VehicleTypeId,
 } from "@/lib/vehicle-types";
 import { itemsHiddenBySwitch, type HiddenItems } from "@/lib/vehicle-switch";
 
-function toInt(v: string): number | null {
-  const n = parseInt(v.replace(/\D/g, ""), 10);
-  return Number.isFinite(n) ? n : null;
-}
-
-/** Add a new vehicle (car, motorcycle…), or edit (and delete) an existing one. */
+/**
+ * Edit (and delete) a vehicle. New vehicles are added with the step-by-step
+ * VehicleStepperDialog (components/garage/vehicle-stepper.tsx).
+ */
 export function CarFormDrawer({
   open,
   onOpenChange,
@@ -64,13 +61,13 @@ export function CarFormDrawer({
 }: {
   open: boolean;
   onOpenChange: (open: boolean) => void;
-  car?: Car | null;
+  car: Car;
   onDone?: () => void;
 }) {
-  const { addCar, updateCar, isSaving } = useCarMutations();
+  const { updateCar, isSaving } = useCarMutations();
   // Registered items of the vehicle, to warn about the ones a type change hides.
-  const { components, services } = useGarage(car ?? null);
-  const { documents } = useDocuments(car ?? null);
+  const { components, services } = useGarage(car);
+  const { documents } = useDocuments(car);
   const [vehicleType, setVehicleType] = useState<VehicleTypeId>(DEFAULT_VEHICLE_TYPE);
   const [name, setName] = useState("");
   const [brand, setBrand] = useState("");
@@ -88,13 +85,13 @@ export function CarFormDrawer({
     if (!open) return;
     const type = vehicleTypeOf(car);
     setVehicleType(type);
-    setName(car?.name ?? "");
-    setBrand(car?.brand ?? "");
-    setModel(car?.model ?? "");
-    setYear(car?.year ? String(car.year) : "");
-    setKm(car ? String(car.current_km ?? 0) : "");
-    setChassisColor(getChassisColor(car?.chassis_color).id);
-    setBodyType(getCarBodyType(car?.body_type, type).id);
+    setName(car.name ?? "");
+    setBrand(car.brand ?? "");
+    setModel(car.model ?? "");
+    setYear(car.year ? String(car.year) : "");
+    setKm(String(car.current_km ?? 0));
+    setChassisColor(getChassisColor(car.chassis_color).id);
+    setBodyType(getCarBodyType(car.body_type, type).id);
     setError(null);
     setPendingSwitch(null);
   }, [open, car]);
@@ -106,13 +103,8 @@ export function CarFormDrawer({
 
   const save = async (input: CarInput) => {
     try {
-      if (car) {
-        await updateCar({ carId: car.id, updates: input });
-        toast.success(input.vehicle_type === "motorcycle" ? "Moto actualizada" : "Auto actualizado");
-      } else {
-        await addCar(input);
-        toast.success(input.vehicle_type === "motorcycle" ? "¡Moto agregada!" : "¡Auto agregado!");
-      }
+      await updateCar({ carId: car.id, updates: input });
+      toast.success(input.vehicle_type === "motorcycle" ? "Moto actualizada" : "Auto actualizado");
       setPendingSwitch(null);
       onOpenChange(false);
       onDone?.();
@@ -124,38 +116,31 @@ export function CarFormDrawer({
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    const y = toInt(year);
+    const basicsError = validateCarBasics({ brand, model, year });
+    if (basicsError) {
+      setError(basicsError);
+      return;
+    }
     const k = toInt(km);
-    const currentYear = new Date().getFullYear();
-    if (!name.trim() || !brand.trim() || !model.trim()) {
-      setError("Completá nombre, marca y modelo.");
-      return;
-    }
-    if (!y || y < 1900 || y > currentYear + 1) {
-      setError(`El año tiene que estar entre 1900 y ${currentYear + 1}.`);
-      return;
-    }
     if (k === null) {
       setError("Ingresá el kilometraje actual.");
       return;
     }
     const input: CarInput = {
       vehicle_type: vehicleType,
-      name: name.trim(),
+      name: name.trim() || defaultVehicleName(brand, model, vehicleType),
       brand: brand.trim(),
       model: model.trim(),
-      year: y,
+      year: toInt(year)!,
       current_km: k,
       chassis_color: chassisColor,
       body_type: getCarBodyType(bodyType, vehicleType).id,
     };
     // Changing the type hides the registered items the new type doesn't have: confirm first.
-    if (car) {
-      const hidden = itemsHiddenBySwitch(components, services, documents, vehicleTypeOf(car), vehicleType);
-      if (hidden.components.length || hidden.documents.length) {
-        setPendingSwitch({ input, hidden });
-        return;
-      }
+    const hidden = itemsHiddenBySwitch(components, services, documents, vehicleTypeOf(car), vehicleType);
+    if (hidden.components.length || hidden.documents.length) {
+      setPendingSwitch({ input, hidden });
+      return;
     }
     await save(input);
   };
@@ -164,13 +149,10 @@ export function CarFormDrawer({
     <>
       <Drawer open={open} onOpenChange={onOpenChange}>
         <DrawerContent>
-          <DrawerHeader className={car ? "relative pr-16 text-left lg:pr-28" : undefined}>
-            <DrawerTitle>{car ? `Editar ${typeInfo.noun}` : "Agregar vehículo"}</DrawerTitle>
-            <DrawerDescription>
-              {car ? `Actualizá los datos de tu ${typeInfo.noun}.` : "Contanos qué manejás."}
-            </DrawerDescription>
-            {car && (
-              <DropdownMenu modal={false}>
+          <DrawerHeader className="relative pr-16 text-left lg:pr-28">
+            <DrawerTitle>Editar {typeInfo.noun}</DrawerTitle>
+            <DrawerDescription>Actualizá los datos de tu {typeInfo.noun}.</DrawerDescription>
+            <DropdownMenu modal={false}>
                 <DropdownMenuTrigger asChild>
                   <Button
                     type="button"
@@ -193,45 +175,15 @@ export function CarFormDrawer({
                   </DropdownMenuItem>
                 </DropdownMenuContent>
               </DropdownMenu>
-            )}
           </DrawerHeader>
           <DrawerBody>
             <form id="car-form" onSubmit={handleSubmit} className="space-y-4">
-              <fieldset className="min-w-0">
-                <legend className="mb-2 text-sm font-medium">Tipo de vehículo</legend>
-                <div className="grid grid-cols-2 gap-1 rounded-full bg-muted/70 p-1">
-                  {VEHICLE_TYPE_LIST.map((type) => {
-                    const Icon = type.id === "motorcycle" ? Motorbike : CarIcon;
-                    return (
-                      <label key={type.id} className="relative cursor-pointer">
-                        <input
-                          type="radio"
-                          name="vehicle_type"
-                          value={type.id}
-                          checked={vehicleType === type.id}
-                          onChange={() => pickType(type.id)}
-                          className="peer sr-only"
-                        />
-                        <span
-                          className={cn(
-                            "flex h-10 items-center justify-center gap-2 rounded-full text-sm font-semibold text-muted-foreground transition-colors",
-                            "peer-checked:bg-white peer-checked:text-primary peer-checked:shadow-sm",
-                            "peer-focus-visible:outline-2 peer-focus-visible:outline-offset-2 peer-focus-visible:outline-ring"
-                          )}
-                        >
-                          <Icon className="size-4" />
-                          {type.label}
-                        </span>
-                      </label>
-                    );
-                  })}
-                </div>
-              </fieldset>
+              <VehicleTypePicker value={vehicleType} onChange={pickType} />
               <div className="grid gap-2">
                 <Label htmlFor="car-name">Nombre</Label>
                 <Input
                   id="car-name"
-                  placeholder={`Mi ${typeInfo.noun}`}
+                  placeholder={defaultVehicleName(brand, model, vehicleType)}
                   value={name}
                   onChange={(e) => setName(e.target.value)}
                 />
@@ -266,69 +218,26 @@ export function CarFormDrawer({
                   <Input id="car-km" inputMode="numeric" placeholder="50000" value={km} onChange={(e) => setKm(e.target.value)} />
                 </div>
               </div>
-              <fieldset className="min-w-0">
-                <legend className="mb-2 text-sm font-medium">Modelo 3D</legend>
-                <div className="grid grid-cols-2 gap-2">
-                  {bodyTypesOf(vehicleType).map((type) => (
-                    <label key={type.id} className="relative cursor-pointer">
-                      <input
-                        type="radio"
-                        name="body_type"
-                        value={type.id}
-                        checked={bodyType === type.id}
-                        onChange={() => setBodyType(type.id)}
-                        className="peer sr-only"
-                      />
-                      <span className="flex flex-col items-center gap-1 rounded-2xl border border-input bg-white/70 px-2 pt-1 pb-2.5 text-center peer-checked:border-primary peer-checked:bg-primary/5 peer-focus-visible:outline-2 peer-focus-visible:outline-offset-2 peer-focus-visible:outline-ring">
-                        {/* eslint-disable-next-line @next/next/no-img-element -- small static thumbnail */}
-                        <img
-                          src={`/models/thumbs/${type.id}.webp`}
-                          alt=""
-                          width={240}
-                          height={135}
-                          className="aspect-video w-full object-contain"
-                        />
-                        <span className="text-sm font-medium">{type.label}</span>
-                        <span className="text-xs text-muted-foreground">{type.description}</span>
-                      </span>
-                    </label>
-                  ))}
-                </div>
-              </fieldset>
-              <fieldset className="min-w-0">
-                <legend className="mb-2 text-sm font-medium">Color del chasis</legend>
-                <div className="grid grid-cols-4 gap-2">
-                  {CHASSIS_COLORS.map((color) => (
-                    <label key={color.id} className="relative cursor-pointer">
-                      <input
-                        type="radio"
-                        name="chassis_color"
-                        value={color.id}
-                        checked={chassisColor === color.id}
-                        onChange={() => setChassisColor(color.id)}
-                        className="peer sr-only"
-                      />
-                      <span className="flex min-h-12 flex-wrap items-center justify-center gap-x-1.5 gap-y-1 rounded-2xl border border-input bg-white/70 px-1 py-2 text-xs font-medium peer-checked:border-primary peer-checked:bg-primary/5 peer-focus-visible:outline-2 peer-focus-visible:outline-offset-2 peer-focus-visible:outline-ring">
-                        <span aria-hidden="true" className="size-3.5 shrink-0 rounded-full border border-black/20" style={{ backgroundColor: color.hex }} />
-                        {color.label}
-                      </span>
-                    </label>
-                  ))}
-                </div>
-              </fieldset>
+              <BodyTypePicker
+                vehicleType={vehicleType}
+                value={bodyType}
+                color={chassisColor}
+                onChange={setBodyType}
+              />
+              <ChassisColorPicker value={chassisColor} onChange={setChassisColor} />
               {error && <p className="text-sm font-medium text-destructive">{error}</p>}
             </form>
           </DrawerBody>
           <DrawerFooter>
             <DrawerCancel />
             <Button type="submit" form="car-form" size="lg" disabled={isSaving} className="lg:order-last">
-              {isSaving ? "Guardando…" : car ? "Guardar cambios" : `Agregar ${typeInfo.noun}`}
+              {isSaving ? "Guardando…" : "Guardar cambios"}
             </Button>
           </DrawerFooter>
         </DrawerContent>
       </Drawer>
 
-      {car && pendingSwitch && (
+      {pendingSwitch && (
         <SwitchTypeDialog
           from={vehicleTypeOf(car)}
           to={pendingSwitch.input.vehicle_type}
@@ -339,17 +248,15 @@ export function CarFormDrawer({
         />
       )}
 
-      {car && (
-        <DeleteCarDialog
-          open={confirmDelete}
-          onOpenChange={setConfirmDelete}
-          car={car}
-          onDeleted={() => {
-            onOpenChange(false);
-            onDone?.();
-          }}
-        />
-      )}
+      <DeleteCarDialog
+        open={confirmDelete}
+        onOpenChange={setConfirmDelete}
+        car={car}
+        onDeleted={() => {
+          onOpenChange(false);
+          onDone?.();
+        }}
+      />
     </>
   );
 }

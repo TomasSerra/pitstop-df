@@ -3,6 +3,9 @@
 
 /* Dark mode is never enabled; keep `dark:` utilities inert instead of following the OS. */
 @custom-variant dark (&:is(.dark *));
+/* Short viewports (phones with browser chrome, landscape): tighter auth layout. */
+@custom-variant short (@media (max-height: 760px));
+@custom-variant tiny (@media (max-height: 620px));
 
 /* The scene keeps the same drawing buffer when the mobile sheet opens. */
 .garage-layout {
@@ -175,6 +178,14 @@
   }
 }
 
+/* Auth pages: Safari (iOS 26+) paints the status bar and toolbar strips with the
+   page's background color, so it matches the edges of the auth glow (AUTH_EDGE_COLOR
+   in lib/auth-theme.ts). */
+html:has([data-auth-shell]),
+html:has([data-auth-shell]) body {
+  background-color: #fde3e6;
+}
+
 @supports (height: 100dvh) {
   .h-vh {
     height: 100dvh;
@@ -234,6 +245,11 @@
       calc(var(--sheet-visible-height, 100dvh) * 0.9),
       calc(var(--sheet-visible-height, 100dvh) - max(12px, var(--app-header-inset)))
     );
+  }
+
+  /* Full-screen variant (onboarding / add-vehicle stepper on mobile). */
+  .mobile-sheet.mobile-sheet-full {
+    --sheet-max-height: var(--sheet-visible-height, 100dvh);
   }
 
   .mobile-sheet[data-keyboard-open] {

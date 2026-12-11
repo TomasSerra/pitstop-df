@@ -8,7 +8,7 @@ import { AnimatePresence, motion } from "motion/react";
 import { Focus, Plus, Pointer, RotateCcw } from "lucide-react";
 import { AppHeader } from "@/components/app-header";
 import { CarBanner } from "@/components/garage/car-banner";
-import { CarFormDrawer } from "@/components/garage/car-form-drawer";
+import { VehicleStepperDialog } from "@/components/garage/vehicle-stepper";
 import { CarDetailDrawer } from "@/components/garage/car-detail-drawer";
 import { DocumentsPanel } from "@/components/garage/documents-panel";
 import { GarageSheet } from "@/components/garage/garage-sheet";
@@ -521,7 +521,7 @@ function HomeContent() {
         </AnimatePresence>
       </div>
 
-      <CarFormDrawer open={addCarOpen} onOpenChange={setAddCarOpen} />
+      <VehicleStepperDialog open={addCarOpen} onOpenChange={setAddCarOpen} />
       {currentCar && <CarDetailDrawer open={carDetailOpen} onOpenChange={setCarDetailOpen} car={currentCar} />}
       {currentCar && (
         <ServiceFormDrawer

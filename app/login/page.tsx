@@ -15,6 +15,7 @@ import {
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { AuthShell } from "@/components/auth-shell"
+import { AuthDivider, GoogleSignInButton } from "@/components/auth/google-sign-in-button"
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
@@ -24,6 +25,7 @@ export default function LoginPage() {
   const [password, setPassword] = useState("");
   const [error, setError] = useState<string | null>(null);
   const [isLoading, setIsLoading] = useState(false);
+  const [googleLoading, setGoogleLoading] = useState(false);
   const router = useRouter();
 
   const handleLogin = async (e: React.FormEvent) => {
@@ -55,19 +57,26 @@ export default function LoginPage() {
 
   return (
     <AuthShell>
-      <Card className="glass-strong">
-          <CardHeader>
+      <Card className="glass-strong short:gap-4">
+          <CardHeader className="short:gap-1.5">
             <CardTitle className="text-2xl">Iniciar Sesión</CardTitle>
             <CardDescription>
-              Ingresa tu email y contraseña para acceder
+              Ingresa con Google o con tu email
             </CardDescription>
           </CardHeader>
           <CardContent>
+            <GoogleSignInButton
+              disabled={isLoading}
+              onError={setError}
+              onLoadingChange={setGoogleLoading}
+            />
+            <AuthDivider />
             <form onSubmit={handleLogin}>
-              <div className="flex flex-col gap-6">
-                <div className="grid gap-2">
+              <div className="flex flex-col gap-6 short:gap-4">
+                <div className="grid gap-2 short:gap-1.5">
                   <Label htmlFor="email">Email</Label>
                   <Input
+                    className="tiny:h-11"
                     id="email"
                     type="email"
                     placeholder="tu@email.com"
@@ -76,9 +85,10 @@ export default function LoginPage() {
                     onChange={(e) => setEmail(e.target.value)}
                   />
                 </div>
-                <div className="grid gap-2">
+                <div className="grid gap-2 short:gap-1.5">
                   <Label htmlFor="password">Contraseña</Label>
                   <Input
+                    className="tiny:h-11"
                     id="password"
                     type="password"
                     required
@@ -87,11 +97,11 @@ export default function LoginPage() {
                   />
                 </div>
                 {error && <p className="text-sm text-destructive">{error}</p>}
-                <Button type="submit" size="lg" className="w-full" disabled={isLoading}>
+                <Button type="submit" size="lg" className="w-full tiny:h-11" disabled={isLoading || googleLoading}>
                   {isLoading ? "Iniciando sesión..." : "Iniciar Sesión"}
                 </Button>
               </div>
-              <div className="mt-4 text-center text-sm">
+              <div className="mt-4 text-center text-sm short:mt-3">
                 ¿No tienes cuenta?{" "}
                 <Link
                   href="/register"

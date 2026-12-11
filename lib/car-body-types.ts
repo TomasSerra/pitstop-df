@@ -1,3 +1,4 @@
+import type { ChassisColor } from "@/lib/chassis-colors";
 import type { VehicleTypeId } from "@/lib/vehicle-types";
 
 /**
@@ -67,6 +68,11 @@ export type CarBodyType = CarBodyTypeDef["id"];
 
 export function getVehicleModelUrl(bodyType: CarBodyType): string {
   return `/models/${bodyType.replaceAll("_", "-")}.glb`;
+}
+
+/** Thumbnail of a model painted in a chassis color (480×270, transparent). */
+export function bodyTypeThumb(bodyType: CarBodyType, color: ChassisColor): string {
+  return `/models/thumbs/${bodyType}/${color}.webp`;
 }
 
 export function bodyTypesOf(type: VehicleTypeId): CarBodyTypeDef[] {

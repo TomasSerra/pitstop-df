@@ -5,7 +5,10 @@ import { Loader2, RefreshCw } from "lucide-react";
 import { BottomNav } from "@/components/bottom-nav";
 import { Logo } from "@/components/app-header";
 import { Button } from "@/components/ui/button";
+import { VehicleStepperDialog } from "@/components/garage/vehicle-stepper";
+import { useAuth } from "@/lib/firebase/auth-context";
 import { useCar } from "@/lib/hooks/use-car";
+import { useOnboarding } from "@/lib/hooks/use-onboarding";
 import { useCarMigration } from "@/lib/migration/use-migration";
 
 function MigrationGate({ children }: { children: React.ReactNode }) {
@@ -41,10 +44,32 @@ function MigrationGate({ children }: { children: React.ReactNode }) {
   return <>{children}</>;
 }
 
+/**
+ * First-time onboarding: the "add your first vehicle" stepper, shown once to a
+ * user with no vehicles. Skipping or finishing it marks it done.
+ */
+function OnboardingGate() {
+  const { user } = useAuth();
+  const { cars, isLoading, error } = useCar();
+  const { completed, completeOnboarding } = useOnboarding();
+  const open = !!user && completed === false && !isLoading && !error && cars.length === 0;
+
+  return (
+    <VehicleStepperDialog
+      mode="onboarding"
+      open={open}
+      onOpenChange={(next) => {
+        if (!next) completeOnboarding();
+      }}
+    />
+  );
+}
+
 export default function AppLayout({ children }: { children: React.ReactNode }) {
   return (
     <div className="min-h-dvh">
       <MigrationGate>{children}</MigrationGate>
+      <OnboardingGate />
       <Suspense fallback={null}>
         <BottomNav />
       </Suspense>
