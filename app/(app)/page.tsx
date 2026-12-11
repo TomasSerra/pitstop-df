@@ -349,11 +349,12 @@ function HomeContent() {
         ) : (
           <motion.div key="home" {...panelMotion} initial={isDesktop ? panelMotion.initial : false} className="space-y-4">
             {showReview && <ReviewMigrationCard unassigned={unassigned} />}
-            <SectionGrid summaries={summaries} active={focus} animateEntrance={isDesktop} onSelect={(id) => go({ s: id })} />
             <NextServiceCard
               component={nextOverall}
+              settings={settings}
               onOpen={() => nextOverall && go({ s: nextOverall.section, c: nextOverall.id })}
             />
+            <SectionGrid summaries={summaries} active={focus} animateEntrance={isDesktop} onSelect={(id) => go({ s: id })} />
             {components.length === 0 && (
               <EmptyPanel>Elegí una parte del auto y registrá el último cambio de cada pieza para empezar.</EmptyPanel>
             )}

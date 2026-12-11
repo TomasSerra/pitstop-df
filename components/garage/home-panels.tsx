@@ -1,11 +1,12 @@
 "use client";
 
 import Link from "next/link";
-import { CalendarDays, ChevronRight, ListChecks } from "lucide-react";
+import { CalendarDays, ChevronRight, ListChecks, TriangleAlert } from "lucide-react";
 import { motion } from "motion/react";
 import type { ComponentWithStatus } from "@/lib/hooks/use-garage";
 import { PartIcon } from "@/lib/part-icons";
 import { HOME_SECTION_LIST, type HomeSectionId } from "@/lib/sections";
+import type { UserSettings } from "@/lib/types";
 import type { ComponentStatus } from "@/lib/utils/component-status";
 import { formatDuration, formatKm } from "@/lib/utils/format";
 import { StatusDot } from "./status";
@@ -17,7 +18,7 @@ export interface SectionSummary {
   /** Parts listed in the section (catalog + custom). */
   total: number;
   lastDays: number | null;
-  /** Overrides the "x de y" line under the tile (e.g. documents). */
+  /** Overrides the parts total under the tile (e.g. documents). */
   caption?: string;
 }
 
@@ -54,7 +55,7 @@ export function SectionGrid({
             <PartIcon iconKey={s.icon} size="md" />
             <span className="text-center text-[13px] font-semibold leading-tight">{s.label}</span>
             <span className="-mt-1.5 text-[11px] text-muted-foreground">
-              {sum.caption ?? (sum.count ? `${sum.count} de ${sum.total}` : `${sum.total} piezas`)}
+              {sum.caption ?? `${sum.total} ${sum.total === 1 ? "pieza" : "piezas"}`}
             </span>
           </motion.button>
         );
@@ -65,33 +66,32 @@ export function SectionGrid({
 
 export function NextServiceCard({
   component,
+  settings,
   title = "Próximo servicio",
   onOpen,
 }: {
   component: ComponentWithStatus | null;
+  settings: UserSettings;
   title?: string;
   onOpen: () => void;
 }) {
   if (!component) return null;
   const { kmRemaining, daysRemaining, status } = component.statusInfo;
   const overdue = status === "overdue";
+  const ServiceIcon = overdue || status === "critical" ? TriangleAlert : CalendarDays;
 
-  let main: string;
-  let sub: string | null = null;
-  if (overdue) {
-    main = "Vencido";
-    sub =
-      kmRemaining !== null && kmRemaining <= 0
-        ? `${formatKm(Math.abs(kmRemaining))} de más`
-        : daysRemaining !== null
-          ? `hace ${formatDuration(daysRemaining)}`
-          : null;
-  } else if (kmRemaining !== null) {
-    main = formatKm(kmRemaining);
-    sub = daysRemaining !== null ? `o en ${formatDuration(daysRemaining)}` : null;
-  } else {
-    main = daysRemaining === 0 ? "hoy" : formatDuration(daysRemaining ?? 0);
-  }
+  const kmLabel = kmRemaining === null
+    ? null
+    : kmRemaining <= 0
+      ? `${formatKm(Math.abs(kmRemaining))} de más`
+      : `en ${formatKm(kmRemaining)}`;
+  const timeLabel = daysRemaining === null
+    ? null
+    : daysRemaining === 0
+      ? "hoy"
+      : `${daysRemaining < 0 ? "hace" : "en"} ${formatDuration(daysRemaining)}`;
+  const highlightKm = kmRemaining !== null && kmRemaining <= settings.critical_km;
+  const highlightTime = daysRemaining !== null && daysRemaining <= settings.critical_days;
 
   return (
     <motion.div
@@ -101,26 +101,38 @@ export function NextServiceCard({
       className="glass relative overflow-hidden rounded-[26px] p-4"
     >
       <div className="pointer-events-none absolute -right-10 -top-16 size-48 rounded-full bg-gradient-to-br from-primary/15 to-transparent" />
-      <div className="relative flex items-center gap-4">
+      <div className="relative flex items-center gap-3 sm:gap-4">
         <span className="badge-3d flex size-14 shrink-0 items-center justify-center rounded-[18px] text-white">
-          <CalendarDays className="size-7" />
+          <ServiceIcon aria-hidden="true" className="size-7" />
+          {status === "critical" && <span className="sr-only">Servicio por vencer</span>}
         </span>
         <div className="min-w-0 flex-1">
-          <p className="truncate text-sm text-muted-foreground">
-            {title} · <span className="font-medium text-foreground">{component.name}</span>
-          </p>
-          <p className="text-2xl font-bold leading-tight">
-            {!overdue && <span className="text-lg font-semibold">en </span>}
-            <span className="text-primary">{main}</span>
-          </p>
-          {sub && <p className="text-sm text-muted-foreground">{sub}</p>}
+          <p className="text-sm text-muted-foreground">{title}</p>
+          <p className="truncate font-semibold">{component.name}</p>
+          {(overdue || kmLabel || timeLabel) && (
+            <p className="text-sm text-muted-foreground">
+              {overdue && <span className="font-semibold text-primary">Vencido · </span>}
+              {kmLabel && (
+                <span className={cn("whitespace-nowrap", highlightKm && "font-semibold text-primary")}>
+                  {kmLabel}
+                </span>
+              )}
+              {kmLabel && timeLabel && (overdue ? " · " : " o ")}
+              {timeLabel && (
+                <span className={cn("whitespace-nowrap", highlightTime && "font-semibold text-primary")}>
+                  {timeLabel}
+                </span>
+              )}
+            </p>
+          )}
         </div>
         <button
           type="button"
           onClick={onOpen}
-          className="btn-red flex h-11 shrink-0 items-center gap-1 rounded-full pl-4 pr-3 text-sm font-semibold"
+          aria-label={`Ver detalle de ${component.name}`}
+          className="btn-red flex size-11 shrink-0 items-center justify-center rounded-full"
         >
-          Ver <ChevronRight className="size-4" />
+          <ChevronRight aria-hidden="true" className="size-5" />
         </button>
       </div>
     </motion.div>
