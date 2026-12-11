@@ -20,6 +20,15 @@ interface Base {
   position: THREE.Vector3;
 }
 
+/**
+ * The canvas receives pointer events from the whole stage, including taps on the
+ * HTML hotspot dots drawn over it. Those must not also select the mesh behind them.
+ */
+function isOverlayEvent(e: ThreeEvent<MouseEvent | PointerEvent>) {
+  const target = e.nativeEvent.target as Element | null;
+  return !!target?.closest?.("[data-car-hotspot]");
+}
+
 /** Maps a clicked mesh to the section it represents. */
 function sectionFromHit(object: THREE.Object3D, point: THREE.Vector3, config: CarModelConfig): SectionId | null {
   for (let o: THREE.Object3D | null = object; o; o = o.parent) {
@@ -158,7 +167,7 @@ export function CarModel({
   const handleClick = (e: ThreeEvent<MouseEvent>) => {
     if (!onSelect) return;
     e.stopPropagation();
-    if (e.delta > DRAG_THRESHOLD_PX) return; // end of a rotate drag, not a tap
+    if (e.delta > DRAG_THRESHOLD_PX || isOverlayEvent(e)) return; // a drag, or a tap on a dot
     const section = sectionFromHit(e.object, e.point, config);
     if (section) onSelect(section);
   };
@@ -182,7 +191,7 @@ export function CarModel({
         <group
           onClick={(e: ThreeEvent<MouseEvent>) => {
             e.stopPropagation();
-            if (e.delta <= DRAG_THRESHOLD_PX) onSelect?.("motor");
+            if (e.delta <= DRAG_THRESHOLD_PX && !isOverlayEvent(e)) onSelect?.("motor");
           }}
           onPointerOver={handleOver}
           onPointerOut={handleOut}

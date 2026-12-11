@@ -70,6 +70,14 @@ const BLEED_FOV =
     180) /
   Math.PI;
 
+/**
+ * In the default 3/4 view the car's front is nearer the camera and takes more of
+ * the frame's left side. On narrow (phone) stages, where the car fills the width,
+ * the view is shifted by this fraction of the stage width so the car looks centred.
+ */
+const NARROW_STAGE_PX = 640;
+const NARROW_OVERVIEW_SHIFT = 0.055;
+
 const STATUS_DOT: Record<ComponentStatus, string> = {
   ok: "bg-status-ok",
   critical: "bg-status-critical",
@@ -96,15 +104,21 @@ function Rig({
   const stageH = size.height / (1 + 2 * BLEED_Y);
   const aspect = stageW / Math.max(1, stageH);
   const distanceScale = Math.round(Math.max(1, 1.15 / aspect) * 20) / 20;
-  const { position, target } = useMemo(() => {
+  const { position, target, focalX } = useMemo(() => {
     const zone = section ? getZone(section, bodyType) : OVERVIEW;
     const target = new THREE.Vector3(...zone.target);
     const position = new THREE.Vector3(...zone.camera)
       .sub(target)
       .multiplyScalar(distanceScale)
       .add(target);
-    return { position, target };
-  }, [section, bodyType, distanceScale]);
+    // Screen-space shift (focal offset): the car still orbits around its own centre.
+    const focalX =
+      !section && stageW < NARROW_STAGE_PX
+        ? -NARROW_OVERVIEW_SHIFT *
+          2 * position.distanceTo(target) * Math.tan(THREE.MathUtils.degToRad(BASE_FOV / 2)) * aspect
+        : 0;
+    return { position, target, focalX };
+  }, [section, bodyType, distanceScale, aspect, stageW]);
   const orbitPosition = useMemo(() => new THREE.Vector3(), []);
   const handleControl = useCallback(() => {
     const c = controls.current;
@@ -164,9 +178,10 @@ function Rig({
     const c = controls.current;
     if (!c) return;
     c.setLookAt(position.x, position.y, position.z, target.x, target.y, target.z, !reducedMotion);
+    c.setFocalOffset(focalX, 0, 0, !reducedMotion);
     c.normalizeRotations();
     onViewRotatedChange?.(false);
-  }, [position, target, resetKey, reducedMotion, onViewRotatedChange]);
+  }, [position, target, focalX, resetKey, reducedMotion, onViewRotatedChange]);
 
   return (
     <CameraControls
@@ -211,13 +226,23 @@ type AnchorEls = React.RefObject<
 // unmount a root while React was already rendering" (Canvas unmount, Suspense
 // re-hide, StrictMode). Instead the hotspots are plain DOM rendered by the
 // outer tree, and this component only projects their 3D anchors each frame.
-function AnchorTracker({ els, bodyType }: { els: AnchorEls; bodyType: CarBodyType }) {
+function AnchorTracker({
+  els,
+  bodyType,
+  section,
+}: {
+  els: AnchorEls;
+  bodyType: CarBodyType;
+  section: HomeSectionId | null;
+}) {
   const v = useMemo(() => new THREE.Vector3(), []);
   useFrame(({ camera, size }) => {
     for (const id of HOME_SECTION_IDS) {
       const el = els.current?.[id];
       if (!el) continue;
-      v.set(...getZone(id, bodyType).anchor).project(camera);
+      const zone = getZone(id, bodyType);
+      // Overview: tappable dots (spread out). Focused: the section's label anchor.
+      v.set(...(section ? zone.anchor : (zone.hotspot ?? zone.anchor))).project(camera);
       if (v.z < -1 || v.z > 1) {
         el.style.visibility = "hidden";
         continue;
@@ -287,6 +312,8 @@ function Hotspots({
             <button
               type="button"
               aria-label={HOME_SECTIONS[id].label}
+              // The 3D model ignores taps on dots (see isOverlayEvent), so the mesh behind wins nothing.
+              data-car-hotspot=""
               onClick={() => onSelect(id)}
               className="pointer-events-auto relative flex size-7 items-center justify-center transition-transform hover:scale-125"
             >
@@ -526,7 +553,7 @@ export default function CarScene({
               chassisColor={chassisColor}
               onReady={handleModelReady}
             />
-            <AnchorTracker els={anchorEls} bodyType={bodyType} />
+            <AnchorTracker els={anchorEls} bodyType={bodyType} section={section} />
           </Suspense>
           {mobile ? <MobileFloor /> : (
             <>

@@ -87,13 +87,30 @@ export const CAR_MODELS: Record<CarBodyType, CarModelConfig> = {
     bonnetClip: { name: "spoiler", closedTime: 2.5, openTime: 0 },
     isEngineArea: (p) => p.z < -1.7 && p.y > 0.6,
     zones: {
-      motor: { camera: [1.6, 1.9, -4.6], target: [0, 0.8, -1.7], anchor: [0, 1.15, -1.95] },
-      tren_delantero: { target: [0.3, 0.35, 1.1], anchor: [0.8, 0.75, 1.29] },
-      tren_trasero: { target: [0.3, 0.35, -1.15], anchor: [0.8, 0.75, -1.24] },
-      frenos: { camera: [1.9, 0.85, 3.5], target: [0.75, 0.35, 1.29], anchor: [0.95, 0.55, 1.29] },
-      neumaticos: { anchor: [0.85, 0.78, 1.29] },
-      electrico: { camera: [-2.3, 2.3, -4.6], target: [-0.2, 0.7, -1.5], anchor: [-0.3, 1.0, -1.9] },
-      carroceria: { pose: { doors: 1 } },
+      // Rear engine: its dot sits on the engine grille.
+      motor: {
+        camera: [1.6, 1.9, -4.6],
+        target: [0, 0.8, -1.7],
+        anchor: [0, 1.15, -1.95],
+        hotspot: [0, 0.95, -1.85],
+      },
+      tren_delantero: { target: [0.3, 0.35, 1.1], anchor: [0.8, 0.75, 1.29], hotspot: [0.88, 0.78, 1.29] },
+      tren_trasero: { target: [0.3, 0.35, -1.15], anchor: [0.8, 0.75, -1.24], hotspot: [0.9, 0.8, -1.24] },
+      frenos: {
+        camera: [1.9, 0.85, 3.5],
+        target: [0.75, 0.35, 1.29],
+        anchor: [0.95, 0.55, 1.29],
+        hotspot: [0.92, 0.35, 1.29],
+      },
+      neumaticos: { anchor: [0.85, 0.78, 1.29], hotspot: [0.94, 0.35, -1.24] },
+      electrico: {
+        camera: [-2.3, 2.3, -4.6],
+        target: [-0.2, 0.7, -1.5],
+        anchor: [-0.3, 1.0, -1.9],
+        hotspot: [0.6, 0.72, 1.95],
+      },
+      carroceria: { pose: { doors: 1 }, hotspot: [0.25, 1.3, -0.35] },
+      documentacion: { hotspot: [0.78, 0.95, 0.3] },
     },
   },
 };
