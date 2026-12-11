@@ -22,7 +22,7 @@ export default function WishlistPage() {
         ) : currentCar ? (
           <WishlistTabContent carId={currentCar.id} />
         ) : (
-          <p className="glass rounded-[24px] p-6 text-center text-muted-foreground">Agregá un auto para usar la wishlist.</p>
+          <p className="glass rounded-[24px] p-6 text-center text-muted-foreground">Agregá un vehículo para usar la wishlist.</p>
         )}
       </div>
     </div>

@@ -1,13 +1,19 @@
 /**
- * Fixed catalog of the parts that usually need maintenance, per section.
+ * Fixed catalog of the parts that usually need maintenance, per vehicle type
+ * and section.
  *
  * Every section shows all of its catalog parts, even the ones the user never
  * registered. A part becomes a Firestore component (id `cat_<partId>`) the
  * first time the user registers a change or edits it. Components created
  * before the catalog existed (e.g. by the migration) are matched to a part by
  * name through `aliases`.
+ *
+ * A part id present in several vehicle types is the same item (e.g. the engine
+ * oil): it survives a change of the vehicle's type. Each type has its own name,
+ * icon and suggested interval for it, but always in the same section.
  */
 import { normalizeText, type SectionId } from "@/lib/sections";
+import type { VehicleTypeId } from "@/lib/vehicle-types";
 
 export interface CatalogPart {
   id: string;
@@ -28,7 +34,7 @@ type PartDef = Omit<CatalogPart, "section" | "interval_km" | "interval_days" | "
   aliases?: string[];
 };
 
-const DEFS: Record<SectionId, PartDef[]> = {
+const CAR_DEFS: Partial<Record<SectionId, PartDef[]>> = {
   motor: [
     { id: "aceite_motor", name: "Aceite de motor", icon: "oil", km: 10000, days: 365, aliases: ["aceite de motor", "aceite motor", "aceite", "lubricante", "lubricacion"] },
     { id: "filtro_aceite", name: "Filtro de aceite", icon: "filter", km: 10000, days: 365, aliases: ["filtro de aceite", "filtro aceite"] },
@@ -126,8 +132,78 @@ const DEFS: Record<SectionId, PartDef[]> = {
   ],
 };
 
-export const PARTS_CATALOG: CatalogPart[] = (Object.entries(DEFS) as Array<[SectionId, PartDef[]]>).flatMap(
-  ([section, defs]) =>
+const MOTORCYCLE_DEFS: Partial<Record<SectionId, PartDef[]>> = {
+  motor: [
+    { id: "aceite_motor", name: "Aceite de motor", icon: "oil", km: 4000, days: 365, aliases: ["aceite de motor", "aceite motor", "aceite", "lubricante", "lubricacion"] },
+    { id: "filtro_aceite", name: "Filtro de aceite", icon: "filter", km: 8000, days: 365, aliases: ["filtro de aceite", "filtro aceite"] },
+    { id: "filtro_aire", name: "Filtro de aire", icon: "filtro_aire_motor", km: 12000, days: 730, aliases: ["filtro de aire", "filtro aire"] },
+    { id: "bujias", name: "Bujía", icon: "spark", km: 12000, aliases: ["bujias", "bujia", "capuchon"] },
+    { id: "regulacion_valvulas", name: "Regulación de válvulas", icon: "regulacion_valvulas", km: 24000, aliases: ["regulacion de valvulas", "valvulas", "juego de valvulas", "luz de valvulas"] },
+    { id: "refrigerante", name: "Líquido refrigerante", icon: "refrigerante", km: 20000, days: 730, aliases: ["liquido refrigerante", "refrigerante", "anticongelante", "agua del radiador"] },
+    { id: "filtro_combustible", name: "Filtro de combustible", icon: "filtro_combustible", km: 20000, aliases: ["filtro de combustible", "filtro de nafta", "filtro combustible"] },
+    { id: "carburacion", name: "Carburación / inyección", icon: "carburacion", km: 12000, aliases: ["carburacion", "carburador", "inyeccion", "inyectores", "inyector", "sincronizacion", "cuerpo de aceleracion"] },
+    { id: "embrague", name: "Embrague", icon: "embrague_moto", km: 30000, aliases: ["kit de embrague", "embrague", "discos de embrague", "disco de embrague", "placas de embrague"] },
+    { id: "escape", name: "Sistema de escape", icon: "escape_moto", aliases: ["escape", "silenciador", "cano de escape", "colector"] },
+  ],
+  transmision: [
+    { id: "kit_arrastre", name: "Kit de arrastre", icon: "kit_arrastre", km: 20000, aliases: ["kit de arrastre", "kit de transmision", "cadena pinon y corona", "pinon y corona", "cadena", "pinon", "corona"] },
+    { id: "lubricacion_cadena", name: "Lubricación de cadena", icon: "lubricacion_cadena", km: 800, aliases: ["lubricacion de cadena", "lubricar cadena", "limpieza de cadena", "grasa de cadena"] },
+    { id: "tension_cadena", name: "Tensado de cadena", icon: "tension_cadena", km: 2000, aliases: ["tensado de cadena", "tension de cadena", "tensar cadena", "ajuste de cadena"] },
+  ],
+  tren_delantero: [
+    { id: "aceite_horquilla", name: "Aceite de horquilla", icon: "aceite_horquilla", km: 20000, days: 730, aliases: ["aceite de horquilla", "aceite de barrales", "aceite horquilla", "horquilla", "barrales"] },
+    { id: "retenes_horquilla", name: "Retenes de horquilla", icon: "retenes_horquilla", aliases: ["retenes de horquilla", "retenes", "reten", "guardapolvos de horquilla"] },
+    { id: "rodamientos_direccion", name: "Rodamientos de dirección", icon: "rodamientos_direccion", km: 20000, aliases: ["rodamientos de direccion", "cazoletas de direccion", "direccion", "pipa"] },
+    { id: "rulemanes_del", name: "Rulemanes de rueda delantera", icon: "rulemanes", aliases: ["rulemanes delanteros", "ruleman delantero", "rulemanes de rueda delantera", "rulemanes", "ruleman", "rodamientos"] },
+  ],
+  tren_trasero: [
+    { id: "amortiguadores_tras", name: "Amortiguador trasero", icon: "amortiguador_moto", aliases: ["amortiguador trasero", "amortiguadores traseros", "amortiguadores", "amortiguador", "mono amortiguador", "monoshock"] },
+    { id: "bujes_tras", name: "Bujes del basculante", icon: "bujes_tras", km: 20000, aliases: ["bujes del basculante", "basculante", "bieletas", "bujes", "buje"] },
+    { id: "rulemanes_tras", name: "Rulemanes de rueda trasera", icon: "rulemanes", aliases: ["rulemanes traseros", "ruleman trasero", "rulemanes de rueda trasera", "rulemanes", "ruleman", "rodamientos"] },
+  ],
+  frenos: [
+    { id: "pastillas_del", name: "Pastillas delanteras", icon: "pastillas", km: 15000, aliases: ["pastillas delanteras", "pastilla delantera", "pastillas de freno", "pastillas", "pastilla"] },
+    { id: "discos_del", name: "Disco delantero", icon: "disco_moto", km: 40000, aliases: ["discos delanteros", "disco delantero", "discos de freno", "discos", "disco"] },
+    { id: "pastillas_tras", name: "Pastillas traseras", icon: "pastillas", km: 20000, aliases: ["pastillas traseras", "pastilla trasera"] },
+    { id: "discos_tras", name: "Disco trasero", icon: "disco_moto", aliases: ["discos traseros", "disco trasero"] },
+    { id: "cintas", name: "Zapatas de freno (tambor)", icon: "zapatas_moto", km: 20000, aliases: ["zapatas", "zapata", "cintas", "cinta", "tambor", "campana"] },
+    { id: "liquido_frenos", name: "Líquido de frenos", icon: "liquido_frenos", km: 20000, days: 730, aliases: ["liquido de frenos", "liquido de freno", "liquido frenos", "dot 4", "dot4"] },
+    { id: "flexibles", name: "Flexibles de freno", icon: "flexibles", aliases: ["flexibles", "flexible", "latiguillos", "latiguillo"] },
+    { id: "calipers", name: "Calipers", icon: "calipers", aliases: ["calipers", "caliper", "pinzas", "pinza", "mordaza", "bomba de freno"] },
+  ],
+  neumaticos: [
+    { id: "cubiertas_del", name: "Cubierta delantera", icon: "cubierta_moto", km: 15000, days: 1825, aliases: ["cubierta delantera", "neumatico delantero", "cubiertas", "cubierta", "neumaticos", "neumatico", "gomas", "goma"] },
+    { id: "cubiertas_tras", name: "Cubierta trasera", icon: "cubierta_moto", km: 10000, days: 1825, aliases: ["cubierta trasera", "neumatico trasero"] },
+    { id: "presion", name: "Presión de neumáticos", icon: "gauge", days: 15, aliases: ["presion", "inflado", "calibracion"] },
+    { id: "camaras", name: "Cámaras", icon: "camaras", aliases: ["camaras", "camara"] },
+    { id: "balanceo", name: "Balanceo", icon: "balanceo_moto", aliases: ["balanceo"] },
+    { id: "llantas", name: "Llantas y rayos", icon: "llanta_moto", aliases: ["llantas", "llanta", "rayos", "rayo"] },
+  ],
+  electrico: [
+    { id: "bateria", name: "Batería", icon: "battery", days: 1095, aliases: ["bateria"] },
+    { id: "luces_del", name: "Luz delantera", icon: "faro_moto", aliases: ["luz delantera", "faro", "optica", "luz baja", "luz alta", "lamparas", "lampara", "luces", "luz"] },
+    { id: "luces_tras", name: "Luz trasera, freno y giros", icon: "luz_trasera_moto", aliases: ["luz trasera", "luz de freno", "stop", "giros", "giro", "guinos", "luces traseras"] },
+    { id: "fusibles", name: "Fusibles y relés", icon: "fusibles", aliases: ["fusibles", "fusible", "reles", "rele"] },
+    { id: "bocina", name: "Bocina", icon: "bocina", aliases: ["bocina"] },
+    { id: "arranque", name: "Motor de arranque", icon: "arranque_moto", aliases: ["motor de arranque", "arranque", "burro"] },
+    { id: "regulador", name: "Regulador / rectificador", icon: "regulador", aliases: ["regulador", "rectificador", "regulador de voltaje", "estator"] },
+  ],
+  carroceria: [
+    { id: "cables", name: "Cables de acelerador y embrague", icon: "cables_moto", km: 6000, days: 365, aliases: ["cables", "cable de acelerador", "cable de embrague", "cable acelerador", "cable embrague", "chicotes", "chicote"] },
+    { id: "caballete", name: "Caballete y pata lateral", icon: "caballete", days: 365, aliases: ["caballete", "pata lateral", "pata de apoyo", "pie de apoyo"] },
+    { id: "lavado", name: "Lavado", icon: "lavado_moto", days: 30, aliases: ["lavado", "lavadero"] },
+    { id: "encerado", name: "Encerado y pulido", icon: "encerado", days: 180, aliases: ["encerado", "pulido", "cera"] },
+    { id: "pintura", name: "Pintura y carenado", icon: "carenado_moto", aliases: ["pintura", "carenado", "plasticos", "retoque"] },
+  ],
+};
+
+const DEFS_BY_TYPE: Record<VehicleTypeId, Partial<Record<SectionId, PartDef[]>>> = {
+  car: CAR_DEFS,
+  motorcycle: MOTORCYCLE_DEFS,
+};
+
+function buildCatalog(defsBySection: Partial<Record<SectionId, PartDef[]>>): CatalogPart[] {
+  return (Object.entries(defsBySection) as Array<[SectionId, PartDef[]]>).flatMap(([section, defs]) =>
     defs.map(({ km, days, aliases, ...def }) => ({
       ...def,
       section,
@@ -135,14 +211,34 @@ export const PARTS_CATALOG: CatalogPart[] = (Object.entries(DEFS) as Array<[Sect
       interval_days: days ?? null,
       aliases: aliases ?? [normalizeText(def.name)],
     }))
-);
+  );
+}
 
-export const CATALOG_BY_ID: Record<string, CatalogPart> = Object.fromEntries(
-  PARTS_CATALOG.map((p) => [p.id, p])
-);
+export const CATALOGS: Record<VehicleTypeId, CatalogPart[]> = {
+  car: buildCatalog(DEFS_BY_TYPE.car),
+  motorcycle: buildCatalog(DEFS_BY_TYPE.motorcycle),
+};
 
-export function partsOfSection(section: SectionId): CatalogPart[] {
-  return PARTS_CATALOG.filter((p) => p.section === section);
+const CATALOG_INDEX: Record<VehicleTypeId, Record<string, CatalogPart>> = {
+  car: Object.fromEntries(CATALOGS.car.map((p) => [p.id, p])),
+  motorcycle: Object.fromEntries(CATALOGS.motorcycle.map((p) => [p.id, p])),
+};
+
+/** The car catalog (used by the legacy migration, which only ever had cars). */
+export const PARTS_CATALOG: CatalogPart[] = CATALOGS.car;
+
+/** Catalog part with this id for a vehicle type (null if the type has no such part). */
+export function catalogPart(id: string | null | undefined, type: VehicleTypeId): CatalogPart | null {
+  return (id && CATALOG_INDEX[type][id]) || null;
+}
+
+/** Whether some vehicle type has a catalog part with this id. */
+export function isKnownPartId(id: string | null | undefined): id is string {
+  return !!id && Object.values(CATALOG_INDEX).some((index) => id in index);
+}
+
+export function partsOfSection(section: SectionId, type: VehicleTypeId): CatalogPart[] {
+  return CATALOGS[type].filter((p) => p.section === section);
 }
 
 /** Firestore id of the component created for a catalog part. */
@@ -166,11 +262,15 @@ const escapeRe = (s: string) => s.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
  * Catalog part a free-text name refers to, within a section. The longest
  * matching alias wins, so "filtro de aceite" beats "aceite".
  */
-export function matchCatalogPart(name: string, section: SectionId): CatalogPart | null {
+export function matchCatalogPart(
+  name: string,
+  section: SectionId,
+  type: VehicleTypeId
+): CatalogPart | null {
   const n = cleanName(name);
   if (!n) return null;
   let best: { part: CatalogPart; len: number } | null = null;
-  for (const part of partsOfSection(section)) {
+  for (const part of partsOfSection(section, type)) {
     for (const alias of [normalizeText(part.name), ...part.aliases]) {
       if (best && alias.length <= best.len) continue;
       if (new RegExp(`(^| )${escapeRe(alias)}( |$)`).test(n)) best = { part, len: alias.length };

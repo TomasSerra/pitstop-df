@@ -1,9 +1,12 @@
 /**
- * The fixed sections of the car. Each one is tied to a zone of the 3D model
- * (see components/car3d/zones.ts) and groups free-form components.
+ * Every section any vehicle type can have. Each one is tied to a zone of the 3D
+ * model (see components/car3d/zones.ts) and groups components. Which sections a
+ * vehicle shows, and their labels, depend on its type (lib/vehicle-types.ts):
+ * use `sectionsOf(type)` / `sectionConfig(id, type)` in the UI.
  */
 export const SECTION_IDS = [
   "motor",
+  "transmision",
   "tren_delantero",
   "tren_trasero",
   "frenos",
@@ -28,6 +31,12 @@ export const SECTIONS: Record<SectionId, SectionConfig> = {
     label: "Motor",
     description: "Mantené al día las piezas clave de tu motor",
     icon: "engine",
+  },
+  transmision: {
+    id: "transmision",
+    label: "Transmisión",
+    description: "Cadena, piñón y corona",
+    icon: "transmision",
   },
   tren_delantero: {
     id: "tren_delantero",
@@ -70,9 +79,9 @@ export const SECTIONS: Record<SectionId, SectionConfig> = {
 export const SECTION_LIST: SectionConfig[] = SECTION_IDS.map((id) => SECTIONS[id]);
 
 /**
- * Sections shown on the 3D home: the car sections plus "documentacion" (VTV,
- * registro, seguro…), which has a zone on the model but holds documents, not
- * components — so it is not a `SectionId`.
+ * Sections shown on the 3D home: the vehicle sections plus "documentacion"
+ * (VTV, registro, seguro…), which has a zone on the model but holds documents,
+ * not components — so it is not a `SectionId`.
  */
 export const DOCUMENTS_SECTION_ID = "documentacion" as const;
 export const HOME_SECTION_IDS = [...SECTION_IDS, DOCUMENTS_SECTION_ID] as const;

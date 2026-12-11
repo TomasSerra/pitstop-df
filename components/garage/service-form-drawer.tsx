@@ -21,7 +21,8 @@ import { Textarea } from "@/components/ui/textarea";
 import type { Car, CarComponent, ServiceRecord } from "@/lib/types";
 import { useGarageMutations, type GaragePart } from "@/lib/hooks/use-garage";
 import { PartIcon, iconKeyForComponent } from "@/lib/part-icons";
-import { SECTION_LIST, type SectionId } from "@/lib/sections";
+import type { SectionId } from "@/lib/sections";
+import { ofTheVehicle, sectionsOf, vehicleTypeOf, type VehicleTypeId } from "@/lib/vehicle-types";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { computeNextDue, todayISO } from "@/lib/utils/component-status";
 import { formatKm } from "@/lib/utils/format";
@@ -45,11 +46,13 @@ function parseIntOrNull(v: string): number | null {
 /** Pick the part a change was made to. */
 function PartSelect({
   parts,
+  vehicleType,
   value,
   onChange,
   disabled,
 }: {
   parts: GaragePart[];
+  vehicleType: VehicleTypeId;
   value: string | null;
   onChange: (id: string) => void;
   disabled?: boolean;
@@ -62,7 +65,7 @@ function PartSelect({
       <SelectContent>
         {parts.map((p) => (
           <SelectItem key={p.id} value={p.id}>
-            <PartIcon iconKey={iconKeyForComponent(p)} size="sm" className="size-7 shrink-0 rounded-lg [&_svg]:size-3.5" />
+            <PartIcon iconKey={iconKeyForComponent(p, vehicleType)} size="sm" className="size-7 shrink-0 rounded-lg [&_svg]:size-3.5" />
             <span className="truncate">{p.name}</span>
           </SelectItem>
         ))}
@@ -91,14 +94,15 @@ export function ServiceFormDrawer({
   car: Car;
   component?: CarComponent | null;
   parts?: GaragePart[];
-  partsBySection?: Record<SectionId, GaragePart[]>;
+  partsBySection?: Partial<Record<SectionId, GaragePart[]>>;
   service?: ServiceRecord | null;
   onSaved?: (componentId: string) => void;
 }) {
   const { addService, updateService, deleteService, isSaving } = useGarageMutations(car);
   const [pickedSection, setPickedSection] = useState<SectionId | null>(null);
   const [pickedId, setPickedId] = useState<string | null>(null);
-  const pickable = partsBySection ? (pickedSection ? partsBySection[pickedSection] : []) : parts;
+  const vehicleType = vehicleTypeOf(car);
+  const pickable = partsBySection ? ((pickedSection && partsBySection[pickedSection]) || []) : parts;
   const component: CarComponent | null =
     fixedComponent ?? pickable.find((p) => p.id === pickedId) ?? null;
   const [form, setForm] = useState<FormState>(() => initial());
@@ -164,11 +168,11 @@ export function ServiceFormDrawer({
       if (service) {
         const res = await updateService(service.id, payload);
         toast.success("Registro actualizado");
-        if (res.bumpedKm) toast("Actualizamos el kilometraje del auto");
+        if (res.bumpedKm) toast(`Actualizamos el kilometraje ${ofTheVehicle(vehicleType)}`);
       } else {
         const res = await addService(payload, component);
         toast.success(`Cambio de ${component.name} registrado`);
-        if (res.bumpedKm && km) toast(`Kilometraje del auto actualizado a ${formatKm(km)}`);
+        if (res.bumpedKm && km) toast(`Kilometraje ${ofTheVehicle(vehicleType)} actualizado a ${formatKm(km)}`);
       }
       onOpenChange(false);
       onSaved?.(component.id);
@@ -220,7 +224,7 @@ export function ServiceFormDrawer({
                     <SelectValue placeholder="Elegí la sección" />
                   </SelectTrigger>
                   <SelectContent>
-                    {SECTION_LIST.map((sec) => (
+                    {sectionsOf(vehicleType).map((sec) => (
                       <SelectItem key={sec.id} value={sec.id}>
                         <PartIcon iconKey={sec.icon} size="sm" className="size-7 shrink-0 rounded-lg [&_svg]:size-3.5" />
                         <span className="truncate">{sec.label}</span>
@@ -235,6 +239,7 @@ export function ServiceFormDrawer({
                 <Label htmlFor="svc-part">Pieza</Label>
                 <PartSelect
                   parts={pickable}
+                  vehicleType={vehicleType}
                   value={pickedId}
                   disabled={!!partsBySection && !pickedSection}
                   onChange={(id) => {

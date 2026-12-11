@@ -4,6 +4,7 @@ import { ClipboardCheck, CreditCard, FileText, Fuel, IdCard, RectangleHorizontal
 import type { CarDocument, DocumentTypeId, UserSettings } from "@/lib/types";
 import { DEFAULT_USER_SETTINGS } from "@/lib/types";
 import type { ComponentStatus } from "@/lib/utils/component-status";
+import { VEHICLE_TYPES, type VehicleTypeId } from "@/lib/vehicle-types";
 
 export interface DocumentType {
   id: DocumentTypeId;
@@ -37,7 +38,7 @@ export const DOCUMENT_TYPES: Record<DocumentTypeId, DocumentType> = {
   seguro: {
     id: "seguro",
     label: "Seguro",
-    hint: "Póliza del auto",
+    hint: "Póliza del vehículo",
     icon: ShieldCheck,
     iconKey: "seguro_auto",
     validity_months: 12,
@@ -77,6 +78,28 @@ export const DOCUMENT_TYPES: Record<DocumentTypeId, DocumentType> = {
 };
 
 export const DOCUMENT_TYPE_LIST = Object.values(DOCUMENT_TYPES);
+
+const MOTORCYCLE_DOCUMENT_ICONS: Partial<Record<DocumentTypeId, string>> = {
+  vtv: "vtv_moto",
+  seguro: "seguro_moto",
+  cedula: "cedula_moto",
+  patente: "patente_moto",
+};
+
+export function documentIconKey(id: string | null | undefined, vehicleType: VehicleTypeId): string {
+  const definition = documentType(id);
+  return (vehicleType === "motorcycle" ? MOTORCYCLE_DOCUMENT_ICONS[definition.id] : undefined) ?? definition.iconKey;
+}
+
+/** Document types that apply to a vehicle type, in display order. */
+export function documentTypesOf(type: VehicleTypeId): DocumentType[] {
+  return VEHICLE_TYPES[type].documentTypes.map((id) => DOCUMENT_TYPES[id]);
+}
+
+/** Whether a document applies to a vehicle type (unknown types count as "otro"). */
+export function isDocumentAvailable(doc: Pick<CarDocument, "type">, type: VehicleTypeId): boolean {
+  return VEHICLE_TYPES[type].documentTypes.includes(documentType(doc.type).id);
+}
 
 export function documentType(id: string | null | undefined): DocumentType {
   return DOCUMENT_TYPES[(id as DocumentTypeId) ?? "otro"] ?? DOCUMENT_TYPES.otro;

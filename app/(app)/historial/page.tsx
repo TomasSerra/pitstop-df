@@ -22,12 +22,13 @@ import { DocumentRow } from "@/components/garage/document-row";
 import { StatusPill } from "@/components/garage/status";
 import { useAuth } from "@/lib/firebase/auth-context";
 import type { DocumentWithStatus } from "@/lib/documents";
-import { useCar } from "@/lib/hooks/use-car";
+import { useCar, useVehicleType } from "@/lib/hooks/use-car";
 import { useDocuments } from "@/lib/hooks/use-documents";
 import { useGarage, type ComponentWithStatus } from "@/lib/hooks/use-garage";
 import { useUserSettings } from "@/lib/hooks/use-user-settings";
 import { PartIcon, iconKeyForComponent } from "@/lib/part-icons";
-import { SECTION_LIST, type SectionId } from "@/lib/sections";
+import type { SectionId } from "@/lib/sections";
+import { sectionsOf } from "@/lib/vehicle-types";
 import type { ServiceRecord } from "@/lib/types";
 import { cn } from "@/lib/utils";
 import { todayISO } from "@/lib/utils/component-status";
@@ -47,6 +48,7 @@ function capitalize(s: string) {
 export default function HistorialPage() {
   const { loading: authLoading } = useAuth();
   const { currentCar, isLoading: carLoading } = useCar();
+  const vehicleType = useVehicleType();
   const { settings } = useUserSettings();
   const { components, services, isLoading } = useGarage(currentCar, settings);
   const { documents, alerts: documentAlerts } = useDocuments(currentCar, settings);
@@ -73,8 +75,8 @@ export default function HistorialPage() {
 
   const usedSections = useMemo(() => {
     const set = new Set(components.map((c) => c.section).filter(Boolean));
-    return SECTION_LIST.filter((s) => set.has(s.id));
-  }, [components]);
+    return sectionsOf(vehicleType).filter((s) => set.has(s.id));
+  }, [components, vehicleType]);
 
   return (
     <div className="pb-safe-nav">
@@ -148,7 +150,7 @@ export default function HistorialPage() {
             ))}
           </div>
         ) : !currentCar ? (
-          <EmptyState title="Todavía no tenés un auto" body="Agregalo desde Mi auto para empezar tu historial." />
+          <EmptyState title="Todavía no tenés un vehículo" body="Agregá tu auto o tu moto desde el inicio para empezar tu historial." />
         ) : view === "timeline" ? (
           <Timeline
             services={filteredServices}
@@ -197,11 +199,12 @@ function EmptyState({ title, body }: { title: string; body: string }) {
 }
 
 function ServiceRow({ service, component }: { service: ServiceRecord; component?: ComponentWithStatus }) {
+  const vehicleType = useVehicleType();
   const name = component?.name ?? "Componente eliminado";
   const detail = [service.brand, service.model].filter(Boolean).join(" ");
   const content = (
     <>
-      <PartIcon iconKey={component ? iconKeyForComponent(component, "generic") : "generic"} size="sm" />
+      <PartIcon iconKey={component ? iconKeyForComponent(component, vehicleType, "generic") : "generic"} size="sm" />
       <div className="min-w-0 flex-1">
         <p className="truncate font-semibold">{name}</p>
         <p className="truncate text-sm text-muted-foreground">
@@ -226,13 +229,14 @@ function ServiceRow({ service, component }: { service: ServiceRecord; component?
 }
 
 function UpcomingRow({ component }: { component: ComponentWithStatus }) {
+  const vehicleType = useVehicleType();
   const remaining = formatRemaining(component.statusInfo.kmRemaining, component.statusInfo.daysRemaining);
   return (
     <Link
       href={componentHref(component)}
       className="tile-3d flex items-center gap-3 rounded-[22px] p-3 pr-4 transition active:scale-[0.98]"
     >
-      <PartIcon iconKey={iconKeyForComponent(component, "generic")} size="sm" />
+      <PartIcon iconKey={iconKeyForComponent(component, vehicleType, "generic")} size="sm" />
       <div className="min-w-0 flex-1">
         <p className="truncate font-semibold">{component.name}</p>
         <p className="truncate text-sm text-muted-foreground">{remaining ?? "Sin próximo cambio"}</p>
@@ -256,6 +260,7 @@ function Timeline({
   /** Documents expired or about to expire. */
   documents: DocumentWithStatus[];
 }) {
+  const vehicleType = useVehicleType();
   const upcoming = components
     .filter((c) => c.statusInfo.status === "overdue" || c.statusInfo.status === "critical")
     .slice(0, 4);
@@ -284,7 +289,7 @@ function Timeline({
         <section className="space-y-2">
           <h2 className="px-1 text-sm font-semibold uppercase tracking-wide text-primary">Documentación por vencer</h2>
           {documents.map((d) => (
-            <DocumentRow key={d.id} document={d} href={DOCUMENTS_HREF} />
+            <DocumentRow key={d.id} document={d} vehicleType={vehicleType} href={DOCUMENTS_HREF} />
           ))}
         </section>
       )}
@@ -341,6 +346,7 @@ function CalendarView({
   byId: Map<string, ComponentWithStatus>;
   documents: DocumentWithStatus[];
 }) {
+  const vehicleType = useVehicleType();
   const [month, setMonth] = useState(() => startOfMonth(new Date()));
   const [selected, setSelected] = useState<string | null>(todayISO());
   const today = todayISO();
@@ -470,7 +476,7 @@ function CalendarView({
               {capitalize(format(parseISO(selected), "EEEE d 'de' MMMM", { locale: es }))}
             </h2>
             {selectedDocs.map((d) => (
-              <DocumentRow key={`doc-${d.id}`} document={d} href={DOCUMENTS_HREF} />
+              <DocumentRow key={`doc-${d.id}`} document={d} vehicleType={vehicleType} href={DOCUMENTS_HREF} />
             ))}
             {selectedDue.map((c) => (
               <UpcomingRow key={`due-${c.id}`} component={c} />

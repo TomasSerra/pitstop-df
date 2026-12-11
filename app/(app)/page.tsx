@@ -32,15 +32,15 @@ import { buildSectionParts } from "@/lib/garage-parts";
 import { useUserSettings } from "@/lib/hooks/use-user-settings";
 import { PartIcon } from "@/lib/part-icons";
 import { updateScrollTopFade } from "@/lib/scroll-top-fade";
+import { DOCUMENTS_SECTION_ID, HOME_SECTIONS, type HomeSectionId, type SectionId } from "@/lib/sections";
 import {
-  DOCUMENTS_SECTION_ID,
-  HOME_SECTIONS,
-  SECTIONS,
-  SECTION_IDS,
-  isHomeSectionId,
-  type HomeSectionId,
-  type SectionId,
-} from "@/lib/sections";
+  VEHICLE_TYPES,
+  hasSection,
+  isHomeSectionIdFor,
+  ofTheVehicle,
+  sectionConfig,
+  vehicleTypeOf,
+} from "@/lib/vehicle-types";
 import { worstStatus } from "@/lib/utils/component-status";
 import { formatAgo, formatExpiry } from "@/lib/utils/format";
 import { cn } from "@/lib/utils";
@@ -83,29 +83,35 @@ function HomeContent() {
   const { settings } = useUserSettings();
   const { components, services, isLoading } = useGarage(currentCar, settings);
   const { documents, alerts: documentAlerts, isLoading: documentsLoading } = useDocuments(currentCar, settings);
+  const vehicleType = vehicleTypeOf(currentCar);
+  const sectionIds = VEHICLE_TYPES[vehicleType].sections;
 
   // Every section lists all its catalog parts (registered or not) plus custom ones.
   const partsBySection = useMemo(
     () =>
       Object.fromEntries(
-        SECTION_IDS.map((id) => [id, buildSectionParts(id, components, settings)])
-      ) as Record<SectionId, GaragePart[]>,
-    [components, settings]
+        sectionIds.map((id) => [id, buildSectionParts(id, components, vehicleType, settings)])
+      ) as Partial<Record<SectionId, GaragePart[]>>,
+    [components, settings, sectionIds, vehicleType]
   );
 
   const sParam = params.get("s");
   const cParam = params.get("c");
   const selectedComponent: GaragePart | null = useMemo(() => {
     if (!cParam) return null;
-    for (const id of SECTION_IDS) {
-      const found = partsBySection[id].find((p) => p.id === cParam);
+    for (const id of sectionIds) {
+      const found = partsBySection[id]?.find((p) => p.id === cParam);
       if (found) return found;
     }
     const other = components.find((c) => c.id === cParam);
     return other ? { ...other, virtual: false } : null;
-  }, [cParam, partsBySection, components]);
-  // `focus` is what the 3D stage shows (any home section); `section` is only set for car sections.
-  const focus: HomeSectionId | null = isHomeSectionId(sParam) ? sParam : selectedComponent?.section ?? null;
+  }, [cParam, partsBySection, components, sectionIds]);
+  // `focus` is what the 3D stage shows (any home section); `section` is only set for vehicle sections.
+  const focus: HomeSectionId | null = isHomeSectionIdFor(vehicleType, sParam)
+    ? sParam
+    : hasSection(vehicleType, selectedComponent?.section)
+      ? selectedComponent.section
+      : null;
   const section: SectionId | null = focus && focus !== DOCUMENTS_SECTION_ID ? focus : null;
 
   const [resetKey, setResetKey] = useState(0);
@@ -166,13 +172,12 @@ function HomeContent() {
   }, [cParam, pathname, router, section]);
 
   const bySection = useMemo(() => {
-    const map = Object.fromEntries(SECTION_IDS.map((id) => [id, [] as ComponentWithStatus[]])) as Record<
-      SectionId,
-      ComponentWithStatus[]
+    const map = Object.fromEntries(sectionIds.map((id) => [id, [] as ComponentWithStatus[]])) as Partial<
+      Record<SectionId, ComponentWithStatus[]>
     >;
-    for (const c of components) if (c.section) map[c.section].push(c);
+    for (const c of components) if (c.section) map[c.section]?.push(c);
     return map;
-  }, [components]);
+  }, [components, sectionIds]);
 
   const documentsStatus = worstStatus(documents.map((d) => d.statusInfo.status));
   const documentsSubtitle = documentAlerts.length
@@ -189,47 +194,48 @@ function HomeContent() {
       lastDays: null,
       caption: documents.length ? `${documents.length} ${documents.length === 1 ? "cargado" : "cargados"}` : "Sin cargar",
     };
-    const car = Object.fromEntries(
-      SECTION_IDS.map((id) => {
-        const list = bySection[id];
+    const vehicle = Object.fromEntries(
+      sectionIds.map((id) => {
+        const list = bySection[id] ?? [];
         const days = list.map((c) => c.statusInfo.daysSince).filter((d): d is number => d !== null);
         return [
           id,
           {
             status: worstStatus(list.map((c) => c.statusInfo.status)),
             count: list.length,
-            total: partsBySection[id].length,
+            total: partsBySection[id]?.length ?? 0,
             lastDays: days.length ? Math.min(...days) : null,
           } satisfies SectionSummary,
         ];
       })
-    ) as Record<SectionId, SectionSummary>;
-    return { ...car, [DOCUMENTS_SECTION_ID]: docs } as Record<HomeSectionId, SectionSummary>;
-  }, [bySection, partsBySection, documents.length, documentsStatus]);
+    ) as Partial<Record<SectionId, SectionSummary>>;
+    return { ...vehicle, [DOCUMENTS_SECTION_ID]: docs } as Partial<Record<HomeSectionId, SectionSummary>>;
+  }, [bySection, partsBySection, documents.length, documentsStatus, sectionIds]);
 
   const labels = useMemo(
     () =>
       ({
         ...Object.fromEntries(
-        SECTION_IDS.map((id) => [
+        sectionIds.map((id) => [
           id,
           {
-            status: summaries[id].status,
-            subtitle: summaries[id].count
-              ? formatAgo(summaries[id].lastDays) ?? "Sin registros"
+            status: summaries[id]?.status ?? "unknown",
+            subtitle: summaries[id]?.count
+              ? formatAgo(summaries[id]?.lastDays ?? null) ?? "Sin registros"
               : "Sin registros",
           } satisfies SectionLabel,
         ])
         ),
         [DOCUMENTS_SECTION_ID]: { status: documentsStatus, subtitle: documentsSubtitle },
-      }) as Record<HomeSectionId, SectionLabel>,
-    [summaries, documentsStatus, documentsSubtitle]
+      }) as Partial<Record<HomeSectionId, SectionLabel>>,
+    [summaries, documentsStatus, documentsSubtitle, sectionIds]
   );
 
   const unassigned = components.filter((c) => !c.section).length;
   const showReview = !!currentCar && (unassigned > 0 || (components.length > 0 && !currentCar.migration_reviewed));
   const nextOverall = components.find(isUrgent) ?? null;
-  const sectionParts = section ? partsBySection[section] : [];
+  const sectionParts = (section && partsBySection[section]) || [];
+  const sectionInfo = section ? sectionConfig(section, vehicleType) : null;
   const registeredParts = sectionParts.filter((p) => !p.virtual);
   const pendingParts = sectionParts.filter((p) => p.virtual);
 
@@ -279,10 +285,10 @@ function HomeContent() {
       </div>
     ) : !currentCar ? (
       <EmptyPanel className="pointer-events-auto space-y-3 text-base">
-        <p className="text-lg font-semibold text-foreground">Sumá tu primer auto</p>
-        <p>Registrá tu auto para empezar a seguir sus mantenimientos.</p>
+        <p className="text-lg font-semibold text-foreground">Sumá tu primer vehículo</p>
+        <p>Registrá tu auto o tu moto para empezar a seguir sus mantenimientos.</p>
         <Button size="lg" className="w-full" onClick={() => setAddCarOpen(true)}>
-          <Plus /> Agregar mi auto
+          <Plus /> Agregar mi vehículo
         </Button>
       </EmptyPanel>
     ) : (
@@ -309,14 +315,14 @@ function HomeContent() {
               <DocumentsPanel car={currentCar} documents={documents} />
             </div>
           </motion.div>
-        ) : mode === "section" && section ? (
+        ) : mode === "section" && section && sectionInfo ? (
           <motion.div key={`s-${section}`} {...panelAnimation} className={panelClass}>
             <div className={cn("space-y-4", sheet ? sheetBody : "p-4 sm:p-5")}>
               <div className="flex items-center gap-3">
-                <PartIcon iconKey={SECTIONS[section].icon} size="md" />
+                <PartIcon iconKey={sectionInfo.icon} size="md" />
                 <div className="min-w-0">
-                  <h2 className="text-lg font-bold leading-tight">Piezas de {SECTIONS[section].label.toLowerCase()}</h2>
-                  <p className="text-sm text-muted-foreground">{SECTIONS[section].description}</p>
+                  <h2 className="text-lg font-bold leading-tight">Piezas de {sectionInfo.label.toLowerCase()}</h2>
+                  <p className="text-sm text-muted-foreground">{sectionInfo.description}</p>
                 </div>
               </div>
               <Button size="lg" className="w-full" onClick={() => setServiceOpen(true)}>
@@ -335,7 +341,7 @@ function HomeContent() {
               {pendingParts.length > 0 && (
                 <div className="space-y-2">
                   <h3 className="px-1 text-sm font-semibold text-muted-foreground">
-                    {registeredParts.length ? "Sin registrar" : `Piezas de ${SECTIONS[section].label.toLowerCase()}`}
+                    {registeredParts.length ? "Sin registrar" : `Piezas de ${sectionInfo.label.toLowerCase()}`}
                   </h3>
                   <div className="grid gap-2 sm:grid-cols-2 lg:grid-cols-1">
                     {pendingParts.map((c) => (
@@ -354,9 +360,17 @@ function HomeContent() {
               settings={settings}
               onOpen={() => nextOverall && go({ s: nextOverall.section, c: nextOverall.id })}
             />
-            <SectionGrid summaries={summaries} active={focus} animateEntrance={isDesktop} onSelect={(id) => go({ s: id })} />
+            <SectionGrid
+              vehicleType={vehicleType}
+              summaries={summaries}
+              active={focus}
+              animateEntrance={isDesktop}
+              onSelect={(id) => go({ s: id })}
+            />
             {components.length === 0 && (
-              <EmptyPanel>Elegí una parte del auto y registrá el último cambio de cada pieza para empezar.</EmptyPanel>
+              <EmptyPanel>
+                Elegí una parte {ofTheVehicle(vehicleType)} y registrá el último cambio de cada pieza para empezar.
+              </EmptyPanel>
             )}
           </motion.div>
         )}
@@ -369,14 +383,14 @@ function HomeContent() {
       <AppHeader
         onBack={goBack}
         title={selectedComponent.name}
-        subtitle={section ? SECTIONS[section].label : "Sin sección"}
+        subtitle={sectionInfo ? sectionInfo.label : "Sin sección"}
       />
-    ) : mode === "section" && section ? (
+    ) : mode === "section" && section && sectionInfo ? (
       <AppHeader
         onBack={goBack}
-        leading={<PartIcon iconKey={SECTIONS[section].icon} size="sm" />}
-        title={SECTIONS[section].label}
-        subtitle={labels[section].subtitle}
+        leading={<PartIcon iconKey={sectionInfo.icon} size="sm" />}
+        title={sectionInfo.label}
+        subtitle={labels[section]?.subtitle ?? null}
       />
     ) : mode === "documents" ? (
       <AppHeader
@@ -410,7 +424,7 @@ function HomeContent() {
                   section={focus}
                   mobile={!isDesktop}
                   chassisColor={currentCar?.chassis_color}
-                  bodyType={getCarBodyType(currentCar?.body_type).id}
+                  bodyType={getCarBodyType(currentCar?.body_type, vehicleType).id}
                   labels={labels}
                   resetKey={resetKey}
                   onViewRotatedChange={setViewRotated}
@@ -430,7 +444,7 @@ function HomeContent() {
               <AnimatePresence mode="wait">
                 {!showVehicle ? null : mode === "home" && !viewRotated ? (
                   <motion.div key="hint" {...panelMotion} className="glass-strong flex items-center gap-2 rounded-full px-4 py-2 text-sm font-medium">
-                    <Pointer aria-hidden="true" className="size-4 text-primary" /> Tocá una parte del auto
+                    <Pointer aria-hidden="true" className="size-4 text-primary" /> Tocá una parte {ofTheVehicle(vehicleType)}
                   </motion.div>
                 ) : (
                   <motion.button

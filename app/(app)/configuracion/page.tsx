@@ -28,6 +28,7 @@ import { useCar } from "@/lib/hooks/use-car";
 import { useGarage } from "@/lib/hooks/use-garage";
 import { useUserSettings } from "@/lib/hooks/use-user-settings";
 import { CAR_BODY_TYPES } from "@/lib/car-body-types";
+import { getVehicleType, vehicleTypeOf } from "@/lib/vehicle-types";
 import type { Car } from "@/lib/types";
 import { cn } from "@/lib/utils";
 import { formatKm } from "@/lib/utils/format";
@@ -53,14 +54,14 @@ export default function ConfiguracionPage() {
 
   return (
     <div className="pb-safe-nav">
-      <AppHeader title="Configuración" subtitle="Autos, alertas y cuenta" />
+      <AppHeader title="Configuración" subtitle="Vehículos, alertas y cuenta" />
 
       <div className="mx-auto w-full max-w-3xl space-y-6 px-4 lg:px-8">
         {!isLoading && !currentCar && (
           <div className="glass flex flex-col items-center gap-3 rounded-[32px] px-6 py-10 text-center">
-            <p className="text-lg font-bold">Todavía no agregaste tu auto</p>
+            <p className="text-lg font-bold">Todavía no agregaste tu vehículo</p>
             <Button size="lg" onClick={() => setCarDrawer({ open: true, car: null })}>
-              <Plus className="size-4" /> Agregar mi auto
+              <Plus className="size-4" /> Agregar mi vehículo
             </Button>
           </div>
         )}
@@ -97,7 +98,7 @@ export default function ConfiguracionPage() {
                 </button>
               }
             >
-              Mis autos
+              Mis vehículos
             </SectionTitle>
             <Group>
               {cars.map((car) => {
@@ -120,7 +121,7 @@ export default function ConfiguracionPage() {
                       <span className="min-w-0">
                         <span className="block truncate font-semibold">{car.name}</span>
                         <span className="block truncate text-sm text-muted-foreground">
-                          {car.brand} {car.model} · {formatKm(car.current_km ?? 0)}
+                          {getVehicleType(vehicleTypeOf(car)).label} · {car.brand} {car.model} · {formatKm(car.current_km ?? 0)}
                         </span>
                       </span>
                     </button>
@@ -287,6 +288,11 @@ function AlertSettings() {
   );
 }
 
+const LICENSE_URLS: Record<(typeof CAR_BODY_TYPES)[number]["credit"]["license"], string> = {
+  "CC BY 4.0": "https://creativecommons.org/licenses/by/4.0/",
+  "Sketchfab Standard": "https://sketchfab.com/licenses",
+};
+
 function Credits() {
   return (
     <section className="space-y-2">
@@ -301,8 +307,8 @@ function Credits() {
                 “{credit.title}”
               </a>{" "}
               de {credit.author} (
-              <a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noreferrer" className="font-semibold text-primary underline-offset-2 hover:underline">
-                CC BY 4.0
+              <a href={LICENSE_URLS[credit.license]} target="_blank" rel="noreferrer" className="font-semibold text-primary underline-offset-2 hover:underline">
+                {credit.license}
               </a>
               ), optimizado, recoloreado y con piezas animadas.
             </p>

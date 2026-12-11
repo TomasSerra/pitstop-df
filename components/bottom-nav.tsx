@@ -5,13 +5,20 @@ import Link from "next/link";
 import { usePathname, useSearchParams } from "next/navigation";
 import { useEffect, useRef } from "react";
 import { motion } from "motion/react";
+import { Motorbike } from "@/components/icons/motorbike";
+import { useVehicleType } from "@/lib/hooks/use-car";
+import { myVehicle } from "@/lib/vehicle-types";
 import { cn } from "@/lib/utils";
 
-export const navItems = [
-  { href: "/", icon: Car, label: "Mi auto" },
-  { href: "/historial", icon: History, label: "Historial" },
-  { href: "/configuracion", icon: Settings, label: "Configuración" },
-];
+/** Navigation entries; the home one follows the current vehicle ("Mi auto" / "Mi moto"). */
+function useNavItems() {
+  const vehicleType = useVehicleType();
+  return [
+    { href: "/", icon: vehicleType === "motorcycle" ? Motorbike : Car, label: myVehicle(vehicleType) },
+    { href: "/historial", icon: History, label: "Historial" },
+    { href: "/configuracion", icon: Settings, label: "Configuración" },
+  ];
+}
 
 function isActiveHref(pathname: string, href: string) {
   return href === "/" ? pathname === "/" : pathname.startsWith(href);
@@ -20,6 +27,7 @@ function isActiveHref(pathname: string, href: string) {
 /** Desktop navigation, shown in the header instead of the bottom bar. */
 export function HeaderNav({ className }: { className?: string }) {
   const pathname = usePathname();
+  const navItems = useNavItems();
   return (
     <nav aria-label="Navegación principal" className={cn("glass-strong rounded-full p-1", className)}>
       <ul className="flex items-center gap-1">
@@ -55,6 +63,7 @@ export function HeaderNav({ className }: { className?: string }) {
 }
 
 export function BottomNav() {
+  const navItems = useNavItems();
   const pathname = usePathname();
   const params = useSearchParams();
   const navRef = useRef<HTMLElement>(null);

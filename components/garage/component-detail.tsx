@@ -25,6 +25,7 @@ import {
 import type { Car, ServiceRecord } from "@/lib/types";
 import { useGarageMutations, type GaragePart } from "@/lib/hooks/use-garage";
 import { PartIcon, iconKeyForComponent } from "@/lib/part-icons";
+import { vehicleTypeOf } from "@/lib/vehicle-types";
 import { formatChangeInterval } from "@/lib/utils/change-interval";
 import { formatAgo, formatKm, formatMoney, formatRemaining } from "@/lib/utils/format";
 import { ProgressBar, StatusPill } from "./status";
@@ -106,7 +107,7 @@ export function ComponentDetail({
       {/* Hero */}
       <div className="flex items-start gap-4">
         <PartIcon
-          iconKey={iconKeyForComponent(component)}
+          iconKey={iconKeyForComponent(component, vehicleTypeOf(car))}
           size="lg"
         />
         <div className="min-w-0 flex-1 pt-1">

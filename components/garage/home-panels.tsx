@@ -5,7 +5,8 @@ import { CalendarDays, ChevronRight, ListChecks, TriangleAlert } from "lucide-re
 import { motion } from "motion/react";
 import type { ComponentWithStatus } from "@/lib/hooks/use-garage";
 import { PartIcon } from "@/lib/part-icons";
-import { HOME_SECTION_LIST, type HomeSectionId } from "@/lib/sections";
+import type { HomeSectionId } from "@/lib/sections";
+import { homeSectionsOf, type VehicleTypeId } from "@/lib/vehicle-types";
 import type { UserSettings } from "@/lib/types";
 import type { ComponentStatus } from "@/lib/utils/component-status";
 import { formatDuration, formatKm } from "@/lib/utils/format";
@@ -23,20 +24,22 @@ export interface SectionSummary {
 }
 
 export function SectionGrid({
+  vehicleType,
   summaries,
   active,
   animateEntrance,
   onSelect,
 }: {
-  summaries: Record<HomeSectionId, SectionSummary>;
+  vehicleType: VehicleTypeId;
+  summaries: Partial<Record<HomeSectionId, SectionSummary>>;
   active: HomeSectionId | null;
   animateEntrance: boolean;
   onSelect: (id: HomeSectionId) => void;
 }) {
   return (
     <div className="grid grid-cols-3 gap-3 sm:grid-cols-4 lg:grid-cols-3">
-      {HOME_SECTION_LIST.map((s, i) => {
-        const sum = summaries[s.id];
+      {homeSectionsOf(vehicleType).map((s, i) => {
+        const sum = summaries[s.id] ?? { status: "unknown", count: 0, total: 0, lastDays: null };
         return (
           <motion.button
             key={s.id}

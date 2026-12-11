@@ -14,7 +14,14 @@ import {
 import { db } from "@/lib/firebase/config";
 import { useAuth } from "@/lib/firebase/auth-context";
 import { queryKeys } from "@/lib/query-keys";
-import { compareDocuments, documentType, getDocumentStatus, type DocumentWithStatus } from "@/lib/documents";
+import {
+  compareDocuments,
+  documentType,
+  getDocumentStatus,
+  isDocumentAvailable,
+  type DocumentWithStatus,
+} from "@/lib/documents";
+import { vehicleTypeOf } from "@/lib/vehicle-types";
 import type { Car, CarDocument, NewDocument, UserSettings } from "@/lib/types";
 
 const docsPath = (uid: string, carId: string) => ["users", uid, "cars", carId, "documents"] as const;
@@ -37,7 +44,10 @@ async function fetchDocuments(uid: string, carId: string): Promise<CarDocument[]
   return snap.docs.map((d) => normalizeDocument(d.id, d.data()));
 }
 
-/** Paperwork of a car (VTV, registro, seguro…) with its expiry status, most urgent first. */
+/**
+ * Paperwork of a vehicle (VTV, registro, seguro…) with its expiry status, most
+ * urgent first. Documents that don't apply to the vehicle's type are left out.
+ */
 export function useDocuments(car: Car | null, settings?: UserSettings) {
   const { user } = useAuth();
   const carId = car?.id ?? "";
@@ -49,12 +59,14 @@ export function useDocuments(car: Car | null, settings?: UserSettings) {
     enabled,
   });
 
+  const vehicleType = vehicleTypeOf(car);
   const documents: DocumentWithStatus[] = useMemo(
     () =>
       (query.data ?? [])
+        .filter((d) => isDocumentAvailable(d, vehicleType))
         .map((d) => ({ ...d, statusInfo: getDocumentStatus(d, settings) }))
         .sort(compareDocuments),
-    [query.data, settings]
+    [query.data, settings, vehicleType]
   );
 
   return {

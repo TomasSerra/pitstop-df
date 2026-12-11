@@ -3,7 +3,8 @@
 import { ChevronRight } from "lucide-react";
 import type { ComponentWithStatus } from "@/lib/hooks/use-garage";
 import { PartIcon, iconKeyForComponent } from "@/lib/part-icons";
-import { SECTIONS } from "@/lib/sections";
+import { useVehicleType } from "@/lib/hooks/use-car";
+import { sectionConfig } from "@/lib/vehicle-types";
 import { formatDuration, formatKm, formatRemaining } from "@/lib/utils/format";
 import { cn } from "@/lib/utils";
 import { ProgressBar, StatusDot, formatSince } from "./status";
@@ -17,6 +18,7 @@ export function ComponentCard({
   onClick: () => void;
   showSection?: boolean;
 }) {
+  const vehicleType = useVehicleType();
   const info = component.statusInfo;
   const suggested = [
     component.interval_km ? formatKm(component.interval_km) : null,
@@ -43,7 +45,7 @@ export function ComponentCard({
     >
       <div className={cn("relative shrink-0", component.virtual && "opacity-60 lg:grayscale-[35%]")}>
         <PartIcon
-          iconKey={iconKeyForComponent(component)}
+          iconKey={iconKeyForComponent(component, vehicleType)}
           size={component.virtual ? "sm" : "md"}
         />
         {!component.virtual && <StatusDot status={info.status} className="absolute -right-0.5 -top-0.5" />}
@@ -53,7 +55,7 @@ export function ComponentCard({
         <p className="truncate text-sm text-muted-foreground">{since}</p>
         {(model || showSection) && (
           <p className="truncate text-xs font-medium text-primary/80">
-            {[showSection && component.section ? SECTIONS[component.section].label : null, model]
+            {[showSection && component.section ? sectionConfig(component.section, vehicleType).label : null, model]
               .filter(Boolean)
               .join(" · ")}
           </p>

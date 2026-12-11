@@ -17,7 +17,8 @@ import {
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
-import { SECTION_LIST, type SectionId } from "@/lib/sections";
+import type { SectionId } from "@/lib/sections";
+import { ofTheVehicle, sectionsOf, vehicleTypeOf, type VehicleTypeId } from "@/lib/vehicle-types";
 import type { Car, CarComponent, ChangeIntervalUnit, SpecProperty } from "@/lib/types";
 import { useGarageMutations } from "@/lib/hooks/use-garage";
 import { PartIcon } from "@/lib/part-icons";
@@ -45,15 +46,17 @@ const toInt = (v: string) => {
 const intervalUnits: ChangeIntervalUnit[] = ["day", "week", "month", "year"];
 
 export function SectionPicker({
+  vehicleType,
   value,
   onChange,
 }: {
+  vehicleType: VehicleTypeId;
   value: SectionId | null;
   onChange: (s: SectionId) => void;
 }) {
   return (
     <div className="flex flex-wrap gap-2" role="radiogroup" aria-label="Sección">
-      {SECTION_LIST.map((s) => (
+      {sectionsOf(vehicleType).map((s) => (
         <button
           key={s.id}
           type="button"
@@ -131,7 +134,7 @@ export function ComponentFormDrawer({
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!form.name.trim()) return setError("Poné un nombre (ej: Bujías).");
-    if (!form.section) return setError("Elegí en qué parte del auto está.");
+    if (!form.section) return setError(`Elegí en qué parte ${ofTheVehicle(vehicleTypeOf(car))} está.`);
     const value = form.interval_amount.trim();
     const amount = Number(value);
     if (value && (!/^\d+$/.test(value) || !Number.isSafeInteger(amount) || amount <= 0)) {
@@ -208,8 +211,8 @@ export function ComponentFormDrawer({
                   <Input id="cmp-name" placeholder="ej: Bujías, Filtro de aceite" value={form.name} onChange={setField("name")} />
                 </div>
                 <div className="grid gap-2">
-                  <Label>Parte del auto</Label>
-                  <SectionPicker value={form.section} onChange={(section) => setForm((f) => ({ ...f, section }))} />
+                  <Label>Parte {ofTheVehicle(vehicleTypeOf(car))}</Label>
+                  <SectionPicker vehicleType={vehicleTypeOf(car)} value={form.section} onChange={(section) => setForm((f) => ({ ...f, section }))} />
                 </div>
               </>
             )}

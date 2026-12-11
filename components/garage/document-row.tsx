@@ -3,19 +3,22 @@ import { format, parseISO } from "date-fns";
 import { es } from "date-fns/locale";
 import { ChevronRight } from "lucide-react";
 import { StatusPill } from "@/components/garage/status";
-import { documentType, type DocumentWithStatus } from "@/lib/documents";
+import { documentIconKey, type DocumentWithStatus } from "@/lib/documents";
 import { PartIcon } from "@/lib/part-icons";
 import { formatExpiry } from "@/lib/utils/format";
+import type { VehicleTypeId } from "@/lib/vehicle-types";
 
 const ROW = "tile-3d flex w-full items-center gap-3 rounded-[22px] p-3 pr-4 text-left transition active:scale-[0.98]";
 
 /** A car document with its expiry and status. Renders a link with `href`, a button with `onClick`. */
 export function DocumentRow({
   document: d,
+  vehicleType,
   onClick,
   href,
 }: {
   document: DocumentWithStatus;
+  vehicleType: VehicleTypeId;
   onClick?: () => void;
   href?: string;
 }) {
@@ -24,7 +27,7 @@ export function DocumentRow({
     : "Sin vencimiento";
   const content = (
     <>
-      <PartIcon iconKey={documentType(d.type).iconKey} size="md" />
+      <PartIcon iconKey={documentIconKey(d.type, vehicleType)} size="md" />
       <div className="min-w-0 flex-1">
         <p className="truncate font-semibold">{d.name}</p>
         <p className="truncate text-sm text-muted-foreground">

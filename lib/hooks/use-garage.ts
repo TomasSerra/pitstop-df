@@ -33,6 +33,8 @@ import {
   latestService,
 } from "@/lib/utils/component-status";
 import { currentSection, type ComponentWithStatus } from "@/lib/garage-parts";
+import { vehicleTypeOf } from "@/lib/vehicle-types";
+import { isComponentAvailable } from "@/lib/vehicle-switch";
 
 const carPath = (uid: string, carId: string) => ["users", uid, "cars", carId] as const;
 
@@ -99,8 +101,9 @@ async function fetchServices(uid: string, carId: string): Promise<ServiceRecord[
 export type { ComponentWithStatus, GaragePart } from "@/lib/garage-parts";
 
 /**
- * Components and service history of a car, plus derived status.
- * Both lists are cached per car with React Query.
+ * Components and service history of a vehicle, plus derived status. Items
+ * that don't exist in the vehicle's type are left out.
+ * Both lists are cached per vehicle with React Query.
  */
 export function useGarage(car: Car | null, settings?: UserSettings) {
   const { user } = useAuth();
@@ -119,8 +122,18 @@ export function useGarage(car: Car | null, settings?: UserSettings) {
     enabled,
   });
 
-  const components = useMemo(() => componentsQuery.data ?? [], [componentsQuery.data]);
-  const services = useMemo(() => servicesQuery.data ?? [], [servicesQuery.data]);
+  const vehicleType = vehicleTypeOf(car);
+  // Items of another vehicle type stay stored but hidden (see lib/vehicle-switch.ts).
+  const components = useMemo(
+    () => (componentsQuery.data ?? []).filter((c) => isComponentAvailable(c, vehicleType)),
+    [componentsQuery.data, vehicleType]
+  );
+  const services = useMemo(() => {
+    const hidden = new Set(
+      (componentsQuery.data ?? []).filter((c) => !isComponentAvailable(c, vehicleType)).map((c) => c.id)
+    );
+    return (servicesQuery.data ?? []).filter((s) => !hidden.has(s.component_id));
+  }, [componentsQuery.data, servicesQuery.data, vehicleType]);
   const currentKm = car?.current_km ?? 0;
 
   const withStatus: ComponentWithStatus[] = useMemo(

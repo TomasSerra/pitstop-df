@@ -6,21 +6,23 @@ import { Plus } from "lucide-react";
 import { DocumentFormDrawer } from "@/components/garage/document-form-drawer";
 import { DocumentRow } from "@/components/garage/document-row";
 import { Button } from "@/components/ui/button";
-import { DOCUMENT_TYPE_LIST, type DocumentWithStatus } from "@/lib/documents";
+import { documentTypesOf, type DocumentWithStatus } from "@/lib/documents";
 import { PartIcon } from "@/lib/part-icons";
 import { HOME_SECTIONS } from "@/lib/sections";
 import type { Car, CarDocument, DocumentTypeId } from "@/lib/types";
+import { vehicleTypeOf } from "@/lib/vehicle-types";
 
 type DrawerState = { open: boolean; document: CarDocument | null; type?: DocumentTypeId };
 
-/** Panel of the "Documentación" home section: the car's paperwork and its expiry dates. */
+/** Panel of the "Documentación" home section: the vehicle's paperwork and its expiry dates. */
 export function DocumentsPanel({ car, documents }: { car: Car; documents: DocumentWithStatus[] }) {
   const [drawer, setDrawer] = useState<DrawerState>({ open: false, document: null });
   const openNew = (type?: DocumentTypeId) => setDrawer({ open: true, document: null, type });
   const section = HOME_SECTIONS.documentacion;
+  const vehicleType = vehicleTypeOf(car);
 
   // Common paperwork not loaded yet, offered as one-tap shortcuts.
-  const missing = DOCUMENT_TYPE_LIST.filter((t) => t.id !== "otro" && !documents.some((d) => d.type === t.id));
+  const missing = documentTypesOf(vehicleType).filter((t) => t.id !== "otro" && !documents.some((d) => d.type === t.id));
 
   return (
     <div className="space-y-4">
@@ -40,7 +42,7 @@ export function DocumentsPanel({ car, documents }: { car: Car; documents: Docume
           <h3 className="px-1 text-sm font-semibold text-muted-foreground">Tus documentos</h3>
           {documents.map((d, i) => (
             <motion.div key={d.id} initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: i * 0.03 }}>
-              <DocumentRow document={d} onClick={() => setDrawer({ open: true, document: d })} />
+              <DocumentRow document={d} vehicleType={vehicleType} onClick={() => setDrawer({ open: true, document: d })} />
             </motion.div>
           ))}
         </div>

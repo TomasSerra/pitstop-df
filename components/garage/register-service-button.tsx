@@ -8,7 +8,8 @@ import { buildSectionParts } from "@/lib/garage-parts";
 import { useCar } from "@/lib/hooks/use-car";
 import { useGarage, type GaragePart } from "@/lib/hooks/use-garage";
 import { useUserSettings } from "@/lib/hooks/use-user-settings";
-import { SECTION_IDS, type SectionId } from "@/lib/sections";
+import type { SectionId } from "@/lib/sections";
+import { VEHICLE_TYPES, vehicleTypeOf } from "@/lib/vehicle-types";
 
 /** Header action: register a change for any part, picking section and part in the drawer. */
 export function RegisterServiceButton() {
@@ -17,13 +18,15 @@ export function RegisterServiceButton() {
   const { currentCar } = useCar();
   const { settings } = useUserSettings();
   const { components } = useGarage(currentCar, settings);
+  const vehicleType = vehicleTypeOf(currentCar);
+  const sectionIds = VEHICLE_TYPES[vehicleType].sections;
 
   const partsBySection = useMemo(
     () =>
       Object.fromEntries(
-        SECTION_IDS.map((id) => [id, buildSectionParts(id, components, settings)])
-      ) as Record<SectionId, GaragePart[]>,
-    [components, settings]
+        sectionIds.map((id) => [id, buildSectionParts(id, components, vehicleType, settings)])
+      ) as Partial<Record<SectionId, GaragePart[]>>,
+    [components, settings, sectionIds, vehicleType]
   );
 
   if (!currentCar) return null;
@@ -46,7 +49,7 @@ export function RegisterServiceButton() {
         car={currentCar}
         partsBySection={partsBySection}
         onSaved={(id) => {
-          const section = SECTION_IDS.find((s) => partsBySection[s].some((p) => p.id === id));
+          const section = sectionIds.find((s) => partsBySection[s]?.some((p) => p.id === id));
           router.push(section ? `/?s=${section}&c=${id}` : `/?c=${id}`, { scroll: false });
         }}
       />

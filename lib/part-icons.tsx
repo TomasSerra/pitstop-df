@@ -39,7 +39,8 @@ import {
   type LucideIcon,
 } from "lucide-react";
 import { catalogPartOf } from "@/lib/garage-parts";
-import { normalizeText, SECTIONS } from "@/lib/sections";
+import { normalizeText } from "@/lib/sections";
+import { sectionConfig, type VehicleTypeId } from "@/lib/vehicle-types";
 import type { CarComponent } from "@/lib/types";
 import { cn } from "@/lib/utils";
 
@@ -167,6 +168,43 @@ const CUSTOM_ICON_FALLBACKS: Record<string, keyof typeof BASE_ICONS> = {
   cedula_vehicular: "idcard",
   patente_impuesto: "plate",
   oblea_gnc: "gas",
+  // Motorcycles
+  moto: "body",
+  chasis_moto: "body",
+  motor_moto: "engine",
+  transmision: "belt",
+  kit_arrastre: "belt",
+  lubricacion_cadena: "oil",
+  tension_cadena: "generic",
+  horquilla: "suspension",
+  regulacion_valvulas: "engine",
+  carburacion: "fuel",
+  aceite_horquilla: "oil",
+  rodamientos_direccion: "steering",
+  camaras: "tire",
+  regulador: "battery",
+  cables_moto: "belt",
+  caballete: "generic",
+  cubierta_moto: "tire",
+  faro_moto: "light",
+  tren_trasero_moto: "suspension",
+  frenos_moto: "brake",
+  embrague_moto: "engine",
+  escape_moto: "engine",
+  retenes_horquilla: "suspension",
+  amortiguador_moto: "suspension",
+  disco_moto: "brake",
+  balanceo_moto: "wheel",
+  llanta_moto: "wheel",
+  luz_trasera_moto: "light",
+  lavado_moto: "wash",
+  carenado_moto: "paint",
+  arranque_moto: "battery",
+  zapatas_moto: "brake",
+  vtv_moto: "clipboard",
+  seguro_moto: "insurance",
+  cedula_moto: "idcard",
+  patente_moto: "plate",
 };
 
 export const PART_ICONS: Record<string, PartIconDef> = {
@@ -182,6 +220,8 @@ export const PART_ICONS: Record<string, PartIconDef> = {
 };
 
 const NAME_RULES: Array<[string, string]> = [
+  ["cadena de distribucion", "belt"],
+  ["tapa de valvulas", "engine"],
   ["freno de mano", "handbrake"],
   ["matafuego", "extinguisher"],
   ["extintor", "extinguisher"],
@@ -229,20 +269,50 @@ const NAME_RULES: Array<[string, string]> = [
   ["nafta", "fuel"],
 ];
 
+const MOTORCYCLE_NAME_RULES: Array<[string, string]> = [
+  ["cadena de distribucion", "belt"],
+  ["tapa de valvulas", "engine"],
+  ["lubricacion de cadena", "lubricacion_cadena"],
+  ["tensado de cadena", "tension_cadena"],
+  ["tension de cadena", "tension_cadena"],
+  ["cadena", "kit_arrastre"],
+  ["pinon", "kit_arrastre"],
+  ["corona", "kit_arrastre"],
+  ["aceite de horquilla", "aceite_horquilla"],
+  ["reten de horquilla", "retenes_horquilla"],
+  ["retenes de horquilla", "retenes_horquilla"],
+  ["horquilla", "horquilla"],
+  ["valvula", "regulacion_valvulas"],
+  ["carburador", "carburacion"],
+  ["camara", "camaras"],
+  ["caballete", "caballete"],
+  ["pata lateral", "caballete"],
+  ["regulador", "regulador"],
+  ["cubierta", "cubierta_moto"],
+  ...NAME_RULES,
+];
+
 /** Icon key for a component: explicit icon, else guessed from its name, else its section's. */
-export function iconKeyFor(name: string, explicit?: string | null, fallback = "generic"): string {
+export function iconKeyFor(
+  name: string,
+  explicit?: string | null,
+  fallback = "generic",
+  type?: VehicleTypeId
+): string {
   if (explicit && PART_ICONS[explicit]) return explicit;
   const n = normalizeText(name);
-  for (const [keyword, key] of NAME_RULES) if (n.includes(keyword)) return key;
+  const rules = type === "motorcycle" ? MOTORCYCLE_NAME_RULES : NAME_RULES;
+  for (const [keyword, key] of rules) if (n.includes(keyword)) return key;
   return fallback;
 }
 
-/** Catalog artwork takes precedence over icon keys saved on older components. */
+/** Catalog artwork (of the vehicle's type) takes precedence over icon keys saved on older components. */
 export function iconKeyForComponent(
   component: CarComponent,
-  fallback = component.section ? SECTIONS[component.section].icon : "generic"
+  type: VehicleTypeId,
+  fallback = component.section ? sectionConfig(component.section, type).icon : "generic"
 ): string {
-  return iconKeyFor(component.name, catalogPartOf(component)?.icon ?? component.icon, fallback);
+  return iconKeyFor(component.name, catalogPartOf(component, type)?.icon ?? component.icon, fallback, type);
 }
 
 const SIZES = {

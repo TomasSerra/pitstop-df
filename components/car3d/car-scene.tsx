@@ -12,15 +12,13 @@ import {
 import * as THREE from "three";
 import type { CarBodyType } from "@/lib/car-body-types";
 import type { ChassisColor } from "@/lib/chassis-colors";
-import {
-  HOME_SECTIONS,
-  HOME_SECTION_IDS,
-  type HomeSectionId,
-} from "@/lib/sections";
+import type { HomeSectionId } from "@/lib/sections";
 import type { ComponentStatus } from "@/lib/utils/component-status";
-import { CarModel } from "./car-model";
+import { homeSectionIdsOf, homeSectionsOf, type VehicleTypeId } from "@/lib/vehicle-types";
 import { CarStageLoading } from "./car-stage-loading";
-import { OVERVIEW, getZone, poseFor } from "./zones";
+import { VehicleModel } from "./vehicle-model";
+import { VEHICLE_MODELS } from "./vehicle-models";
+import { getZone, overviewFor, poseFor } from "./zones";
 import { cn } from "@/lib/utils";
 
 export interface SectionLabel {
@@ -105,7 +103,7 @@ function Rig({
   const aspect = stageW / Math.max(1, stageH);
   const distanceScale = Math.round(Math.max(1, 1.15 / aspect) * 20) / 20;
   const { position, target, focalX } = useMemo(() => {
-    const zone = section ? getZone(section, bodyType) : OVERVIEW;
+    const zone = section ? getZone(section, bodyType) : overviewFor(bodyType);
     const target = new THREE.Vector3(...zone.target);
     const position = new THREE.Vector3(...zone.camera)
       .sub(target)
@@ -200,6 +198,24 @@ function Rig({
   );
 }
 
+/** A model that fails to load (network, missing file) leaves the stage empty instead of breaking the page. */
+class ModelErrorBoundary extends React.Component<
+  { onError: () => void; children: React.ReactNode },
+  { failed: boolean }
+> {
+  state = { failed: false };
+  static getDerivedStateFromError() {
+    return { failed: true };
+  }
+  componentDidCatch(error: unknown) {
+    console.error("[car3d] model failed to load", error);
+    this.props.onError();
+  }
+  render() {
+    return this.state.failed ? null : this.props.children;
+  }
+}
+
 function RedrawOnResize() {
   const store = useStore();
 
@@ -236,8 +252,9 @@ function AnchorTracker({
   section: HomeSectionId | null;
 }) {
   const v = useMemo(() => new THREE.Vector3(), []);
+  const ids = useMemo(() => homeSectionIdsOf(VEHICLE_MODELS[bodyType].vehicleType), [bodyType]);
   useFrame(({ camera, size }) => {
-    for (const id of HOME_SECTION_IDS) {
+    for (const id of ids) {
       const el = els.current?.[id];
       if (!el) continue;
       const zone = getZone(id, bodyType);
@@ -261,12 +278,12 @@ function AnchorTracker({
   // Hide again if the tracker goes away (e.g. model suspends).
   useEffect(
     () => () => {
-      for (const id of HOME_SECTION_IDS) {
+      for (const id of ids) {
         const el = els.current?.[id];
         if (el) el.style.visibility = "hidden";
       }
     },
-    [els],
+    [els, ids],
   );
   return null;
 }
@@ -276,12 +293,14 @@ function Hotspots({
   labels,
   onSelect,
   els,
+  vehicleType,
 }: Pick<CarSceneProps, "section" | "labels" | "onSelect"> & {
   els: AnchorEls;
+  vehicleType: VehicleTypeId;
 }) {
   return (
     <div className="pointer-events-none absolute inset-0 z-20 overflow-hidden">
-      {HOME_SECTION_IDS.map((id) => (
+      {homeSectionsOf(vehicleType).map(({ id, label }) => (
         <div
           key={id}
           ref={(el) => {
@@ -294,7 +313,7 @@ function Hotspots({
             <div className="pointer-events-none flex -translate-y-10 flex-col items-center">
               <div className="glass-strong whitespace-nowrap rounded-2xl px-3 py-2 text-left shadow-lg animate-in fade-in zoom-in-95">
                 <p className="text-sm font-semibold text-primary">
-                  {HOME_SECTIONS[id].label}
+                  {label}
                 </p>
                 {labels?.[id]?.subtitle && (
                   <p className="text-xs text-muted-foreground">
@@ -311,7 +330,7 @@ function Hotspots({
           ) : section ? null : (
             <button
               type="button"
-              aria-label={HOME_SECTIONS[id].label}
+              aria-label={label}
               // The 3D model ignores taps on dots (see isOverlayEvent), so the mesh behind wins nothing.
               data-car-hotspot=""
               onClick={() => onSelect(id)}
@@ -447,6 +466,8 @@ export default function CarScene({
   const [readyModel, setReadyModel] = useState<CarBodyType | null>(null);
   const modelReady = readyModel === bodyType;
   const handleModelReady = useCallback(() => setReadyModel(bodyType), [bodyType]);
+  const [failedModel, setFailedModel] = useState<CarBodyType | null>(null);
+  const handleModelError = useCallback(() => setFailedModel(bodyType), [bodyType]);
   const anchorEls: AnchorEls = useRef({});
   // Pointer input comes from the stage only, not from the bleed around it.
   const stageRef = useRef<HTMLDivElement>(null!);
@@ -460,7 +481,13 @@ export default function CarScene({
         className,
       )}
     >
-      {!modelReady && <CarStageLoading />}
+      {failedModel === bodyType ? (
+        <div className="absolute inset-0 z-10 flex items-center justify-center p-6 text-center text-sm text-muted-foreground">
+          No se pudo cargar el vehículo en 3D. Elegí una sección abajo.
+        </div>
+      ) : (
+        !modelReady && <CarStageLoading />
+      )}
       <div
         className="pointer-events-none absolute"
         style={{
@@ -479,7 +506,7 @@ export default function CarScene({
             powerPreference: "high-performance",
           }}
           camera={{
-            position: OVERVIEW.camera,
+            position: overviewFor(bodyType).camera,
             fov: BLEED_FOV,
             near: 0.1,
             far: 60,
@@ -487,7 +514,7 @@ export default function CarScene({
           eventSource={stageRef}
           fallback={
             <div className="flex h-full items-center justify-center p-6 text-center text-sm text-muted-foreground">
-              Tu dispositivo no puede mostrar el auto en 3D. Elegí una sección
+              Tu dispositivo no puede mostrar el vehículo en 3D. Elegí una sección
               abajo.
             </div>
           }
@@ -544,17 +571,19 @@ export default function CarScene({
               scale={4}
             />
           </Environment>
-          <Suspense fallback={null}>
-            <CarModel
-              key={bodyType}
-              bodyType={bodyType}
-              pose={pose}
-              onSelect={onSelect}
-              chassisColor={chassisColor}
-              onReady={handleModelReady}
-            />
-            <AnchorTracker els={anchorEls} bodyType={bodyType} section={section} />
-          </Suspense>
+          <ModelErrorBoundary key={bodyType} onError={handleModelError}>
+            <Suspense fallback={null}>
+              <VehicleModel
+                key={bodyType}
+                bodyType={bodyType}
+                pose={pose}
+                onSelect={onSelect}
+                chassisColor={chassisColor}
+                onReady={handleModelReady}
+              />
+              <AnchorTracker els={anchorEls} bodyType={bodyType} section={section} />
+            </Suspense>
+          </ModelErrorBoundary>
           {mobile ? <MobileFloor /> : (
             <>
               <Floor />
@@ -585,6 +614,7 @@ export default function CarScene({
         labels={labels}
         onSelect={onSelect}
         els={anchorEls}
+        vehicleType={VEHICLE_MODELS[bodyType].vehicleType}
       />
     </div>
   );

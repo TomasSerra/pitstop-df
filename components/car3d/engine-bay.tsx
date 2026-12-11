@@ -3,7 +3,7 @@
 import { useEffect, useMemo, useRef } from "react";
 import { useFrame } from "@react-three/fiber";
 import * as THREE from "three";
-import type { CarPose } from "./zones";
+import type { VehiclePose } from "./zones";
 
 /**
  * Stylized engine + battery placed under the bonnet. The car models ship
@@ -16,7 +16,7 @@ export function EngineBay({
   visible,
 }: {
   position: [number, number, number];
-  highlight: CarPose["highlight"];
+  highlight: VehiclePose["highlight"];
   visible: boolean;
 }) {
   const group = useRef<THREE.Group>(null);

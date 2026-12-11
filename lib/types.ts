@@ -1,18 +1,22 @@
 import type { SectionId } from "@/lib/sections";
 import type { CarBodyType } from "@/lib/car-body-types";
 import type { ChassisColor } from "@/lib/chassis-colors";
+import type { VehicleTypeId } from "@/lib/vehicle-types";
 
 export type { SectionId };
 
+/** A vehicle of the user (car, motorcycle…). Named `Car` for historical reasons. */
 export interface Car {
   id: string;
+  /** Kind of vehicle. Missing = "car" (saved before vehicle types existed). */
+  vehicle_type?: VehicleTypeId;
   name: string;
   brand: string;
   model: string;
   year: number;
   current_km: number;
   chassis_color?: ChassisColor;
-  /** 3D model shown on the home screen. Missing = the default (first in CAR_BODY_TYPES). */
+  /** 3D model shown on the home screen. Missing or of another type = the type's default. */
   body_type?: CarBodyType;
   /** 2 = data lives in components/services. Missing = legacy data not migrated yet. */
   schema_version?: number;

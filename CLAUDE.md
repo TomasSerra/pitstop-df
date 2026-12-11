@@ -4,7 +4,7 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 ## Project Overview
 
-PitStop is a car maintenance tracking PWA built with Next.js 16, React 19, TypeScript, and Firebase (Firestore + Auth). The home screen ("Mi auto") is an interactive 3D car (react-three-fiber) with a banner summarizing the current car (tap → edit all its data): the user picks a section of the car (Motor, Frenos, …, Documentación), the camera animates to it and opens parts, and a panel lists that section's components with their status. Each component has a sheet with specs, history and "Registrar cambio". The Documentación section lists the car's paperwork (VTV, registro, seguro…) with expiry dates.
+PitStop is a vehicle (car or motorcycle) maintenance tracking PWA built with Next.js 16, React 19, TypeScript, and Firebase (Firestore + Auth). The home screen ("Mi auto" / "Mi moto") is an interactive 3D vehicle (react-three-fiber) with a banner summarizing the current car (tap → edit all its data): the user picks a section of the car (Motor, Frenos, …, Documentación), the camera animates to it and opens parts, and a panel lists that section's components with their status. Each component has a sheet with specs, history and "Registrar cambio". The Documentación section lists the car's paperwork (VTV, registro, seguro…) with expiry dates.
 
 ## Commands
 
@@ -14,7 +14,7 @@ pnpm build        # Build for production
 pnpm lint         # Run ESLint
 pnpm start        # Start production server
 pnpm test         # Run unit tests (vitest)
-pnpm models:build # Rebuild public/models/*.glb from assets-src/cars/ (Sketchfab glTF downloads, gitignored)
+pnpm models:build # Rebuild public/models/*.glb from assets-src/{cars,motos}/ (Sketchfab glTF downloads, gitignored)
 ```
 
 ## Architecture
@@ -25,8 +25,14 @@ pnpm models:build # Rebuild public/models/*.glb from assets-src/cars/ (Sketchfab
 - **State Management**: TanStack React Query for server state caching
 - **UI**: shadcn/ui (new-york style) with Tailwind CSS v4
 - **Forms**: controlled forms inside vaul Drawers (form `id` + footer button `form=`)
-- **3D**: three + @react-three/fiber + @react-three/drei (`components/car3d/`). The user picks the car's model (`Car.body_type`, `lib/car-body-types.ts`; missing = first, `audi_a4`): `public/models/audi-a4.glb` and `porsche-911.glb` (meshopt + webp, CC BY 4.0, credited in Configuración), thumbnails in `public/models/thumbs/`
+- **3D**: three + @react-three/fiber + @react-three/drei (`components/car3d/`). The user picks the vehicle's model (`Car.body_type`, `lib/car-body-types.ts`, filtered by vehicle type; missing or of another type = the type's first): cars `audi-a4.glb`, `porsche-911.glb` (CC BY 4.0); motorcycles `honda-twister-300.glb`, `yamaha-r1.glb` (Sketchfab Standard), all in `public/models/` (meshopt + webp, credited in Configuración), thumbnails in `public/models/thumbs/`
 - **Motion**: `motion/react` for UI transitions; visual tokens (`.glass`, `.tile-3d`, `.btn-red`, `.badge-3d`) in `app/globals.css`
+
+### Vehicle types
+`lib/vehicle-types.ts` is the registry of vehicle types (`car`, `motorcycle`): label/noun, the sections each type shows (with per-type label/description/icon overrides on top of `SECTIONS`) and its document types. `Car.vehicle_type` (missing = `car`) picks it; UI code goes through `sectionsOf(type)` / `homeSectionsOf(type)` / `sectionConfig(id, type)`, never the global `SECTION_IDS`.
+- The parts catalog is per type (`CATALOGS[type]`). A part id present in several types is the same item (same `cat_<id>` doc, same section) and survives a type change.
+- Switching type hides, never deletes: `useGarage`/`useDocuments` drop components/services/documents that don't exist in the current type (`lib/vehicle-switch.ts`); the car form lists them (`itemsHiddenBySwitch`) before saving, and they come back when switching back.
+- Adding a type: an entry in `VEHICLE_TYPES`, its defs in `lib/parts-catalog.ts`, its models in `CAR_BODY_TYPES` + `VEHICLE_MODELS` (with a rig/model component if it moves differently), and its zones in `components/car3d/zones.ts`.
 
 ### Data Layer
 - **Firebase config**: `lib/firebase/config.ts` - Singleton Firebase app initialization
@@ -50,7 +56,8 @@ users/{userId}
   ├── current_car_id: string
   ├── settings: { critical_km, critical_days }
   └── cars/{carId}
-        ├── name, brand, model, year, current_km, schema_version (2), migration_reviewed
+        ├── name, brand, model, year, current_km, vehicle_type (car|motorcycle), body_type,
+        │   chassis_color, schema_version (2), migration_reviewed
         ├── components/{componentId}   section, name, catalog_id, brand, model, icon, specs[], interval_km/days,
         │                              last_service_date/km, next_due_km/date, legacy_ids
         ├── services/{serviceId}       component_id, section, date, km, brand, model, cost, notes
@@ -93,10 +100,12 @@ Every section and every item inside a section (catalog parts in `lib/parts-catal
 3. Add `<key>` to `BASE_ICONS` in `lib/part-icons.tsx` (with a Lucide fallback), point the item's `icon` / `iconKey` at it, and add a `NAME_RULES` keyword if user-named components should pick it up.
 
 ### 3D car models
-- `scripts/build-car-models.mjs` (gltf-transform) prunes logos, splits meshes holding both sides of the car into `_L`/`_R` nodes, names the materials the app uses (`paint_body` is tinted with the chassis color, `caliper`/`brake_rotor` glow for Frenos, `glass`), normalizes every car to 4.65 m long, wheels on y=0, front towards +Z, left towards +X, and compresses it. `--inspect` prints the resulting node tree.
-- `components/car3d/car-models.ts` holds one config per model: node regexes for bonnet/boot/doors/wheels/brakes, engine bay position, camera/anchor overrides per section (`getZone(section, bodyType)` in `zones.ts`). The Porsche has no opening bonnet: `pose.bonnet` scrubs its spoiler animation clip instead.
-- `components/car3d/rig-car.ts` builds the hinge pivots at load time (`bonnet`, `boot`, `door_*`, `steer_F*`, `wheel_*`, `caliper_*`), which `car-model.tsx` animates from the section's `CarPose`.
-- Adding a model: drop its glTF in `assets-src/cars/<dir>/`, add it to `CARS` in the build script, `CAR_BODY_TYPES` (with its credit) and `CAR_MODELS`, run `pnpm models:build`, and capture a 480×270 thumbnail.
+- `scripts/build-car-models.mjs` (gltf-transform) prunes logos, splits meshes holding both sides of the vehicle into `_L`/`_R` nodes, names the materials the app uses (`paint_body` is tinted with the chassis color, `caliper`/`brake_rotor` glow for Frenos, `glass`), normalizes every model (cars 4.65 m long, motorcycles 3.4 units so they fill the stage like a car; wheels on y=0, front towards +Z, left towards +X; `rotateY` turns a source that faces elsewhere) and compresses it. `--inspect` prints the resulting node tree; a missing source is skipped.
+  - Motorcycle sources merge many parts into one mesh, so `parts` rules split it by connected islands: each island is matched by material/node regex and a `where` box on its normalized center (`ahead` = in front of the raked steering axis) and moved into a `pit_<part>` node (`byAxle` → `_F`/`_R`, `bySide` → `_L`/`_R`, `_remove` drops it). `rig-moto.ts` picks these nodes up.
+  - Paint baked into a texture (the R1) is recolored with `liveryMasks`: the matching hue is turned gray and stored as a mask in the alpha channel; `paint_livery*` materials multiply it by the chassis color at runtime (`model-shared.tsx`).
+- `components/car3d/vehicle-models.ts` holds one config per model, discriminated by `vehicleType`: node regexes for the rig, engine bay/battery position, camera/anchor overrides per section on top of the type's zones (`getZone(section, bodyType)` in `zones.ts`). The Porsche has no opening bonnet: `pose.bonnet` scrubs its spoiler animation clip instead.
+- Rigs build the pivots at load time: `rig-car.ts` (`bonnet`, `boot`, `door_*`, `steer_F*`, `wheel_*`, `caliper_*`) and `rig-moto.ts` (`steer` on the raked steering axis, `wheel_F/R`, `caliper_F/R`, `seat`, `panel_L/R`, plus static `engine`/`chain`/`rear_suspension` groups). `car-model.tsx` / `moto-model.tsx` animate them from the section's `VehiclePose`; `vehicle-model.tsx` picks one by type. Shared materials, glow and tap handling live in `model-shared.tsx`.
+- Adding a model: drop its glTF in `assets-src/{cars,motos}/<dir>/`, add it to `MODELS` in the build script, `CAR_BODY_TYPES` (with its credit and vehicle type) and `VEHICLE_MODELS`, run `pnpm models:build --inspect` to set its node regexes, and capture a 480×270 thumbnail.
 
 ### Query invalidation
 Use query key factory from `lib/query-keys.ts`:
@@ -107,7 +116,7 @@ queryClient.invalidateQueries({ queryKey: queryKeys.services.list(carId) })
 ```
 
 ### Types
-Core types in `lib/types.ts`: `Car`, `CarComponent`, `ServiceRecord`, `CarDocument`, `SpecProperty`, `UserSettings`, `SectionId`, wishlist types
+Core types in `lib/types.ts`: `Car` (any vehicle; `vehicle_type` says which), `CarComponent`, `ServiceRecord`, `CarDocument`, `SpecProperty`, `UserSettings`, `SectionId`, wishlist types
 
 ## Environment Variables
 

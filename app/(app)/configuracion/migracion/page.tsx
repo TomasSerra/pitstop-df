@@ -13,7 +13,8 @@ import { useCarMutations } from "@/lib/hooks/use-car-mutations";
 import { useGarage, useGarageMutations, type ComponentWithStatus } from "@/lib/hooks/use-garage";
 import { useUserSettings } from "@/lib/hooks/use-user-settings";
 import { PartIcon, iconKeyForComponent } from "@/lib/part-icons";
-import { SECTION_LIST, SECTIONS, type SectionId } from "@/lib/sections";
+import type { SectionId } from "@/lib/sections";
+import { sectionConfig, sectionsOf, vehicleTypeOf } from "@/lib/vehicle-types";
 import { cn } from "@/lib/utils";
 
 export default function MigracionPage() {
@@ -22,6 +23,7 @@ export default function MigracionPage() {
   const { settings } = useUserSettings();
   const { components, services, isLoading } = useGarage(currentCar, settings);
   const { updateComponent } = useGarageMutations(currentCar);
+  const vehicleType = vehicleTypeOf(currentCar);
   const { updateCar, isSaving } = useCarMutations();
   const [open, setOpen] = useState<string | null>(null);
   const [savingId, setSavingId] = useState<string | null>(null);
@@ -35,13 +37,13 @@ export default function MigracionPage() {
   const groups = useMemo(() => {
     const byName = (a: ComponentWithStatus, b: ComponentWithStatus) => a.name.localeCompare(b.name, "es");
     const unassigned = components.filter((c) => !c.section).sort(byName);
-    const sections = SECTION_LIST.map((s) => ({
+    const sections = sectionsOf(vehicleType).map((s) => ({
       id: s.id as SectionId | null,
       label: s.label,
       items: components.filter((c) => c.section === s.id).sort(byName),
     })).filter((g) => g.items.length);
     return [{ id: null, label: "Sin sección", items: unassigned }, ...sections].filter((g) => g.items.length);
-  }, [components]);
+  }, [components, vehicleType]);
 
   const unassignedCount = components.filter((c) => !c.section).length;
 
@@ -128,7 +130,7 @@ export default function MigracionPage() {
                         className="flex w-full items-center gap-3 p-3 pr-4 text-left transition-colors hover:bg-white/50 active:bg-white/70"
                         aria-expanded={isOpen}
                       >
-                        <PartIcon iconKey={iconKeyForComponent(c, "generic")} size="sm" />
+                        <PartIcon iconKey={iconKeyForComponent(c, vehicleType, "generic")} size="sm" />
                         <div className="min-w-0 flex-1">
                           <p className="truncate font-semibold">{c.name}</p>
                           <p className="truncate text-sm text-muted-foreground">
@@ -145,7 +147,7 @@ export default function MigracionPage() {
                               c.section ? "bg-primary/10 text-primary" : "bg-muted text-muted-foreground"
                             )}
                           >
-                            {c.section ? SECTIONS[c.section].label : "Elegir"}
+                            {c.section ? sectionConfig(c.section, vehicleType).label : "Elegir"}
                             <ChevronDown className={cn("size-3.5 transition-transform", isOpen && "rotate-180")} />
                           </span>
                         )}
@@ -159,7 +161,7 @@ export default function MigracionPage() {
                             className="overflow-hidden"
                           >
                             <div className="border-t border-black/5 p-3">
-                              <SectionPicker value={c.section} onChange={(s) => assign(c, s)} />
+                              <SectionPicker vehicleType={vehicleType} value={c.section} onChange={(s) => assign(c, s)} />
                             </div>
                           </motion.div>
                         )}

@@ -19,8 +19,10 @@ import { queryKeys } from "@/lib/query-keys";
 import type { CarBodyType } from "@/lib/car-body-types";
 import type { ChassisColor } from "@/lib/chassis-colors";
 import type { Car } from "@/lib/types";
+import type { VehicleTypeId } from "@/lib/vehicle-types";
 
 export interface CarInput {
+  vehicle_type: VehicleTypeId;
   name: string;
   brand: string;
   model: string;

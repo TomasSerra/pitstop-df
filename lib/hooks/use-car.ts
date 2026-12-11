@@ -15,6 +15,7 @@ import { db } from "@/lib/firebase/config";
 import { useAuth } from "@/lib/firebase/auth-context";
 import { Car } from "@/lib/types";
 import { queryKeys } from '@/lib/query-keys';
+import { vehicleTypeOf, type VehicleTypeId } from "@/lib/vehicle-types";
 
 /**
  * Fetches all cars for a user from subcollection users/{userId}/cars
@@ -155,4 +156,10 @@ export function useCar() {
     isSettingCar: setCurrentCarMutation.isPending,
     refreshCars,
   };
+}
+
+/** Type of the current vehicle ("car" while it loads or when there is none). */
+export function useVehicleType(): VehicleTypeId {
+  const { currentCar } = useCar();
+  return vehicleTypeOf(currentCar);
 }

@@ -2,6 +2,7 @@
 
 import { useState } from "react";
 import { CalendarDays, Car as CarIcon, Gauge, MoreHorizontal, Pencil, Tag, Trash2 } from "lucide-react";
+import { getVehicleType, vehicleTypeOf } from "@/lib/vehicle-types";
 import { Button } from "@/components/ui/button";
 import {
   DropdownMenu,
@@ -65,7 +66,7 @@ export function CarDetailDrawer({
             <div className="flex items-start justify-between gap-2 text-left">
               <div className="min-w-0">
                 <DrawerTitle className="truncate text-2xl font-bold">{car.name}</DrawerTitle>
-                <DrawerDescription className="mt-1">Datos de tu auto</DrawerDescription>
+                <DrawerDescription className="mt-1">Datos de tu {getVehicleType(vehicleTypeOf(car)).noun}</DrawerDescription>
               </div>
               <DropdownMenu modal={false}>
                 <DropdownMenuTrigger asChild>

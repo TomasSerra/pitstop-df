@@ -21,7 +21,7 @@ export const viewport: Viewport = {
 
 export const metadata: Metadata = {
   title: 'PitStop · Tu auto, siempre en control',
-  description: 'Registra y gestiona el mantenimiento de tu auto',
+  description: 'Registra y gestiona el mantenimiento de tu auto o tu moto',
   generator: 'Next.js',
   manifest: '/manifest.json',
   appleWebApp: {

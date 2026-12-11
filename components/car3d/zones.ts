@@ -1,22 +1,30 @@
 import type { CarBodyType } from "@/lib/car-body-types";
 import type { HomeSectionId } from "@/lib/sections";
-import { CAR_MODELS } from "./car-models";
+import type { VehicleTypeId } from "@/lib/vehicle-types";
+import { VEHICLE_MODELS } from "./vehicle-models";
 
 type Vec3 = [number, number, number];
 
-/** What the model does when a section is focused. */
-export interface CarPose {
+/**
+ * What the model does when a section is focused. Each vehicle type animates the
+ * fields that apply to it (cars: bonnet/boot/doors; motorcycles: seat/panels).
+ */
+export interface VehiclePose {
   bonnet: number; // 0 closed … 1 open
   boot: number;
   doors: number;
+  /** Motorcycle seat lifted (0 … 1), uncovering the battery */
+  seat: number;
+  /** Motorcycle side panels/fairing pulled outwards (0 … 1), uncovering the engine */
+  panels: number;
   /** Wheels slide outwards (0 … 1) to show brakes/suspension */
   popFront: number;
   popRear: number;
-  /** Front wheel steering angle in radians */
+  /** Steering angle in radians */
   steer: number;
   /** Wheels rolling (rad/s) */
   spin: number;
-  highlight: "engine" | "battery" | "frontAxle" | "rearAxle" | "brakes" | null;
+  highlight: "engine" | "battery" | "chain" | "frontAxle" | "rearAxle" | "brakes" | null;
 }
 
 export interface Zone {
@@ -29,13 +37,15 @@ export interface Zone {
    * parts visible from the default front-left view so dots don't crowd each other.
    */
   hotspot?: Vec3;
-  pose: Partial<CarPose>;
+  pose: Partial<VehiclePose>;
 }
 
-export const REST_POSE: CarPose = {
+export const REST_POSE: VehiclePose = {
   bonnet: 0,
   boot: 0,
   doors: 0,
+  seat: 0,
+  panels: 0,
   popFront: 0,
   popRear: 0,
   steer: 0,
@@ -43,14 +53,20 @@ export const REST_POSE: CarPose = {
   highlight: null,
 };
 
-/** Free 360° view */
-export const OVERVIEW: Pick<Zone, "camera" | "target"> = {
-  camera: [4.6, 2.1, 5.4],
-  target: [0, 0.45, 0],
+type Overview = Pick<Zone, "camera" | "target">;
+
+/** Free 360° view, per vehicle type */
+export const OVERVIEW_BY_TYPE: Record<VehicleTypeId, Overview> = {
+  car: { camera: [4.6, 2.1, 5.4], target: [0, 0.45, 0] },
+  motorcycle: { camera: [3.5, 1.9, 3.85], target: [0, 0.75, 0] },
 };
 
+export function overviewFor(bodyType: CarBodyType): Overview {
+  return OVERVIEW_BY_TYPE[VEHICLE_MODELS[bodyType].vehicleType];
+}
+
 /** Car faces +Z (front), left side is +X. Units are meters. */
-export const ZONES: Record<HomeSectionId, Zone> = {
+const CAR_ZONES: Partial<Record<HomeSectionId, Zone>> = {
   motor: {
     camera: [0.01, 2.9, 4.9],
     target: [0, 0.55, 0.8],
@@ -111,13 +127,101 @@ export const ZONES: Record<HomeSectionId, Zone> = {
   },
 };
 
-/** Zone for a section, with the car model's own framing/anchors applied. */
+/**
+ * Motorcycle faces +Z (front), left side (chain side) is +X. Motorcycles are built 3.4 units
+ * long (scripts/build-car-models.mjs) so they fill the stage like a car does; the values are
+ * tuned per model in vehicle-models.ts.
+ */
+const MOTORCYCLE_ZONES: Record<HomeSectionId, Zone> = {
+  motor: {
+    camera: [3.3, 1.4, 1.3],
+    target: [0, 0.75, 0.2],
+    anchor: [0.4, 0.95, 0.2],
+    hotspot: [0.35, 0.8, 0.3], // engine, left side
+    pose: { panels: 1, highlight: "engine" },
+  },
+  transmision: {
+    camera: [2.8, 0.75, -1.3],
+    target: [0.2, 0.5, -0.6],
+    anchor: [0.35, 0.6, -0.65],
+    hotspot: [0.3, 0.45, -0.75], // chain run
+    pose: { spin: 1.5, highlight: "chain" },
+  },
+  tren_delantero: {
+    camera: [2.9, 1.4, 3.3],
+    target: [0, 0.85, 1.0],
+    anchor: [0.25, 1.3, 0.95],
+    hotspot: [0.2, 1.2, 0.95], // top of the fork
+    pose: { steer: 0.45, highlight: "frontAxle" },
+  },
+  tren_trasero: {
+    camera: [3.3, 1.0, -2.7],
+    target: [0.2, 0.5, -1.1],
+    anchor: [0.35, 0.85, -1.1],
+    hotspot: [0.3, 0.85, -0.85], // rear shock
+    pose: { popRear: 0.6, highlight: "rearAxle" },
+  },
+  frenos: {
+    camera: [2.6, 0.8, 2.7],
+    target: [0.3, 0.5, 1.2],
+    anchor: [0.35, 0.7, 1.25],
+    hotspot: [0.25, 0.5, 1.25], // front disc
+    pose: { popFront: 1, highlight: "brakes" },
+  },
+  neumaticos: {
+    camera: [4.0, 1.2, 0.8],
+    target: [0, 0.5, 0],
+    anchor: [0.3, 1.0, -1.15],
+    hotspot: [0.25, 0.5, -1.15], // rear hub
+    pose: { spin: 3 },
+  },
+  electrico: {
+    camera: [2.4, 2.5, -2.1],
+    target: [0, 1.15, -0.5],
+    anchor: [0.15, 1.35, -0.5],
+    hotspot: [0, 1.2, 1.5], // headlight
+    pose: { seat: 1, highlight: "battery" },
+  },
+  carroceria: {
+    camera: [3.4, 2.1, -2.9],
+    target: [0, 0.85, 0],
+    anchor: [0.35, 1.3, -0.5],
+    hotspot: [0, 1.35, 0.35], // tank
+    pose: {},
+  },
+  // Papers under the seat, seen from the right side.
+  documentacion: {
+    camera: [-2.5, 2.2, -1.8],
+    target: [0, 1.0, -0.4],
+    anchor: [0, 1.25, -0.5],
+    hotspot: [0.3, 1.15, -0.6], // seat
+    pose: { seat: 1 },
+  },
+};
+
+const ZONES_BY_TYPE: Record<VehicleTypeId, Partial<Record<HomeSectionId, Zone>>> = {
+  car: CAR_ZONES,
+  motorcycle: MOTORCYCLE_ZONES,
+};
+
+/** Whether the vehicle type defines a camera/pose for the section. */
+export function hasZone(type: VehicleTypeId, section: HomeSectionId) {
+  return !!ZONES_BY_TYPE[type][section];
+}
+
+/** Zone for a section, with the vehicle model's own framing/anchors applied. */
 export function getZone(section: HomeSectionId, bodyType: CarBodyType): Zone {
-  const base = ZONES[section];
-  const override = CAR_MODELS[bodyType].zones[section];
+  const model = VEHICLE_MODELS[bodyType];
+  // A section the type doesn't have (stale URL) falls back to the overview.
+  const base = ZONES_BY_TYPE[model.vehicleType][section] ?? {
+    ...OVERVIEW_BY_TYPE[model.vehicleType],
+    anchor: [0, 1, 0],
+    pose: {},
+  };
+  const override = model.zones[section];
   return override ? { ...base, ...override, pose: override.pose ?? base.pose } : base;
 }
 
-export function poseFor(section: HomeSectionId | null, bodyType: CarBodyType): CarPose {
+export function poseFor(section: HomeSectionId | null, bodyType: CarBodyType): VehiclePose {
   return section ? { ...REST_POSE, ...getZone(section, bodyType).pose } : REST_POSE;
 }

@@ -1,16 +1,24 @@
-import type * as THREE from "three";
+import * as THREE from "three";
 import type { CarBodyType } from "@/lib/car-body-types";
 import type { HomeSectionId } from "@/lib/sections";
 import type { RigSpec } from "./rig-car";
+import type { MotoRigSpec } from "./rig-moto";
 import type { Zone } from "./zones";
 
 /**
- * How each 3D car is rigged and framed. Models are built by `pnpm models:build`
- * (scripts/build-car-models.mjs): 4.65 m long, wheels on y=0, centred, front towards +Z,
- * left side towards +X. Regexes match three.js node names (dots are stripped by GLTFLoader).
+ * How each 3D model is rigged and framed. Models are built by `pnpm models:build`
+ * (scripts/build-car-models.mjs): cars 4.65 m long, motorcycles 3.4 units (display size),
+ * wheels on y=0, centred, front towards +Z, left side towards +X. Regexes match three.js
+ * node names (dots are stripped by GLTFLoader).
  */
-export interface CarModelConfig {
+interface ModelConfigBase {
   url: string;
+  /** Per-section framing/anchors/pose on top of the vehicle type's zones (zones.ts). */
+  zones: Partial<Record<HomeSectionId, Partial<Zone>>>;
+}
+
+export interface CarModelConfig extends ModelConfigBase {
+  vehicleType: "car";
   rig: RigSpec;
   /** Stylized engine + battery under the bonnet (`null`: the car has no opening bonnet). */
   engineBay: { position: [number, number, number] } | null;
@@ -20,11 +28,35 @@ export interface CarModelConfig {
   bonnetClip?: { name: string; closedTime: number; openTime: number };
   /** Whether a tap on the plain body at `point` means the engine section. */
   isEngineArea: (point: THREE.Vector3) => boolean;
-  zones: Partial<Record<HomeSectionId, Partial<Zone>>>;
 }
 
-export const CAR_MODELS: Record<CarBodyType, CarModelConfig> = {
+export interface MotoModelConfig extends ModelConfigBase {
+  vehicleType: "motorcycle";
+  rig: MotoRigSpec;
+  /** Stylized battery shown under the lifted seat. */
+  battery: { position: [number, number, number] };
+}
+
+export type VehicleModelConfig = CarModelConfig | MotoModelConfig;
+
+/**
+ * Part nodes written by the build script (`parts` in scripts/build-car-models.mjs), the same
+ * for every motorcycle whatever the source's own node names.
+ */
+const MOTO_PARTS = {
+  brakeParts: /^pit_brake/,
+  wheelParts: /^pit_wheel/,
+  seat: { match: /^pit_seat/, pivot: { y: "max", z: "min" } },
+  panels: /^pit_panel/,
+  engine: /^pit_engine/,
+  chain: /^pit_chain/,
+  rearSuspension: /^pit_rear/,
+  steerParts: /^pit_steer/,
+} satisfies MotoRigSpec;
+
+export const VEHICLE_MODELS: Record<CarBodyType, VehicleModelConfig> = {
   audi_a4: {
+    vehicleType: "car",
     url: "/models/audi-a4.glb",
     rig: {
       bonnet: { match: /^(hood|grill-hood|hood-grill)_\d+$/, pivot: { y: "max", z: "min" } },
@@ -71,6 +103,7 @@ export const CAR_MODELS: Record<CarBodyType, CarModelConfig> = {
     },
   },
   porsche_911: {
+    vehicleType: "car",
     url: "/models/porsche-911.glb",
     rig: {
       doors: [
@@ -112,5 +145,23 @@ export const CAR_MODELS: Record<CarBodyType, CarModelConfig> = {
       carroceria: { pose: { doors: 1 }, hotspot: [0.25, 1.3, -0.35] },
       documentacion: { hotspot: [0.78, 0.95, 0.3] },
     },
+  },
+  honda_twister_300: {
+    vehicleType: "motorcycle",
+    url: "/models/honda-twister-300.glb",
+    rig: { ...MOTO_PARTS, rake: THREE.MathUtils.degToRad(25) },
+    battery: { position: [0, 1.3, -0.28] },
+    // The seat hinges at its back, so the battery only shows from the side/front.
+    zones: {
+      electrico: { camera: [3.1, 2.5, 1.0], target: [0, 1.2, -0.35], anchor: [0.15, 1.45, -0.3] },
+      documentacion: { camera: [-3.1, 2.5, 1.0], target: [0, 1.15, -0.35], anchor: [0, 1.45, -0.3] },
+    },
+  },
+  yamaha_r1: {
+    vehicleType: "motorcycle",
+    url: "/models/yamaha-r1.glb",
+    rig: { ...MOTO_PARTS, rake: THREE.MathUtils.degToRad(24) },
+    battery: { position: [0, 1.24, -0.5] },
+    zones: {},
   },
 };

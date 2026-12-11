@@ -4,9 +4,11 @@
  */
 import type { CarComponent, UserSettings } from "@/lib/types";
 import type { SectionId } from "@/lib/sections";
+import type { VehicleTypeId } from "@/lib/vehicle-types";
 import {
-  CATALOG_BY_ID,
+  catalogPart,
   catalogComponentId,
+  isKnownPartId,
   matchCatalogPart,
   partsOfSection,
   type CatalogPart,
@@ -47,12 +49,17 @@ export function virtualPart(part: CatalogPart, settings?: UserSettings): GarageP
   return { ...base, statusInfo: getComponentStatus(base, 0, settings), virtual: true };
 }
 
-/** Catalog part a stored component corresponds to (explicit link or name match). */
-export function catalogPartOf(component: CarComponent): CatalogPart | null {
-  if (component.catalog_id && CATALOG_BY_ID[component.catalog_id]) {
-    return CATALOG_BY_ID[component.catalog_id];
-  }
-  return component.section ? matchCatalogPart(component.name, component.section) : null;
+/**
+ * Catalog part a stored component corresponds to in a vehicle type (explicit
+ * link or name match). A component linked to a part of another vehicle type
+ * that this type doesn't have (e.g. the timing belt on a motorcycle) has none.
+ */
+export function catalogPartOf(
+  component: Pick<CarComponent, "catalog_id" | "name" | "section">,
+  type: VehicleTypeId
+): CatalogPart | null {
+  if (isKnownPartId(component.catalog_id)) return catalogPart(component.catalog_id, type);
+  return component.section ? matchCatalogPart(component.name, component.section, type) : null;
 }
 
 /**
@@ -65,7 +72,7 @@ export function currentSection(
   catalogId: string | null
 ): SectionId | null {
   if (section !== "electrico") return section;
-  const id = catalogId ?? matchCatalogPart(name, "motor")?.id;
+  const id = catalogId ?? matchCatalogPart(name, "motor", "car")?.id;
   return id === "filtro_habitaculo" ? "motor" : section;
 }
 
@@ -99,10 +106,11 @@ export function sortParts(parts: GaragePart[]): GaragePart[] {
     .map(({ part }) => part);
 }
 
-/** All parts of a section, catalog and custom, sorted for display. */
+/** All parts of a section of a vehicle type, catalog and custom, sorted for display. */
 export function buildSectionParts(
   section: SectionId,
   components: ComponentWithStatus[],
+  type: VehicleTypeId,
   settings?: UserSettings
 ): GaragePart[] {
   // Explicit links first, then the most recently serviced, so duplicates
@@ -118,12 +126,12 @@ export function buildSectionParts(
   const claimed = new Map<string, ComponentWithStatus>();
   const custom: GaragePart[] = [];
   for (const c of own) {
-    const part = catalogPartOf(c);
+    const part = catalogPartOf(c, type);
     if (part && part.section === section && !claimed.has(part.id)) claimed.set(part.id, c);
     else custom.push({ ...c, virtual: false });
   }
 
-  const catalog: GaragePart[] = partsOfSection(section).map((part) => {
+  const catalog: GaragePart[] = partsOfSection(section, type).map((part) => {
     const c = claimed.get(part.id);
     if (!c) return virtualPart(part, settings);
     return { ...c, name: part.name, catalog_id: part.id, icon: c.icon ?? part.icon, virtual: false };

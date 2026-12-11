@@ -129,14 +129,14 @@ export function rigCar(scene: THREE.Object3D, spec: RigSpec): CarRig {
   return rig;
 }
 
-function matches(mesh: THREE.Object3D, re: RegExp, root: THREE.Object3D) {
+export function matches(mesh: THREE.Object3D, re: RegExp, root: THREE.Object3D) {
   for (let o: THREE.Object3D | null = mesh; o && o !== root; o = o.parent) {
     if (re.test(o.name)) return true;
   }
   return false;
 }
 
-function boxOf(objects: THREE.Object3D[]) {
+export function boxOf(objects: THREE.Object3D[]) {
   const box = new THREE.Box3();
   objects.forEach((o) => box.expandByObject(o));
   return box;
@@ -153,7 +153,7 @@ function byCorner(objects: THREE.Object3D[]) {
   return out;
 }
 
-function addGroup(parent: THREE.Object3D, name: string, position: THREE.Vector3) {
+export function addGroup(parent: THREE.Object3D, name: string, position: THREE.Vector3) {
   const g = new THREE.Group();
   g.name = name;
   g.position.copy(position);
@@ -162,7 +162,7 @@ function addGroup(parent: THREE.Object3D, name: string, position: THREE.Vector3)
   return g;
 }
 
-function makePivot(
+export function makePivot(
   scene: THREE.Object3D,
   name: string,
   nodes: THREE.Object3D[],

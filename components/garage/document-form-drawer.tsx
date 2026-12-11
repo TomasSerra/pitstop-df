@@ -18,7 +18,8 @@ import {
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
-import { DOCUMENT_TYPE_LIST, DOCUMENT_TYPES, suggestExpiry } from "@/lib/documents";
+import { DOCUMENT_TYPE_LIST, DOCUMENT_TYPES, documentTypesOf, suggestExpiry } from "@/lib/documents";
+import { vehicleTypeOf } from "@/lib/vehicle-types";
 import { useDocumentMutations } from "@/lib/hooks/use-documents";
 import type { Car, CarDocument, DocumentTypeId } from "@/lib/types";
 import { cn } from "@/lib/utils";
@@ -148,7 +149,7 @@ export function DocumentFormDrawer({
             <div className="grid gap-2">
               <Label>Tipo</Label>
               <div className="flex flex-wrap gap-2" role="radiogroup" aria-label="Tipo de documento">
-                {DOCUMENT_TYPE_LIST.map((t) => {
+                {documentTypesOf(vehicleTypeOf(car)).map((t) => {
                   const active = form.type === t.id;
                   return (
                     <button

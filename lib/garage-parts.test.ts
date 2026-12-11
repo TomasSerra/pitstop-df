@@ -1,8 +1,11 @@
+import { existsSync } from "node:fs";
+import { join } from "node:path";
 import { describe, expect, it } from "vitest";
+import { documentIconKey, documentTypesOf } from "@/lib/documents";
 import { buildSectionParts, type ComponentWithStatus } from "@/lib/garage-parts";
-import { iconKeyForComponent } from "@/lib/part-icons";
-import { PARTS_CATALOG, matchCatalogPart, partsOfSection } from "@/lib/parts-catalog";
-import { SECTION_IDS } from "@/lib/sections";
+import { iconKeyForComponent, PART_ICONS } from "@/lib/part-icons";
+import { CATALOGS, matchCatalogPart, partsOfSection } from "@/lib/parts-catalog";
+import { homeSectionsOf, VEHICLE_TYPE_IDS, VEHICLE_TYPES } from "@/lib/vehicle-types";
 import { getComponentStatus } from "@/lib/utils/component-status";
 import type { CarComponent } from "@/lib/types";
 
@@ -28,48 +31,102 @@ function comp(partial: Partial<CarComponent> & { id: string; name: string }): Co
 }
 
 describe("parts catalog", () => {
-  it("has unique ids and parts in every section", () => {
-    const ids = PARTS_CATALOG.map((p) => p.id);
+  it.each(VEHICLE_TYPE_IDS)("%s: unique ids, parts only and in every section of the type", (type) => {
+    const ids = CATALOGS[type].map((p) => p.id);
     expect(new Set(ids).size).toBe(ids.length);
-    for (const s of SECTION_IDS) expect(partsOfSection(s).length).toBeGreaterThan(3);
+    for (const s of VEHICLE_TYPES[type].sections) expect(partsOfSection(s, type).length).toBeGreaterThanOrEqual(3);
+    for (const p of CATALOGS[type]) expect(VEHICLE_TYPES[type].sections).toContain(p.section);
+  });
+
+  it("keeps a part shared by several vehicle types in the same section", () => {
+    const sectionOf = new Map<string, string>();
+    for (const type of VEHICLE_TYPE_IDS) {
+      for (const p of CATALOGS[type]) {
+        expect(sectionOf.get(p.id) ?? p.section).toBe(p.section);
+        sectionOf.set(p.id, p.section);
+      }
+    }
+  });
+
+  it("has motorcycle parts with their own names and intervals", () => {
+    expect(matchCatalogPart("Cambio de aceite", "motor", "motorcycle")).toMatchObject({ id: "aceite_motor", interval_km: 4000 });
+    expect(matchCatalogPart("Cadena, piñón y corona", "transmision", "motorcycle")?.id).toBe("kit_arrastre");
+    expect(matchCatalogPart("Aceite de horquilla", "tren_delantero", "motorcycle")?.id).toBe("aceite_horquilla");
+    expect(matchCatalogPart("Kit de distribución", "motor", "motorcycle")).toBeNull();
+    expect(partsOfSection("transmision", "car")).toEqual([]);
   });
 
   it("includes battery and A/C in the electrical section", () => {
-    const names = partsOfSection("electrico").map((p) => p.name);
+    const names = partsOfSection("electrico", "car").map((p) => p.name);
     expect(names).toContain("Batería");
     expect(names).toContain("Aire acondicionado");
   });
 
   it("matches free-text names, preferring the most specific alias", () => {
-    expect(matchCatalogPart("Cambio de aceite", "motor")?.id).toBe("aceite_motor");
-    expect(matchCatalogPart("Filtro de aceite", "motor")?.id).toBe("filtro_aceite");
-    expect(matchCatalogPart("Cambio de Bujías NGK", "motor")?.id).toBe("bujias");
-    expect(matchCatalogPart("Aceite de caja", "motor")?.id).toBe("aceite_caja");
-    expect(matchCatalogPart("Pastillas traseras", "frenos")?.id).toBe("pastillas_tras");
-    expect(matchCatalogPart("Filtro de habitáculo", "motor")?.id).toBe("filtro_habitaculo");
-    expect(matchCatalogPart("Turbo", "motor")).toBeNull();
+    expect(matchCatalogPart("Cambio de aceite", "motor", "car")?.id).toBe("aceite_motor");
+    expect(matchCatalogPart("Filtro de aceite", "motor", "car")?.id).toBe("filtro_aceite");
+    expect(matchCatalogPart("Cambio de Bujías NGK", "motor", "car")?.id).toBe("bujias");
+    expect(matchCatalogPart("Aceite de caja", "motor", "car")?.id).toBe("aceite_caja");
+    expect(matchCatalogPart("Pastillas traseras", "frenos", "car")?.id).toBe("pastillas_tras");
+    expect(matchCatalogPart("Filtro de habitáculo", "motor", "car")?.id).toBe("filtro_habitaculo");
+    expect(matchCatalogPart("Turbo", "motor", "car")).toBeNull();
   });
 });
 
 describe("component icons", () => {
+  it("has artwork for every motorcycle section, catalog part and document type", () => {
+    const type = "motorcycle";
+    const keys = new Set([
+      ...homeSectionsOf(type).map((section) => section.icon),
+      ...CATALOGS[type].map((part) => part.icon),
+      ...documentTypesOf(type).map((document) => documentIconKey(document.id, type)),
+    ]);
+
+    for (const key of keys) {
+      const src = PART_ICONS[key]?.src;
+      expect(src && existsSync(join(process.cwd(), "public", src)), key).toBe(true);
+    }
+  });
+
+  it("uses the motorcycle artwork for a shared part with an older saved icon", () => {
+    const component = comp({
+      id: "cat_embrague",
+      catalog_id: "embrague",
+      name: "Embrague",
+      icon: "embrague",
+    });
+
+    expect(iconKeyForComponent(component, "motorcycle")).toBe("embrague_moto");
+    expect(iconKeyForComponent(component, "car")).toBe("embrague");
+    expect(documentIconKey("seguro", "motorcycle")).toBe("seguro_moto");
+    expect(documentIconKey("seguro", "car")).toBe("seguro_auto");
+  });
+
   it("uses current artwork for stored catalog links and migrated names", () => {
     expect(iconKeyForComponent(comp({
       id: "cat_filtro_combustible",
       name: "Repuesto original",
       catalog_id: "filtro_combustible",
       icon: "fuel",
-    }))).toBe("filtro_combustible");
+    }), "car")).toBe("filtro_combustible");
     expect(iconKeyForComponent(comp({
       id: "mig_1",
       name: "Cambio de bomba de agua",
       icon: "coolant",
-    }))).toBe("bomba_agua");
+    }), "car")).toBe("bomba_agua");
   });
 
   it("keeps the saved icon or section fallback for custom components", () => {
     const component = comp({ id: "custom_1", name: "Turbo", icon: "generic" });
-    expect(iconKeyForComponent(component)).toBe("generic");
-    expect(iconKeyForComponent({ ...component, icon: null })).toBe("engine");
+    expect(iconKeyForComponent(component, "car")).toBe("generic");
+    expect(iconKeyForComponent({ ...component, icon: null }, "car")).toBe("engine");
+    expect(iconKeyForComponent({ ...component, icon: null }, "motorcycle")).toBe("motor_moto");
+  });
+
+  it("applies motorcycle name rules only to motorcycle components", () => {
+    const component = comp({ id: "custom_chain", name: "Tensado de cadena", section: null });
+    expect(iconKeyForComponent(component, "motorcycle")).toBe("tension_cadena");
+    expect(iconKeyForComponent(component, "car")).toBe("generic");
   });
 });
 
@@ -81,9 +138,9 @@ describe("buildSectionParts", () => {
         comp({ id: "mig_1", name: "Cambio de aceite", last_service_date: "2026-01-01", last_service_km: 45000 }),
         comp({ id: "mig_2", name: "Turbo" }),
       ],
-      undefined
+      "car"
     );
-    expect(parts).toHaveLength(partsOfSection("motor").length + 1);
+    expect(parts).toHaveLength(partsOfSection("motor", "car").length + 1);
     const oil = parts.find((p) => p.id === "mig_1")!;
     expect(oil).toMatchObject({ name: "Aceite de motor", catalog_id: "aceite_motor", virtual: false });
     expect(parts.find((p) => p.id === "cat_aceite_motor")).toBeUndefined();
@@ -97,7 +154,7 @@ describe("buildSectionParts", () => {
       comp({ id: "b", name: "Aceite", catalog_id: "aceite_motor", last_service_km: 40000, next_due_km: 52000 }),
       comp({ id: "c", name: "Filtro de aire", catalog_id: "filtro_aire", last_service_km: 30000, next_due_km: 49000 }),
       comp({ id: "d", name: "Correa", catalog_id: "correa_accesorios" }),
-    ]);
+    ], "car");
     expect(parts.slice(0, 4).map((p) => p.id)).toEqual(["c", "b", "a", "d"]);
     expect(parts.slice(4).every((p) => p.virtual)).toBe(true);
     expect(parts[4].id).toBe("cat_filtro_aceite"); // catalog order among unregistered parts

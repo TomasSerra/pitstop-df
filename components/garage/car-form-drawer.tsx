@@ -2,7 +2,7 @@
 
 import { useEffect, useRef, useState } from "react";
 import { toast } from "sonner";
-import { Gauge, MoreHorizontal, Trash2 } from "lucide-react";
+import { Car as CarIcon, Gauge, MoreHorizontal, Trash2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import {
   AlertDialog,
@@ -32,18 +32,30 @@ import {
 } from "@/components/ui/dropdown-menu";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import { CAR_BODY_TYPES, getCarBodyType, type CarBodyType } from "@/lib/car-body-types";
+import { Motorbike } from "@/components/icons/motorbike";
+import { bodyTypesOf, getCarBodyType, type CarBodyType } from "@/lib/car-body-types";
 import { CHASSIS_COLORS, getChassisColor, type ChassisColor } from "@/lib/chassis-colors";
-import { useCarMutations } from "@/lib/hooks/use-car-mutations";
+import { useCarMutations, type CarInput } from "@/lib/hooks/use-car-mutations";
+import { useDocuments } from "@/lib/hooks/use-documents";
+import { useGarage } from "@/lib/hooks/use-garage";
 import type { Car } from "@/lib/types";
 import { formatKm } from "@/lib/utils/format";
+import { cn } from "@/lib/utils";
+import {
+  DEFAULT_VEHICLE_TYPE,
+  VEHICLE_TYPE_LIST,
+  getVehicleType,
+  vehicleTypeOf,
+  type VehicleTypeId,
+} from "@/lib/vehicle-types";
+import { itemsHiddenBySwitch, type HiddenItems } from "@/lib/vehicle-switch";
 
 function toInt(v: string): number | null {
   const n = parseInt(v.replace(/\D/g, ""), 10);
   return Number.isFinite(n) ? n : null;
 }
 
-/** Add a new car, or edit (and delete) an existing one. */
+/** Add a new vehicle (car, motorcycle…), or edit (and delete) an existing one. */
 export function CarFormDrawer({
   open,
   onOpenChange,
@@ -56,27 +68,59 @@ export function CarFormDrawer({
   onDone?: () => void;
 }) {
   const { addCar, updateCar, isSaving } = useCarMutations();
+  // Registered items of the vehicle, to warn about the ones a type change hides.
+  const { components, services } = useGarage(car ?? null);
+  const { documents } = useDocuments(car ?? null);
+  const [vehicleType, setVehicleType] = useState<VehicleTypeId>(DEFAULT_VEHICLE_TYPE);
   const [name, setName] = useState("");
   const [brand, setBrand] = useState("");
   const [model, setModel] = useState("");
   const [year, setYear] = useState("");
   const [km, setKm] = useState("");
   const [chassisColor, setChassisColor] = useState<ChassisColor>(CHASSIS_COLORS[0].id);
-  const [bodyType, setBodyType] = useState<CarBodyType>(CAR_BODY_TYPES[0].id);
+  const [bodyType, setBodyType] = useState<CarBodyType>(getCarBodyType(null).id);
   const [error, setError] = useState<string | null>(null);
   const [confirmDelete, setConfirmDelete] = useState(false);
+  const [pendingSwitch, setPendingSwitch] = useState<{ input: CarInput; hidden: HiddenItems } | null>(null);
+  const typeInfo = getVehicleType(vehicleType);
 
   useEffect(() => {
     if (!open) return;
+    const type = vehicleTypeOf(car);
+    setVehicleType(type);
     setName(car?.name ?? "");
     setBrand(car?.brand ?? "");
     setModel(car?.model ?? "");
     setYear(car?.year ? String(car.year) : "");
     setKm(car ? String(car.current_km ?? 0) : "");
     setChassisColor(getChassisColor(car?.chassis_color).id);
-    setBodyType(getCarBodyType(car?.body_type).id);
+    setBodyType(getCarBodyType(car?.body_type, type).id);
     setError(null);
+    setPendingSwitch(null);
   }, [open, car]);
+
+  const pickType = (type: VehicleTypeId) => {
+    setVehicleType(type);
+    setBodyType(getCarBodyType(bodyType, type).id);
+  };
+
+  const save = async (input: CarInput) => {
+    try {
+      if (car) {
+        await updateCar({ carId: car.id, updates: input });
+        toast.success(input.vehicle_type === "motorcycle" ? "Moto actualizada" : "Auto actualizado");
+      } else {
+        await addCar(input);
+        toast.success(input.vehicle_type === "motorcycle" ? "¡Moto agregada!" : "¡Auto agregado!");
+      }
+      setPendingSwitch(null);
+      onOpenChange(false);
+      onDone?.();
+    } catch (err) {
+      setPendingSwitch(null);
+      setError(err instanceof Error ? err.message : "No se pudo guardar.");
+    }
+  };
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -95,28 +139,25 @@ export function CarFormDrawer({
       setError("Ingresá el kilometraje actual.");
       return;
     }
-    const input = {
+    const input: CarInput = {
+      vehicle_type: vehicleType,
       name: name.trim(),
       brand: brand.trim(),
       model: model.trim(),
       year: y,
       current_km: k,
       chassis_color: chassisColor,
-      body_type: bodyType,
+      body_type: getCarBodyType(bodyType, vehicleType).id,
     };
-    try {
-      if (car) {
-        await updateCar({ carId: car.id, updates: input });
-        toast.success("Auto actualizado");
-      } else {
-        await addCar(input);
-        toast.success("¡Auto agregado!");
+    // Changing the type hides the registered items the new type doesn't have: confirm first.
+    if (car) {
+      const hidden = itemsHiddenBySwitch(components, services, documents, vehicleTypeOf(car), vehicleType);
+      if (hidden.components.length || hidden.documents.length) {
+        setPendingSwitch({ input, hidden });
+        return;
       }
-      onOpenChange(false);
-      onDone?.();
-    } catch (err) {
-      setError(err instanceof Error ? err.message : "No se pudo guardar el auto.");
     }
+    await save(input);
   };
 
   return (
@@ -124,9 +165,9 @@ export function CarFormDrawer({
       <Drawer open={open} onOpenChange={onOpenChange}>
         <DrawerContent>
           <DrawerHeader className={car ? "relative pr-16 text-left lg:pr-28" : undefined}>
-            <DrawerTitle>{car ? "Editar auto" : "Agregar auto"}</DrawerTitle>
+            <DrawerTitle>{car ? `Editar ${typeInfo.noun}` : "Agregar vehículo"}</DrawerTitle>
             <DrawerDescription>
-              {car ? "Actualizá los datos de tu auto." : "Contanos qué auto manejás."}
+              {car ? `Actualizá los datos de tu ${typeInfo.noun}.` : "Contanos qué manejás."}
             </DrawerDescription>
             {car && (
               <DropdownMenu modal={false}>
@@ -148,7 +189,7 @@ export function CarFormDrawer({
                   }}
                 >
                   <DropdownMenuItem variant="destructive" onSelect={() => setConfirmDelete(true)}>
-                    <Trash2 /> Eliminar auto
+                    <Trash2 /> Eliminar {typeInfo.noun}
                   </DropdownMenuItem>
                 </DropdownMenuContent>
               </DropdownMenu>
@@ -156,18 +197,63 @@ export function CarFormDrawer({
           </DrawerHeader>
           <DrawerBody>
             <form id="car-form" onSubmit={handleSubmit} className="space-y-4">
+              <fieldset className="min-w-0">
+                <legend className="mb-2 text-sm font-medium">Tipo de vehículo</legend>
+                <div className="grid grid-cols-2 gap-1 rounded-full bg-muted/70 p-1">
+                  {VEHICLE_TYPE_LIST.map((type) => {
+                    const Icon = type.id === "motorcycle" ? Motorbike : CarIcon;
+                    return (
+                      <label key={type.id} className="relative cursor-pointer">
+                        <input
+                          type="radio"
+                          name="vehicle_type"
+                          value={type.id}
+                          checked={vehicleType === type.id}
+                          onChange={() => pickType(type.id)}
+                          className="peer sr-only"
+                        />
+                        <span
+                          className={cn(
+                            "flex h-10 items-center justify-center gap-2 rounded-full text-sm font-semibold text-muted-foreground transition-colors",
+                            "peer-checked:bg-white peer-checked:text-primary peer-checked:shadow-sm",
+                            "peer-focus-visible:outline-2 peer-focus-visible:outline-offset-2 peer-focus-visible:outline-ring"
+                          )}
+                        >
+                          <Icon className="size-4" />
+                          {type.label}
+                        </span>
+                      </label>
+                    );
+                  })}
+                </div>
+              </fieldset>
               <div className="grid gap-2">
                 <Label htmlFor="car-name">Nombre</Label>
-                <Input id="car-name" placeholder="Mi auto" value={name} onChange={(e) => setName(e.target.value)} />
+                <Input
+                  id="car-name"
+                  placeholder={`Mi ${typeInfo.noun}`}
+                  value={name}
+                  onChange={(e) => setName(e.target.value)}
+                />
               </div>
               <div className="grid grid-cols-2 gap-3">
                 <div className="grid gap-2">
                   <Label htmlFor="car-brand">Marca</Label>
-                  <Input id="car-brand" placeholder="Toyota" value={brand} onChange={(e) => setBrand(e.target.value)} />
+                  <Input
+                    id="car-brand"
+                    placeholder={vehicleType === "motorcycle" ? "Honda" : "Toyota"}
+                    value={brand}
+                    onChange={(e) => setBrand(e.target.value)}
+                  />
                 </div>
                 <div className="grid gap-2">
                   <Label htmlFor="car-model">Modelo</Label>
-                  <Input id="car-model" placeholder="Corolla" value={model} onChange={(e) => setModel(e.target.value)} />
+                  <Input
+                    id="car-model"
+                    placeholder={vehicleType === "motorcycle" ? "CB 300F Twister" : "Corolla"}
+                    value={model}
+                    onChange={(e) => setModel(e.target.value)}
+                  />
                 </div>
               </div>
               <div className="grid grid-cols-2 gap-3">
@@ -183,7 +269,7 @@ export function CarFormDrawer({
               <fieldset className="min-w-0">
                 <legend className="mb-2 text-sm font-medium">Modelo 3D</legend>
                 <div className="grid grid-cols-2 gap-2">
-                  {CAR_BODY_TYPES.map((type) => (
+                  {bodyTypesOf(vehicleType).map((type) => (
                     <label key={type.id} className="relative cursor-pointer">
                       <input
                         type="radio"
@@ -236,11 +322,22 @@ export function CarFormDrawer({
           <DrawerFooter>
             <DrawerCancel />
             <Button type="submit" form="car-form" size="lg" disabled={isSaving} className="lg:order-last">
-              {isSaving ? "Guardando…" : car ? "Guardar cambios" : "Agregar auto"}
+              {isSaving ? "Guardando…" : car ? "Guardar cambios" : `Agregar ${typeInfo.noun}`}
             </Button>
           </DrawerFooter>
         </DrawerContent>
       </Drawer>
+
+      {car && pendingSwitch && (
+        <SwitchTypeDialog
+          from={vehicleTypeOf(car)}
+          to={pendingSwitch.input.vehicle_type}
+          hidden={pendingSwitch.hidden}
+          saving={isSaving}
+          onCancel={() => setPendingSwitch(null)}
+          onConfirm={() => save(pendingSwitch.input)}
+        />
+      )}
 
       {car && (
         <DeleteCarDialog
@@ -257,7 +354,96 @@ export function CarFormDrawer({
   );
 }
 
-/** Confirmation before removing a car and everything under it. */
+/**
+ * Warning before changing a vehicle's type: lists the registered items the new
+ * type doesn't have. They are hidden, not deleted, and come back if the type
+ * is changed back.
+ */
+function SwitchTypeDialog({
+  from,
+  to,
+  hidden,
+  saving,
+  onCancel,
+  onConfirm,
+}: {
+  from: VehicleTypeId;
+  to: VehicleTypeId;
+  hidden: HiddenItems;
+  saving: boolean;
+  onCancel: () => void;
+  onConfirm: () => void;
+}) {
+  const cancelRef = useRef<HTMLButtonElement>(null);
+  const fromInfo = getVehicleType(from);
+  const toInfo = getVehicleType(to);
+  const bySection = new Map<string, HiddenItems["components"]>();
+  for (const c of hidden.components) bySection.set(c.sectionLabel, [...(bySection.get(c.sectionLabel) ?? []), c]);
+
+  return (
+    <AlertDialog open onOpenChange={(open) => !open && onCancel()}>
+      <AlertDialogContent
+        onOpenAutoFocus={(event) => {
+          event.preventDefault();
+          cancelRef.current?.focus({ preventScroll: true });
+        }}
+      >
+        <AlertDialogHeader>
+          <AlertDialogTitle>¿Cambiar a {toInfo.noun}?</AlertDialogTitle>
+          <AlertDialogDescription>
+            Estos ítems registrados no existen en {toInfo.article === "el" ? "un" : "una"} {toInfo.noun} y se van a dejar de
+            mostrar. Quedan guardados: si volvés a {fromInfo.noun}, aparecen de nuevo.
+          </AlertDialogDescription>
+        </AlertDialogHeader>
+        <div className="-mx-1 max-h-[45dvh] space-y-3 overflow-y-auto px-1 text-sm">
+          {[...bySection].map(([section, items]) => (
+            <div key={section}>
+              <p className="mb-1 text-xs font-semibold uppercase tracking-wide text-muted-foreground">{section}</p>
+              <ul className="space-y-1">
+                {items.map((c) => (
+                  <li key={c.id} className="flex items-baseline justify-between gap-3">
+                    <span className="truncate font-medium">{c.name}</span>
+                    <span className="shrink-0 text-xs text-muted-foreground">
+                      {c.serviceCount
+                        ? `${c.serviceCount} ${c.serviceCount === 1 ? "cambio" : "cambios"}`
+                        : "Sin cambios"}
+                    </span>
+                  </li>
+                ))}
+              </ul>
+            </div>
+          ))}
+          {hidden.documents.length > 0 && (
+            <div>
+              <p className="mb-1 text-xs font-semibold uppercase tracking-wide text-muted-foreground">Documentación</p>
+              <ul className="space-y-1">
+                {hidden.documents.map((d) => (
+                  <li key={d.id} className="truncate font-medium">
+                    {d.name}
+                  </li>
+                ))}
+              </ul>
+            </div>
+          )}
+        </div>
+        <AlertDialogFooter>
+          <AlertDialogCancel ref={cancelRef}>Cancelar</AlertDialogCancel>
+          <AlertDialogAction
+            onClick={(e) => {
+              e.preventDefault();
+              onConfirm();
+            }}
+            disabled={saving}
+          >
+            {saving ? "Guardando…" : `Cambiar a ${toInfo.noun}`}
+          </AlertDialogAction>
+        </AlertDialogFooter>
+      </AlertDialogContent>
+    </AlertDialog>
+  );
+}
+
+/** Confirmation before removing a vehicle and everything under it. */
 export function DeleteCarDialog({
   open,
   onOpenChange,
@@ -270,16 +456,17 @@ export function DeleteCarDialog({
   onDeleted?: () => void;
 }) {
   const { deleteCar, isDeleting } = useCarMutations();
+  const typeInfo = getVehicleType(vehicleTypeOf(car));
   const cancelRef = useRef<HTMLButtonElement>(null);
 
   const handleDelete = async () => {
     try {
       await deleteCar(car.id);
-      toast.success("Auto eliminado");
+      toast.success(typeInfo.id === "motorcycle" ? "Moto eliminada" : "Auto eliminado");
       onOpenChange(false);
       onDeleted?.();
     } catch (err) {
-      toast.error(err instanceof Error ? err.message : "No se pudo eliminar el auto.");
+      toast.error(err instanceof Error ? err.message : `No se pudo eliminar ${typeInfo.article} ${typeInfo.noun}.`);
     }
   };
 
@@ -294,7 +481,8 @@ export function DeleteCarDialog({
         <AlertDialogHeader>
           <AlertDialogTitle>¿Eliminar {car.name}?</AlertDialogTitle>
           <AlertDialogDescription>
-            Se borran el auto, sus componentes, su historial y su wishlist. No se puede deshacer.
+            Se borran {typeInfo.article} {typeInfo.noun}, sus componentes, su historial y su wishlist. No se puede
+            deshacer.
           </AlertDialogDescription>
         </AlertDialogHeader>
         <AlertDialogFooter>
