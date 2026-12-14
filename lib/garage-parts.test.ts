@@ -2,7 +2,7 @@ import { existsSync } from "node:fs";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 import { documentIconKey, documentTypesOf } from "@/lib/documents";
-import { buildSectionParts, withInstalledPart, type ComponentWithStatus } from "@/lib/garage-parts";
+import { buildSectionParts, countSectionParts, withInstalledPart, type ComponentWithStatus } from "@/lib/garage-parts";
 import { iconKeyForComponent, PART_ICONS } from "@/lib/part-icons";
 import { CATALOGS, matchCatalogPart, partsOfSection } from "@/lib/parts-catalog";
 import { homeSectionsOf, VEHICLE_TYPE_IDS, VEHICLE_TYPES } from "@/lib/vehicle-types";
@@ -131,6 +131,18 @@ describe("component icons", () => {
 });
 
 describe("buildSectionParts", () => {
+  it("keeps Inicio's count consistent with the section for duplicate and custom parts", () => {
+    const components = [
+      comp({ id: "cat_aceite_motor", name: "Aceite", catalog_id: "aceite_motor" }),
+      comp({ id: "mig_1", name: "Cambio de aceite" }),
+      comp({ id: "custom", name: "Turbo" }),
+      comp({ id: "elsewhere", name: "Pastillas", section: "frenos" }),
+    ];
+    const count = countSectionParts("motor", components, "car");
+    expect(count).toBe(partsOfSection("motor", "car").length + 2);
+    expect(buildSectionParts("motor", components, "car")).toHaveLength(count);
+  });
+
   it("lists every catalog part, merging stored ones and keeping custom ones", () => {
     const parts = buildSectionParts(
       "motor",

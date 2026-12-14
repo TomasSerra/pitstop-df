@@ -36,7 +36,6 @@ import { useGarage } from "@/lib/hooks/use-garage";
 import type { Car } from "@/lib/types";
 import { formatKm } from "@/lib/utils/format";
 import {
-  DEFAULT_VEHICLE_TYPE,
   getVehicleType,
   vehicleName,
   vehicleTypeOf,
@@ -56,16 +55,17 @@ interface VehicleDrawerProps {
 /** What the vehicle is: type, brand, model, trim and year. */
 export function VehicleBasicsDrawer({ open, onOpenChange, car }: VehicleDrawerProps) {
   const { updateCar, isSaving } = useCarMutations();
-  // Registered items of the vehicle, to warn about the ones a type change hides.
-  const { components, services } = useGarage(car);
-  const { documents } = useDocuments(car);
-  const [vehicleType, setVehicleType] = useState<VehicleTypeId>(DEFAULT_VEHICLE_TYPE);
+  const [vehicleType, setVehicleType] = useState(() => vehicleTypeOf(car));
   const [brand, setBrand] = useState("");
   const [model, setModel] = useState("");
   const [trim, setTrim] = useState("");
   const [year, setYear] = useState("");
   const [error, setError] = useState<string | null>(null);
   const [pendingSwitch, setPendingSwitch] = useState<{ updates: BasicsUpdates; hidden: HiddenItems } | null>(null);
+  // Only a change of type needs to check which registered items it hides.
+  const changingType = open && vehicleType !== vehicleTypeOf(car);
+  const garage = useGarage(car, undefined, changingType);
+  const records = useDocuments(car, undefined, changingType);
 
   useEffect(() => {
     if (!open) return;
@@ -110,8 +110,16 @@ export function VehicleBasicsDrawer({ open, onOpenChange, car }: VehicleDrawerPr
       trim: trim.trim() || null,
       year: toInt(year)!,
     };
+    if (changingType && (garage.isLoading || records.isLoading)) {
+      setError("Estamos revisando los datos del vehículo. Volvé a intentar en un momento.");
+      return;
+    }
+    if (changingType && (garage.error || records.error)) {
+      setError("No se pudo revisar qué datos oculta el cambio de tipo.");
+      return;
+    }
     // Changing the type hides the registered items the new type doesn't have: confirm first.
-    const hidden = itemsHiddenBySwitch(components, services, documents, vehicleTypeOf(car), vehicleType);
+    const hidden = itemsHiddenBySwitch(garage.components, garage.services, records.documents, vehicleTypeOf(car), vehicleType);
     if (hidden.components.length || hidden.documents.length) {
       setPendingSwitch({ updates, hidden });
       return;

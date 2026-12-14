@@ -1,6 +1,4 @@
 import { addMonths, differenceInCalendarDays, format, parseISO } from "date-fns";
-import type { LucideIcon } from "lucide-react";
-import { ClipboardCheck, CreditCard, FileText, Fuel, IdCard, RectangleHorizontal, ShieldCheck } from "lucide-react";
 import type { CarDocument, DocumentTypeId, UserSettings } from "@/lib/types";
 import { DEFAULT_USER_SETTINGS } from "@/lib/types";
 import type { ComponentStatus } from "@/lib/utils/component-status";
@@ -9,9 +7,8 @@ import { VEHICLE_TYPES, type VehicleTypeId } from "@/lib/vehicle-types";
 export interface DocumentType {
   id: DocumentTypeId;
   label: string;
-  /** Short hint shown in the form. */
+  /** Short description of the document. */
   hint: string;
-  icon: LucideIcon;
   /** Key of a 3D illustration in lib/part-icons.tsx. */
   iconKey: string;
   /** Usual validity, used to suggest the expiry date from the issue date. */
@@ -23,7 +20,6 @@ export const DOCUMENT_TYPES: Record<DocumentTypeId, DocumentType> = {
     id: "vtv",
     label: "VTV",
     hint: "Verificación técnica vehicular",
-    icon: ClipboardCheck,
     iconKey: "vtv_vehicular",
     validity_months: 12,
   },
@@ -31,7 +27,6 @@ export const DOCUMENT_TYPES: Record<DocumentTypeId, DocumentType> = {
     id: "licencia",
     label: "Registro de conducir",
     hint: "Licencia del conductor",
-    icon: IdCard,
     iconKey: "license",
     validity_months: 60,
   },
@@ -39,7 +34,6 @@ export const DOCUMENT_TYPES: Record<DocumentTypeId, DocumentType> = {
     id: "seguro",
     label: "Seguro",
     hint: "Póliza del vehículo",
-    icon: ShieldCheck,
     iconKey: "seguro_auto",
     validity_months: 12,
   },
@@ -47,7 +41,6 @@ export const DOCUMENT_TYPES: Record<DocumentTypeId, DocumentType> = {
     id: "cedula",
     label: "Cédula",
     hint: "Cédula verde / azul",
-    icon: CreditCard,
     iconKey: "cedula_vehicular",
     validity_months: null,
   },
@@ -55,7 +48,6 @@ export const DOCUMENT_TYPES: Record<DocumentTypeId, DocumentType> = {
     id: "patente",
     label: "Patente",
     hint: "Impuesto automotor",
-    icon: RectangleHorizontal,
     iconKey: "patente_impuesto",
     validity_months: null,
   },
@@ -63,7 +55,6 @@ export const DOCUMENT_TYPES: Record<DocumentTypeId, DocumentType> = {
     id: "gnc",
     label: "Oblea GNC",
     hint: "Revisión anual del equipo",
-    icon: Fuel,
     iconKey: "oblea_gnc",
     validity_months: 12,
   },
@@ -71,13 +62,10 @@ export const DOCUMENT_TYPES: Record<DocumentTypeId, DocumentType> = {
     id: "otro",
     label: "Otro",
     hint: "Cualquier otro papel que venza",
-    icon: FileText,
     iconKey: "paper",
     validity_months: null,
   },
 };
-
-export const DOCUMENT_TYPE_LIST = Object.values(DOCUMENT_TYPES);
 
 const MOTORCYCLE_DOCUMENT_ICONS: Partial<Record<DocumentTypeId, string>> = {
   vtv: "vtv_moto",
@@ -139,7 +127,10 @@ export type DocumentWithStatus = CarDocument & { statusInfo: DocumentStatusInfo 
 const RANK: Record<ComponentStatus, number> = { overdue: 0, critical: 1, ok: 2, unknown: 3 };
 
 /** Most urgent first, then the closest expiry. */
-export function compareDocuments(a: DocumentWithStatus, b: DocumentWithStatus): number {
+export function compareDocuments(
+  a: Pick<DocumentWithStatus, "statusInfo" | "name">,
+  b: Pick<DocumentWithStatus, "statusInfo" | "name">
+): number {
   const r = RANK[a.statusInfo.status] - RANK[b.statusInfo.status];
   if (r) return r;
   const da = a.statusInfo.daysRemaining ?? Number.POSITIVE_INFINITY;

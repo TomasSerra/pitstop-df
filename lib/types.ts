@@ -97,7 +97,7 @@ export type DocumentTypeId = "vtv" | "licencia" | "seguro" | "cedula" | "patente
 export interface CarDocument {
   id: string;
   type: DocumentTypeId;
-  /** Display name; defaults to the type label but can be customized (e.g. "Seguro La Caja"). */
+  /** Type label for new records. Older records may have a custom reference. */
   name: string;
   /** Policy / certificate / license number. */
   number: string | null;
@@ -109,6 +109,7 @@ export interface CarDocument {
 }
 
 export type NewDocument = Omit<CarDocument, "id" | "created_at" | "updated_at">;
+export type DocumentData = Pick<CarDocument, "number" | "issue_date" | "expiry_date" | "notes">;
 
 export interface UserSettings {
   critical_km: number;

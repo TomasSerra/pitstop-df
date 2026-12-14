@@ -241,7 +241,9 @@ function UpcomingRow({ component }: { component: ComponentWithStatus }) {
   );
 }
 
-const DOCUMENTS_HREF = "/?s=documentacion";
+function documentHref(type: DocumentWithStatus["type"]) {
+  return `/?s=documentacion&d=${type}`;
+}
 
 function Timeline({
   services,
@@ -284,7 +286,7 @@ function Timeline({
         <section className="space-y-2">
           <h2 className="px-1 text-sm font-semibold uppercase tracking-wide text-primary">Documentación por vencer</h2>
           {documents.map((d) => (
-            <DocumentRow key={d.id} document={d} vehicleType={vehicleType} href={DOCUMENTS_HREF} />
+            <DocumentRow key={d.id} document={d} vehicleType={vehicleType} href={documentHref(d.type)} />
           ))}
         </section>
       )}
@@ -471,7 +473,7 @@ function CalendarView({
               {capitalize(format(parseISO(selected), "EEEE d 'de' MMMM", { locale: es }))}
             </h2>
             {selectedDocs.map((d) => (
-              <DocumentRow key={`doc-${d.id}`} document={d} vehicleType={vehicleType} href={DOCUMENTS_HREF} />
+              <DocumentRow key={`doc-${d.id}`} document={d} vehicleType={vehicleType} href={documentHref(d.type)} />
             ))}
             {selectedDue.map((c) => (
               <UpcomingRow key={`due-${c.id}`} component={c} />

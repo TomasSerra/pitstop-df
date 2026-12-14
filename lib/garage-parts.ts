@@ -124,6 +124,23 @@ export function sortParts(parts: GaragePart[]): GaragePart[] {
     .map(({ part }) => part);
 }
 
+/** Same total as the section list, without building the individual cards. */
+export function countSectionParts(
+  section: SectionId,
+  components: readonly Pick<CarComponent, "section" | "catalog_id" | "name">[],
+  type: VehicleTypeId
+): number {
+  const covered = new Set<string>();
+  let registered = 0;
+  for (const component of components) {
+    if (component.section !== section) continue;
+    registered += 1;
+    const part = catalogPartOf(component, type);
+    if (part?.section === section) covered.add(part.id);
+  }
+  return partsOfSection(section, type).length + registered - covered.size;
+}
+
 /** All parts of a section of a vehicle type, catalog and custom, sorted for display. */
 export function buildSectionParts(
   section: SectionId,

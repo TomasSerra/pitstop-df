@@ -19,7 +19,7 @@ export function CarStageLoading({ failed = false }: { failed?: boolean }) {
 }
 
 export class CarStageBoundary extends Component<
-  { bodyType: CarBodyType | null; children: ReactNode },
+  { bodyType: CarBodyType | null; children: ReactNode; onError: () => void },
   { bodyType: CarBodyType | null; failed: boolean }
 > {
   state = { bodyType: this.props.bodyType, failed: false };
@@ -35,6 +35,7 @@ export class CarStageBoundary extends Component<
 
   componentDidCatch(error: unknown) {
     console.error("[car3d] vehicle stage failed to load", error);
+    this.props.onError();
   }
 
   render() {

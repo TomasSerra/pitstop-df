@@ -52,6 +52,9 @@ export default function RootLayout({
   return (
     <html lang="es">
       <body className={`font-sans antialiased`}>
+        <main className="pwa-orientation-notice">
+          <h1 className="text-lg font-semibold">Volvé a poner el celular en vertical</h1>
+        </main>
         <TouchInteractions />
         <AuthProvider>
           <QueryProvider>

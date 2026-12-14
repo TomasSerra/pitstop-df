@@ -1,16 +1,11 @@
 "use client";
 
-import { useMemo, useState } from "react";
+import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { Plus } from "lucide-react";
 import { ServiceFormDrawer } from "@/components/garage/service-form-drawer";
-import { buildSectionParts } from "@/lib/garage-parts";
 import { useCar } from "@/lib/hooks/use-car";
-import { useGarage, type GaragePart } from "@/lib/hooks/use-garage";
-import { useUserSettings } from "@/lib/hooks/use-user-settings";
-import type { SectionId } from "@/lib/sections";
 import { cn } from "@/lib/utils";
-import { VEHICLE_TYPES, vehicleTypeOf } from "@/lib/vehicle-types";
 
 /** Navigation action: register a change for any part. */
 export function RegisterServiceButton({ variant = "mobile" }: { variant?: "mobile" | "desktop" }) {
@@ -18,18 +13,6 @@ export function RegisterServiceButton({ variant = "mobile" }: { variant?: "mobil
   const router = useRouter();
   const [open, setOpen] = useState(false);
   const { currentCar } = useCar();
-  const { settings } = useUserSettings();
-  const { components } = useGarage(currentCar, settings);
-  const vehicleType = vehicleTypeOf(currentCar);
-  const sectionIds = VEHICLE_TYPES[vehicleType].sections;
-
-  const partsBySection = useMemo(
-    () =>
-      Object.fromEntries(
-        sectionIds.map((id) => [id, buildSectionParts(id, components, vehicleType, settings)])
-      ) as Partial<Record<SectionId, GaragePart[]>>,
-    [components, settings, sectionIds, vehicleType]
-  );
 
   return (
     <>
@@ -53,10 +36,11 @@ export function RegisterServiceButton({ variant = "mobile" }: { variant?: "mobil
           open={open}
           onOpenChange={setOpen}
           car={currentCar}
-          partsBySection={partsBySection}
-          onSaved={(id) => {
-            const section = sectionIds.find((s) => partsBySection[s]?.some((p) => p.id === id));
-            router.push(section ? `/?s=${section}&c=${id}` : `/?c=${id}`, { scroll: false });
+          pickSection
+          onSaved={(id, section) => {
+            const params = new URLSearchParams({ c: id });
+            if (section) params.set("s", section);
+            router.push(`/?${params}`, { scroll: false });
           }}
         />
       )}

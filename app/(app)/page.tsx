@@ -2,13 +2,13 @@
 
 import { Suspense, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { preload } from "react-dom";
-import dynamic from "next/dynamic";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { AnimatePresence, motion } from "motion/react";
 import { Focus, Plus, Pointer } from "lucide-react";
 import { AppHeader } from "@/components/app-header";
 import { CarBanner } from "@/components/garage/car-banner";
 import { VehicleStepperDialog } from "@/components/garage/vehicle-stepper";
+import { DocumentDetail } from "@/components/garage/document-detail";
 import { DocumentsPanel } from "@/components/garage/documents-panel";
 import { GarageSheet } from "@/components/garage/garage-sheet";
 import { Button } from "@/components/ui/button";
@@ -26,16 +26,20 @@ import {
   type SectionSummary,
 } from "@/components/garage/home-panels";
 import type { SectionLabel } from "@/components/car3d/car-scene";
-import { CarStageBoundary, CarStageLoading } from "@/components/car3d/car-stage-loading";
+import { CarStageLoading } from "@/components/car3d/car-stage-loading";
+import { loadCarScene, useGarageStage } from "@/components/car3d/garage-stage";
+import { documentTypesOf } from "@/lib/documents";
 import { useAuth } from "@/lib/firebase/auth-context";
 import { useCar } from "@/lib/hooks/use-car";
-import { useDocuments } from "@/lib/hooks/use-documents";
-import { useGarage, type ComponentWithStatus, type GaragePart } from "@/lib/hooks/use-garage";
-import { buildSectionParts } from "@/lib/garage-parts";
+import { useDocuments, useDocumentsSummary } from "@/lib/hooks/use-documents";
+import { useGarageSection, useGarageSummary, type GaragePart } from "@/lib/hooks/use-garage";
+import { buildSectionParts, countSectionParts } from "@/lib/garage-parts";
+import { catalogComponentId, partsOfSection } from "@/lib/parts-catalog";
 import { useUserSettings } from "@/lib/hooks/use-user-settings";
 import { PartIcon } from "@/lib/part-icons";
 import { updateScrollTopFade } from "@/lib/scroll-top-fade";
 import { DOCUMENTS_SECTION_ID, HOME_SECTIONS, type HomeSectionId, type SectionId } from "@/lib/sections";
+import type { DocumentTypeId } from "@/lib/types";
 import {
   VEHICLE_TYPES,
   hasSection,
@@ -45,13 +49,10 @@ import {
   vehicleTypeOf,
 } from "@/lib/vehicle-types";
 import { detailsOf } from "@/lib/vehicle-details";
-import { worstStatus } from "@/lib/utils/component-status";
+import { worstStatus, type ComponentStatusInfo } from "@/lib/utils/component-status";
 import { formatAgo, formatExpiry } from "@/lib/utils/format";
 import { cn } from "@/lib/utils";
-import { getCarBodyType, getVehicleModelUrl, type CarBodyType } from "@/lib/car-body-types";
-
-const loadCarScene = () => import("@/components/car3d/car-scene");
-const CarScene = dynamic(loadCarScene, { ssr: false });
+import { getCarBodyType, getVehicleModelUrl } from "@/lib/car-body-types";
 
 const panelMotion = {
   initial: { opacity: 0, y: 24 },
@@ -72,7 +73,7 @@ function useIsDesktop() {
   return desktop;
 }
 
-function isUrgent(c: ComponentWithStatus) {
+function isUrgent(c: { statusInfo: ComponentStatusInfo }) {
   return c.statusInfo.kmRemaining !== null || c.statusInfo.daysRemaining !== null;
 }
 
@@ -83,42 +84,50 @@ function HomeContent() {
   const { loading: authLoading } = useAuth();
   const { currentCar, isLoading: carLoading, error: carError } = useCar();
   const { settings } = useUserSettings();
-  const { components, services, isLoading } = useGarage(currentCar, settings);
-  const { documents, alerts: documentAlerts, isLoading: documentsLoading } = useDocuments(currentCar, settings);
+  const componentSummary = useGarageSummary(currentCar, settings);
+  const documentSummary = useDocumentsSummary(currentCar, settings);
   const vehicleType = vehicleTypeOf(currentCar);
   const sectionIds = VEHICLE_TYPES[vehicleType].sections;
 
-  // Every section lists all its catalog parts (registered or not) plus custom ones.
-  const partsBySection = useMemo(
-    () =>
-      Object.fromEntries(
-        sectionIds.map((id) => [id, buildSectionParts(id, components, vehicleType, settings)])
-      ) as Partial<Record<SectionId, GaragePart[]>>,
-    [components, settings, sectionIds, vehicleType]
-  );
-
   const sParam = params.get("s");
   const cParam = params.get("c");
-  const selectedComponent: GaragePart | null = useMemo(() => {
-    if (!cParam) return null;
-    for (const id of sectionIds) {
-      const found = partsBySection[id]?.find((p) => p.id === cParam);
-      if (found) return found;
-    }
-    const other = components.find((c) => c.id === cParam);
-    return other ? { ...other, virtual: false } : null;
-  }, [cParam, partsBySection, components, sectionIds]);
-  // `focus` is what the 3D stage shows (any home section); `section` is only set for vehicle sections.
-  const focus: HomeSectionId | null = isHomeSectionIdFor(vehicleType, sParam)
-    ? sParam
-    : hasSection(vehicleType, selectedComponent?.section)
-      ? selectedComponent.section
-      : null;
+  const dParam = params.get("d");
+  const requestedFocus = isHomeSectionIdFor(vehicleType, sParam) ? sParam : null;
+  const showDocuments = requestedFocus === DOCUMENTS_SECTION_ID;
+  const requestedComponent = showDocuments ? null : cParam;
+  const requestedSection = requestedFocus === DOCUMENTS_SECTION_ID ? null
+    : requestedFocus ?? sectionIds.find((id) =>
+        requestedComponent && partsOfSection(id, vehicleType).some((part) => catalogComponentId(part.id) === requestedComponent)
+      ) ?? null;
+  const {
+    components, services, isLoading: sectionLoading, historyLoading,
+    error: sectionError, historyError, retryHistory, legacyLoading, legacyError, retryLegacy,
+  } = useGarageSection(currentCar, settings, requestedSection, requestedComponent);
+  const { documents, isLoading: documentsLoading, error: documentsError } =
+    useDocuments(currentCar, settings, showDocuments);
+  const sectionParts = useMemo(
+    () => requestedSection
+      ? buildSectionParts(requestedSection, components, vehicleType, settings).filter((part) =>
+          !(part.virtual && part.catalog_id === "filtro_habitaculo" && (legacyLoading || legacyError)))
+      : [],
+    [requestedSection, components, vehicleType, settings, legacyLoading, legacyError]
+  );
+  const savedComponent = components.find((component) => component.id === requestedComponent);
+  const selectedComponent: GaragePart | null = requestedComponent && !sectionLoading && !sectionError
+    ? (savedComponent && savedComponent.section !== requestedSection
+        ? { ...savedComponent, virtual: false }
+        : sectionParts.find((part) => part.id === requestedComponent) ??
+          (savedComponent ? { ...savedComponent, virtual: false } : null))
+    : null;
+  const focus = hasSection(vehicleType, selectedComponent?.section)
+    ? selectedComponent.section
+    : requestedFocus ?? requestedSection;
   const section: SectionId | null = focus && focus !== DOCUMENTS_SECTION_ID ? focus : null;
+  const selectedDocumentType = focus === DOCUMENTS_SECTION_ID
+    ? documentTypesOf(vehicleType).find((type) => type.id === dParam)
+    : undefined;
   const hasDetailsCard = !!section && detailsOf(section, vehicleType).length > 0;
 
-  const [resetKey, setResetKey] = useState(0);
-  const [viewRotated, setViewRotated] = useState(false);
   const [addCarOpen, setAddCarOpen] = useState(false);
   const [serviceOpen, setServiceOpen] = useState(false);
   const [vehicleOpen, setVehicleOpen] = useState(false);
@@ -127,18 +136,18 @@ function HomeContent() {
   const stageScrollOffset = useRef(0);
   const isDesktop = useIsDesktop();
 
-  // History is kept shallow: home → section → component. Moving to a sibling
-  // (another section, another component) replaces the entry instead of pushing,
-  // so "back" never walks through every part visited and returns to the start.
-  const depth = cParam ? 2 : sParam ? 1 : 0;
+  // History is kept shallow: home → section → item. Moving to a sibling
+  // replaces the entry instead of pushing.
+  const depth = cParam || selectedDocumentType ? 2 : sParam ? 1 : 0;
   const go = useCallback(
-    (next: { s?: HomeSectionId | null; c?: string | null }) => {
+    (next: { s?: HomeSectionId | null; c?: string | null; d?: DocumentTypeId }) => {
       const q = new URLSearchParams();
       if (next.s) q.set("s", next.s);
       if (next.c) q.set("c", next.c);
+      if (next.d) q.set("d", next.d);
       const qs = q.toString();
       const url = qs ? `${pathname}?${qs}` : pathname;
-      const nextDepth = next.c ? 2 : next.s ? 1 : 0;
+      const nextDepth = next.c || next.d ? 2 : next.s ? 1 : 0;
       if (nextDepth > depth) {
         pushedInApp.current += 1;
         if (!isDesktop && depth === 0) {
@@ -170,50 +179,45 @@ function HomeContent() {
       pushedInApp.current -= 1;
       router.back();
     } else {
-      router.replace(cParam && section ? `${pathname}?s=${section}` : pathname, { scroll: false });
+      const parent = (cParam && section) || (selectedDocumentType && DOCUMENTS_SECTION_ID);
+      router.replace(parent ? `${pathname}?s=${parent}` : pathname, { scroll: false });
     }
-  }, [cParam, pathname, router, section]);
+  }, [cParam, pathname, router, section, selectedDocumentType]);
 
-  const bySection = useMemo(() => {
-    const map = Object.fromEntries(sectionIds.map((id) => [id, [] as ComponentWithStatus[]])) as Partial<
-      Record<SectionId, ComponentWithStatus[]>
-    >;
-    for (const c of components) if (c.section) map[c.section]?.push(c);
-    return map;
-  }, [components, sectionIds]);
-
-  const documentsStatus = worstStatus(documents.map((d) => d.statusInfo.status));
-  const documentsSubtitle = documentAlerts.length
-    ? formatExpiry(documentAlerts[0].statusInfo.daysRemaining)
-    : documents.length
-      ? `${documents.length} ${documents.length === 1 ? "documento" : "documentos"}`
-      : "Sin cargar";
+  const documentsCount = documentSummary?.length;
+  const documentsStatus = worstStatus((documentSummary ?? []).map((d) => d.statusInfo.status));
+  const documentAlert = documentSummary?.find(({ statusInfo }) =>
+    statusInfo.status === "overdue" || statusInfo.status === "critical"
+  );
+  const documentsSubtitle = documentAlert ? formatExpiry(documentAlert.statusInfo.daysRemaining)
+    : documentsCount ? `${documentsCount} ${documentsCount === 1 ? "documento" : "documentos"}`
+    : documentsCount === 0 ? "Sin cargar" : "";
 
   const summaries = useMemo(() => {
-    const docs: SectionSummary = {
-      status: documentsStatus,
-      count: documents.length,
-      total: documents.length,
-      lastDays: null,
-      caption: documents.length ? `${documents.length} ${documents.length === 1 ? "cargado" : "cargados"}` : "Sin cargar",
-    };
-    const vehicle = Object.fromEntries(
-      sectionIds.map((id) => {
-        const list = bySection[id] ?? [];
+    const result: Partial<Record<HomeSectionId, SectionSummary>> = {};
+    if (documentsCount !== undefined) {
+      result[DOCUMENTS_SECTION_ID] = {
+        status: documentsStatus,
+        count: documentsCount,
+        total: documentsCount,
+        lastDays: null,
+        caption: documentsCount ? `${documentsCount} ${documentsCount === 1 ? "cargado" : "cargados"}` : "Sin cargar",
+      };
+    }
+    if (componentSummary) {
+      for (const id of sectionIds) {
+        const list = componentSummary.filter((component) => component.section === id);
         const days = list.map((c) => c.statusInfo.daysSince).filter((d): d is number => d !== null);
-        return [
-          id,
-          {
-            status: worstStatus(list.map((c) => c.statusInfo.status)),
-            count: list.length,
-            total: partsBySection[id]?.length ?? 0,
-            lastDays: days.length ? Math.min(...days) : null,
-          } satisfies SectionSummary,
-        ];
-      })
-    ) as Partial<Record<SectionId, SectionSummary>>;
-    return { ...vehicle, [DOCUMENTS_SECTION_ID]: docs } as Partial<Record<HomeSectionId, SectionSummary>>;
-  }, [bySection, partsBySection, documents.length, documentsStatus, sectionIds]);
+        result[id] = {
+          status: worstStatus(list.map((c) => c.statusInfo.status)),
+          count: list.length,
+          total: countSectionParts(id, list, vehicleType),
+          lastDays: days.length ? Math.min(...days) : null,
+        };
+      }
+    }
+    return result;
+  }, [componentSummary, documentsCount, documentsStatus, sectionIds, vehicleType]);
 
   const labels = useMemo(
     () =>
@@ -225,7 +229,7 @@ function HomeContent() {
             status: summaries[id]?.status ?? "unknown",
             subtitle: summaries[id]?.count
               ? formatAgo(summaries[id]?.lastDays ?? null) ?? "Sin registros"
-              : "Sin registros",
+              : summaries[id] ? "Sin registros" : "",
           } satisfies SectionLabel,
         ])
         ),
@@ -234,10 +238,9 @@ function HomeContent() {
     [summaries, documentsStatus, documentsSubtitle, sectionIds]
   );
 
-  const unassigned = components.filter((c) => !c.section).length;
-  const showReview = !!currentCar && (unassigned > 0 || (components.length > 0 && !currentCar.migration_reviewed));
-  const nextOverall = components.find(isUrgent) ?? null;
-  const sectionParts = (section && partsBySection[section]) || [];
+  const unassigned = componentSummary?.filter((c) => !c.section).length ?? 0;
+  const showReview = !!currentCar && (unassigned > 0 || (!!componentSummary?.length && !currentCar.migration_reviewed));
+  const nextOverall = componentSummary?.find(isUrgent) ?? null;
   const sectionInfo = section ? sectionConfig(section, vehicleType) : null;
   const registeredParts = sectionParts.filter((p) => !p.virtual);
   const pendingParts = sectionParts.filter((p) => p.virtual);
@@ -245,12 +248,19 @@ function HomeContent() {
   const vehicleLoading = authLoading || carLoading;
   const showVehicle = !vehicleLoading && (!carError || !!currentCar);
   const bodyType = showVehicle ? getCarBodyType(currentCar?.body_type, vehicleType).id : null;
-  const [scene, setScene] = useState<{ bodyType: CarBodyType | null; ready: boolean }>({ bodyType, ready: false });
-  if (scene.bodyType !== bodyType) setScene({ bodyType, ready: false });
-  const modelReady = scene.bodyType === bodyType && scene.ready;
-  const handleModelReady = useCallback(() => {
-    setScene((current) => (current.bodyType === bodyType ? { bodyType, ready: true } : current));
-  }, [bodyType]);
+  const chassisColor = currentCar?.chassis_color;
+  const topCard = hasDetailsCard || !!selectedComponent;
+  const scene = useMemo(() => bodyType ? {
+    bodyType,
+    section: focus,
+    mobile: !isDesktop,
+    topCard,
+    chassisColor,
+    labels,
+    onSelect: (id: HomeSectionId) => go({ s: id }),
+  } : null, [bodyType, focus, isDesktop, topCard, chassisColor, labels, go]);
+  const { setSlot, readyBodyType, viewRotated, resetView } = useGarageStage(scene);
+  const modelReady = bodyType !== null && readyBodyType === bodyType;
 
   useEffect(() => {
     if (!authLoading && carLoading) {
@@ -264,14 +274,15 @@ function HomeContent() {
     preload(getVehicleModelUrl(bodyType), { as: "fetch", crossOrigin: "anonymous" });
   }
 
-  const loading = vehicleLoading || (currentCar && (isLoading || documentsLoading));
-  const mode: "home" | "section" | "documents" | "component" = selectedComponent
-    ? "component"
-    : section
-      ? "section"
-      : focus === DOCUMENTS_SECTION_ID
-        ? "documents"
-        : "home";
+  const mode = selectedDocumentType
+    ? "document"
+    : requestedComponent
+      ? "component"
+      : section
+        ? "section"
+        : focus === DOCUMENTS_SECTION_ID
+          ? "documents"
+          : "home";
 
   // Mobile, focused on a section/component: the stage stays put and the panel
   // scrolls over it as a sheet (see the scroll layer below).
@@ -300,7 +311,7 @@ function HomeContent() {
   const sheetBody = "px-4 pt-1 pb-[calc(env(safe-area-inset-bottom)+1.25rem)] sm:px-5";
 
   const panelContent = (
-    loading ? (
+    vehicleLoading ? (
       <div className="grid grid-cols-3 gap-3">
         {Array.from({ length: 6 }).map((_, i) => (
           <div key={i} className="tile-3d h-28 animate-pulse rounded-[22px]" />
@@ -321,21 +332,44 @@ function HomeContent() {
           if (!sheet && panelRef.current) panelRef.current.scrollTop = 0;
         }}
       >
-        {mode === "component" && selectedComponent ? (
-          <motion.div key={`c-${selectedComponent.id}`} {...panelAnimation} className={panelClass}>
+        {mode === "component" ? (
+          <motion.div key={`c-${requestedComponent}`} {...panelAnimation} className={panelClass}>
             <div className={sheet ? "px-5 pt-1 pb-[calc(env(safe-area-inset-bottom)+1.25rem)]" : "p-5"}>
-              <ComponentDetail
-                car={currentCar}
-                component={selectedComponent}
-                services={services}
-                onDeleted={goBack}
-              />
+              {sectionLoading || historyLoading || (!selectedComponent && legacyLoading) ? (
+                <EmptyPanel><span role="status">Cargando pieza…</span></EmptyPanel>
+              ) : sectionError || historyError || (!selectedComponent && legacyError) ? (
+                <EmptyPanel>No se pudo cargar el detalle de la pieza.</EmptyPanel>
+              ) : selectedComponent ? (
+                <ComponentDetail
+                  car={currentCar}
+                  component={selectedComponent}
+                  services={services}
+                  onDeleted={goBack}
+                />
+              ) : <EmptyPanel>No encontramos esta pieza.</EmptyPanel>}
             </div>
           </motion.div>
-        ) : mode === "documents" ? (
-          <motion.div key="documents" {...panelAnimation} className={panelClass}>
+        ) : mode === "documents" || mode === "document" ? (
+          <motion.div key={selectedDocumentType ? `d-${selectedDocumentType.id}` : "documents"} {...panelAnimation} className={panelClass}>
             <div className={sheet ? sheetBody : "p-4 sm:p-5"}>
-              <DocumentsPanel car={currentCar} documents={documents} />
+              {documentsLoading ? (
+                <EmptyPanel><span role="status">Cargando documentación…</span></EmptyPanel>
+              ) : documentsError && documents.length === 0 ? (
+                <EmptyPanel>No se pudo cargar la documentación.</EmptyPanel>
+              ) : selectedDocumentType ? (
+                <DocumentDetail
+                  key={currentCar.id}
+                  car={currentCar}
+                  type={selectedDocumentType}
+                  documents={documents.filter((d) => d.type === selectedDocumentType.id)}
+                />
+              ) : (
+                <DocumentsPanel
+                  vehicleType={vehicleType}
+                  documents={documents}
+                  onSelect={(d) => go({ s: DOCUMENTS_SECTION_ID, d })}
+                />
+              )}
             </div>
           </motion.div>
         ) : mode === "section" && section && sectionInfo ? (
@@ -348,30 +382,44 @@ function HomeContent() {
                   <p className="text-sm text-muted-foreground">{sectionInfo.description}</p>
                 </div>
               </div>
-              <Button size="lg" className="w-full" onClick={() => setServiceOpen(true)}>
+              <Button size="lg" className="w-full" disabled={sectionLoading || !!sectionError} onClick={() => setServiceOpen(true)}>
                 <Plus /> Registrar cambio
               </Button>
-              {registeredParts.length > 0 && (
-                <div className="space-y-2">
-                  <h3 className="px-1 text-sm font-semibold text-muted-foreground">Tus piezas</h3>
-                  <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-1">
-                    {registeredParts.map((c) => (
-                      <ComponentCard key={c.id} component={c} onClick={() => go({ s: section, c: c.id })} />
-                    ))}
-                  </div>
-                </div>
+              {legacyError && (
+                <EmptyPanel>
+                  No se pudieron cargar las piezas antiguas de esta sección.
+                  <Button type="button" variant="ghost" onClick={() => void retryLegacy()}>Reintentar</Button>
+                </EmptyPanel>
               )}
-              {pendingParts.length > 0 && (
-                <div className="space-y-2">
-                  <h3 className="px-1 text-sm font-semibold text-muted-foreground">
-                    {registeredParts.length ? "Sin registrar" : `Piezas de ${sectionInfo.label.toLowerCase()}`}
-                  </h3>
-                  <div className="grid gap-2 sm:grid-cols-2 lg:grid-cols-1">
-                    {pendingParts.map((c) => (
-                      <ComponentCard key={c.id} component={c} onClick={() => go({ s: section, c: c.id })} />
-                    ))}
-                  </div>
-                </div>
+              {sectionLoading ? (
+                <EmptyPanel><span role="status">Cargando piezas…</span></EmptyPanel>
+              ) : sectionError ? (
+                <EmptyPanel>No se pudieron cargar las piezas de esta sección.</EmptyPanel>
+              ) : (
+                <>
+                  {registeredParts.length > 0 && (
+                    <div className="space-y-2">
+                      <h3 className="px-1 text-sm font-semibold text-muted-foreground">Tus piezas</h3>
+                      <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-1">
+                        {registeredParts.map((c) => (
+                          <ComponentCard key={c.id} component={c} onClick={() => go({ s: section, c: c.id })} />
+                        ))}
+                      </div>
+                    </div>
+                  )}
+                  {pendingParts.length > 0 && (
+                    <div className="space-y-2">
+                      <h3 className="px-1 text-sm font-semibold text-muted-foreground">
+                        {registeredParts.length ? "Sin registrar" : `Piezas de ${sectionInfo.label.toLowerCase()}`}
+                      </h3>
+                      <div className="grid gap-2 sm:grid-cols-2 lg:grid-cols-1">
+                        {pendingParts.map((c) => (
+                          <ComponentCard key={c.id} component={c} onClick={() => go({ s: section, c: c.id })} />
+                        ))}
+                      </div>
+                    </div>
+                  )}
+                </>
               )}
             </div>
           </motion.div>
@@ -390,7 +438,7 @@ function HomeContent() {
               animateEntrance={isDesktop}
               onSelect={(id) => go({ s: id })}
             />
-            {components.length === 0 && (
+            {componentSummary?.length === 0 && (
               <EmptyPanel>
                 Elegí una parte {ofTheVehicle(vehicleType)} y registrá el último cambio de cada pieza para empezar.
               </EmptyPanel>
@@ -402,10 +450,10 @@ function HomeContent() {
   );
 
   const header =
-    mode === "component" && selectedComponent ? (
+    mode === "component" ? (
       <AppHeader
         onBack={goBack}
-        title={selectedComponent.name}
+        title={selectedComponent?.name ?? sectionInfo?.label ?? "Pieza"}
         subtitle={sectionInfo ? sectionInfo.label : "Sin sección"}
       />
     ) : mode === "section" && section && sectionInfo ? (
@@ -415,6 +463,8 @@ function HomeContent() {
         title={sectionInfo.label}
         subtitle={labels[section]?.subtitle ?? null}
       />
+    ) : mode === "document" && selectedDocumentType ? (
+      <AppHeader onBack={goBack} title={selectedDocumentType.label} subtitle={HOME_SECTIONS.documentacion.label} />
     ) : mode === "documents" ? (
       <AppHeader
         onBack={goBack}
@@ -459,44 +509,27 @@ function HomeContent() {
               </AnimatePresence>
             </div>
             <div className="relative h-[var(--garage-stage-height)]">
-              <CarStageBoundary bodyType={bodyType}>
-                {bodyType && (
-                  <div inert={!modelReady} className={cn("absolute inset-0", !modelReady && "opacity-0")}>
-                    <CarScene
-                      section={focus}
-                      mobile={!isDesktop}
-                      topCard={hasDetailsCard || mode === "component"}
-                      chassisColor={currentCar?.chassis_color}
-                      bodyType={bodyType}
-                      labels={labels}
-                      resetKey={resetKey}
-                      onViewRotatedChange={setViewRotated}
-                      onSelect={(id) => go({ s: id })}
-                      onReady={handleModelReady}
-                    />
-                  </div>
-                )}
-                {(vehicleLoading || (bodyType && !modelReady)) && <CarStageLoading />}
-                <div inert={!modelReady} className={cn("pointer-events-none absolute inset-x-0 bottom-2 z-20 flex justify-center", !modelReady && "invisible")}>
-                  <AnimatePresence mode="wait">
-                    {modelReady && mode === "home" && (!viewRotated ? (
-                      <motion.div key="hint" {...panelMotion} className="glass-strong flex items-center gap-2 rounded-full px-4 py-2 text-sm font-medium">
-                        <Pointer aria-hidden="true" className="size-4 text-primary" /> Tocá una parte {ofTheVehicle(vehicleType)}
-                      </motion.div>
-                    ) : (
-                      <motion.button
-                        key="reset"
-                        {...panelMotion}
-                        type="button"
-                        onClick={() => setResetKey((k) => k + 1)}
-                        className="glass-strong pointer-events-auto flex items-center gap-2 rounded-full px-4 py-2 text-sm font-semibold text-primary"
-                      >
-                        <Focus aria-hidden="true" className="size-4" /> Volver a encuadrar
-                      </motion.button>
-                    ))}
-                  </AnimatePresence>
-                </div>
-              </CarStageBoundary>
+              <div ref={setSlot} className="absolute inset-0" />
+              {vehicleLoading && <CarStageLoading />}
+              <div inert={!modelReady} className={cn("pointer-events-none absolute inset-x-0 bottom-2 z-20 flex justify-center", !modelReady && "invisible")}>
+                <AnimatePresence mode="wait">
+                  {modelReady && mode === "home" && (!viewRotated ? (
+                    <motion.div key="hint" {...panelMotion} className="glass-strong flex items-center gap-2 rounded-full px-4 py-2 text-sm font-medium">
+                      <Pointer aria-hidden="true" className="size-4 text-primary" /> Tocá una parte {ofTheVehicle(vehicleType)}
+                    </motion.div>
+                  ) : (
+                    <motion.button
+                      key="reset"
+                      {...panelMotion}
+                      type="button"
+                      onClick={resetView}
+                      className="glass-strong pointer-events-auto flex items-center gap-2 rounded-full px-4 py-2 text-sm font-semibold text-primary"
+                    >
+                      <Focus aria-hidden="true" className="size-4" /> Volver a encuadrar
+                    </motion.button>
+                  ))}
+                </AnimatePresence>
+              </div>
             </div>
           </div>
         </div>
@@ -519,7 +552,7 @@ function HomeContent() {
           {sheet && (
             <GarageSheet
               key="garage-sheet"
-              viewKey={`${mode}:${focus ?? ""}:${cParam ?? ""}`}
+              viewKey={`${mode}:${focus ?? ""}:${cParam ?? dParam ?? ""}`}
               stageRef={stageRef}
             >
               {panelContent}
@@ -536,6 +569,9 @@ function HomeContent() {
           onOpenChange={setServiceOpen}
           car={currentCar}
           parts={sectionParts}
+          partsHistoryLoading={historyLoading}
+          partsHistoryError={!!historyError}
+          onRetryPartsHistory={() => void retryHistory()}
           onSaved={(id) => go({ s: section, c: id })}
         />
       )}

@@ -5,6 +5,7 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import {
   collection,
   doc,
+  getDoc,
   getDocs,
   getDocsFromServer,
   orderBy,
@@ -14,7 +15,9 @@ import {
   where,
   type Transaction,
 } from "firebase/firestore";
+import type { User } from "firebase/auth";
 import { db } from "@/lib/firebase/config";
+import { readVehicleFields } from "@/lib/firebase/read-vehicle-fields";
 import { useAuth } from "@/lib/firebase/auth-context";
 import { queryKeys } from "@/lib/query-keys";
 import type {
@@ -35,10 +38,19 @@ import {
 import { currentSection, withInstalledPart, type ComponentWithStatus, type GaragePart } from "@/lib/garage-parts";
 import { vehicleTypeOf } from "@/lib/vehicle-types";
 import { isComponentAvailable } from "@/lib/vehicle-switch";
+import type { SectionId } from "@/lib/sections";
 
 const carPath = (uid: string, carId: string) => ["users", uid, "cars", carId] as const;
 
-function normalizeComponent(id: string, data: Record<string, unknown>): CarComponent {
+const COMPONENT_SUMMARY_FIELDS = [
+  "section", "name", "catalog_id", "interval_km", "interval_days", "interval_time",
+  "last_service_date", "last_service_km", "next_due_km", "next_due_date",
+] as const;
+
+function normalizeComponentSummary(
+  id: string,
+  data: Record<string, unknown>
+): Pick<CarComponent, "id" | (typeof COMPONENT_SUMMARY_FIELDS)[number]> {
   return {
     id,
     section: currentSection(
@@ -47,11 +59,7 @@ function normalizeComponent(id: string, data: Record<string, unknown>): CarCompo
       (data.catalog_id as string) ?? null
     ),
     name: (data.name as string) ?? "Sin nombre",
-    brand: (data.brand as string) ?? null,
-    model: (data.model as string) ?? null,
-    icon: (data.icon as string) ?? null,
     catalog_id: (data.catalog_id as string) ?? null,
-    specs: Array.isArray(data.specs) ? (data.specs as CarComponent["specs"]) : [],
     interval_km: (data.interval_km as number) ?? null,
     interval_days: (data.interval_days as number) ?? null,
     interval_time: (data.interval_time as CarComponent["interval_time"]) ?? null,
@@ -59,6 +67,16 @@ function normalizeComponent(id: string, data: Record<string, unknown>): CarCompo
     last_service_km: (data.last_service_km as number) ?? null,
     next_due_km: (data.next_due_km as number) ?? null,
     next_due_date: (data.next_due_date as string) ?? null,
+  };
+}
+
+function normalizeComponent(id: string, data: Record<string, unknown>): CarComponent {
+  return {
+    ...normalizeComponentSummary(id, data),
+    brand: (data.brand as string) ?? null,
+    model: (data.model as string) ?? null,
+    icon: (data.icon as string) ?? null,
+    specs: Array.isArray(data.specs) ? (data.specs as CarComponent["specs"]) : [],
     legacy_ids: (data.legacy_ids as string[]) ?? undefined,
   };
 }
@@ -100,15 +118,165 @@ async function fetchServices(uid: string, carId: string): Promise<ServiceRecord[
 
 export type { ComponentWithStatus, GaragePart } from "@/lib/garage-parts";
 
+function componentSummaryOptions(user: User | null, carId: string) {
+  return {
+    queryKey: queryKeys.components.summary(carId, user?.uid ?? ""),
+    queryFn: async ({ signal }: { signal: AbortSignal }) => {
+      const rows = await readVehicleFields(user!, carId, "components", [...COMPONENT_SUMMARY_FIELDS, "archived"], signal);
+      return rows.filter(({ fields }) => fields.archived !== true).map(({ id, fields }) => ({
+        component: normalizeComponentSummary(id, fields),
+        storedSection: fields.section,
+      }));
+    },
+    staleTime: 2 * 60 * 1000,
+  };
+}
+
+export function useGarageSummary(car: Car | null, settings: UserSettings) {
+  const { user } = useAuth();
+  const vehicleType = vehicleTypeOf(car);
+  const currentKm = car?.current_km ?? 0;
+  const summary = useQuery({
+    ...componentSummaryOptions(user, car?.id ?? ""),
+    enabled: !!user && !!car && (car.schema_version ?? 0) >= 2,
+  });
+  return useMemo(
+    () => summary.data?.map(({ component }) => component)
+      .filter((component) => isComponentAvailable(component, vehicleType))
+      .sort((a, b) => a.name.localeCompare(b.name, "es"))
+      .map((component) => ({ ...component, statusInfo: getComponentStatus(component, currentKm, settings) }))
+      .sort((a, b) => compareUrgency(a.statusInfo, b.statusInfo)),
+    [summary.data, currentKm, settings, vehicleType]
+  );
+}
+
+async function fetchComponentServices(uid: string, carId: string, ids: string[]) {
+  // Firestore allows up to 30 values per 'in'. Use the single-field index.
+  const requests = [];
+  for (let start = 0; start < ids.length; start += 30) {
+    requests.push(getDocs(query(
+      collection(db, ...carPath(uid, carId), "services"),
+      where("component_id", "in", ids.slice(start, start + 30))
+    )));
+  }
+  const snapshots = await Promise.all(requests);
+  return snapshots.flatMap((snap) => snap.docs)
+    .flatMap((doc) => {
+      const data = doc.data();
+      return data.archived === true || typeof data.date !== "string" ? [] : [normalizeService(doc.id, data)];
+    })
+    .sort((a, b) => b.date.localeCompare(a.date) || Number(a.id < b.id) - Number(a.id > b.id));
+}
+
+/** Full records for the open section or a standalone link to one component. */
+export function useGarageSection(
+  car: Car | null,
+  settings: UserSettings,
+  section: SectionId | null,
+  componentId: string | null
+) {
+  const { user } = useAuth();
+  const queryClient = useQueryClient();
+  const uid = user?.uid ?? "";
+  const carId = car?.id ?? "";
+  const enabled = !!user && !!car && (car.schema_version ?? 0) >= 2;
+  const vehicleType = vehicleTypeOf(car);
+  const currentKm = car?.current_km ?? 0;
+  const records = useQuery({
+    queryKey: queryKeys.components.section(carId, uid, section ?? ""),
+    queryFn: async () => {
+      const ref = collection(db, ...carPath(uid, carId), "components");
+      const snapshot = await getDocs(query(ref, where("section", "==", section)));
+      return snapshot.docs.flatMap((snap) => {
+        const data = snap.data();
+        if (data.archived === true) return [];
+        const component = normalizeComponent(snap.id, data);
+        return component.section === section ? [component] : [];
+      });
+    },
+    enabled: enabled && !!section,
+  });
+  // Old cabin filters may still be stored under Eléctrico.
+  const legacy = useQuery({
+    queryKey: [...queryKeys.components.section(carId, uid, "motor"), "legacy"] as const,
+    queryFn: async () => {
+      const rows = await queryClient.fetchQuery(componentSummaryOptions(user, carId));
+      const ref = collection(db, ...carPath(uid, carId), "components");
+      const snapshots = await Promise.all(rows
+        .filter(({ component, storedSection }) => component.section === "motor" && storedSection !== "motor")
+        .map(({ component }) => getDoc(doc(ref, component.id))));
+      return snapshots.flatMap((snap) => {
+        const data = snap.data();
+        if (!data || data.archived === true) return [];
+        const component = normalizeComponent(snap.id, data);
+        return component.section === "motor" ? [component] : [];
+      });
+    },
+    enabled: enabled && section === "motor",
+  });
+  const sectionRecords = useMemo(() => {
+    const byId = new Map((records.data ?? []).map((component) => [component.id, component]));
+    if (section === "motor") {
+      for (const component of legacy.data ?? []) {
+        if (!byId.has(component.id)) byId.set(component.id, component);
+      }
+    }
+    return [...byId.values()].filter((component) => isComponentAvailable(component, vehicleType));
+  }, [records.data, legacy.data, section, vehicleType]);
+  const needsFallback = !!componentId && !records.isLoading &&
+    !sectionRecords.some((component) => component.id === componentId);
+  const fallback = useQuery({
+    queryKey: queryKeys.components.detail(carId, uid, componentId ?? ""),
+    queryFn: async () => {
+      const snapshot = await getDoc(doc(db, ...carPath(uid, carId), "components", componentId!));
+      const data = snapshot.data();
+      return data && data.archived !== true ? [normalizeComponent(snapshot.id, data)] : [];
+    },
+    enabled: enabled && needsFallback,
+  });
+  const available = useMemo(() => {
+    const direct = needsFallback ? fallback.data?.[0] : undefined;
+    return (direct && isComponentAvailable(direct, vehicleType)
+      ? [...sectionRecords, direct]
+      : [...sectionRecords]).sort((a, b) => a.name.localeCompare(b.name, "es"));
+  }, [sectionRecords, needsFallback, fallback.data, vehicleType]);
+  const ids = useMemo(() => available.map(({ id }) => id).sort(), [available]);
+  const history = useQuery({
+    queryKey: queryKeys.services.forComponents(carId, uid, ids),
+    queryFn: () => fetchComponentServices(uid, carId, ids),
+    enabled: enabled && ids.length > 0,
+  });
+  const components = useMemo(
+    () => withInstalledPart(available, history.data ?? [])
+      .map((component) => ({ ...component, statusInfo: getComponentStatus(component, currentKm, settings) }))
+      .sort((a, b) => compareUrgency(a.statusInfo, b.statusInfo)),
+    [available, history.data, currentKm, settings]
+  );
+  return {
+    components,
+    services: history.data ?? [],
+    isLoading: records.isLoading || (needsFallback && fallback.isLoading),
+    historyLoading: history.isLoading,
+    error: needsFallback && fallback.error && !fallback.data
+      ? fallback.error
+      : records.data === undefined && !available.some(({ id }) => id === componentId) ? records.error : null,
+    legacyLoading: section === "motor" && legacy.isLoading,
+    legacyError: section === "motor" && legacy.data === undefined ? legacy.error : null,
+    retryLegacy: legacy.refetch,
+    retryHistory: history.refetch,
+    historyError: history.data === undefined ? history.error : null,
+  };
+}
+
 /**
  * Components and service history of a vehicle, plus derived status. Items
  * that don't exist in the vehicle's type are left out.
  * Both lists are cached per vehicle with React Query.
  */
-export function useGarage(car: Car | null, settings?: UserSettings) {
+export function useGarage(car: Car | null, settings?: UserSettings, active = true) {
   const { user } = useAuth();
   const carId = car?.id ?? "";
-  const enabled = !!user && !!car && (car.schema_version ?? 0) >= 2;
+  const enabled = active && !!user && !!car && (car.schema_version ?? 0) >= 2;
 
   const componentsQuery = useQuery({
     queryKey: queryKeys.components.list(carId),

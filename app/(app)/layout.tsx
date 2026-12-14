@@ -5,6 +5,7 @@ import { Loader2, RefreshCw } from "lucide-react";
 import { BottomNav } from "@/components/bottom-nav";
 import { Logo } from "@/components/app-header";
 import { Button } from "@/components/ui/button";
+import { GarageStageProvider } from "@/components/car3d/garage-stage";
 import { VehicleStepperDialog } from "@/components/garage/vehicle-stepper";
 import { useAuth } from "@/lib/firebase/auth-context";
 import { useCar } from "@/lib/hooks/use-car";
@@ -68,7 +69,9 @@ function OnboardingGate() {
 export default function AppLayout({ children }: { children: React.ReactNode }) {
   return (
     <div className="min-h-dvh">
-      <MigrationGate>{children}</MigrationGate>
+      <MigrationGate>
+        <GarageStageProvider>{children}</GarageStageProvider>
+      </MigrationGate>
       <OnboardingGate />
       <Suspense fallback={null}>
         <BottomNav />

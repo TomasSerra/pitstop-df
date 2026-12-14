@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { toast } from "sonner";
 import { Trash2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
@@ -19,7 +19,9 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import type { Car, CarComponent, ServiceRecord } from "@/lib/types";
-import { useGarageMutations, type GaragePart } from "@/lib/hooks/use-garage";
+import { useGarageMutations, useGarageSection, type GaragePart } from "@/lib/hooks/use-garage";
+import { useUserSettings } from "@/lib/hooks/use-user-settings";
+import { buildSectionParts } from "@/lib/garage-parts";
 import { PartIcon, iconKeyForComponent } from "@/lib/part-icons";
 import type { SectionId } from "@/lib/sections";
 import { ofTheVehicle, sectionsOf, vehicleTypeOf, type VehicleTypeId } from "@/lib/vehicle-types";
@@ -60,7 +62,7 @@ function PartSelect({
   return (
     <Select value={value ?? ""} onValueChange={onChange} disabled={disabled}>
       <SelectTrigger id="svc-part" aria-label="Pieza">
-        <SelectValue placeholder={disabled ? "Primero elegí la sección" : "Elegí la pieza"} />
+        <SelectValue placeholder="Elegí la pieza" />
       </SelectTrigger>
       <SelectContent>
         {parts.map((p) => (
@@ -76,8 +78,8 @@ function PartSelect({
 
 /**
  * Register a new change for a part, or edit/delete an existing one. Without
- * `component` the user picks the part from `parts`; with `partsBySection`
- * (opened outside any section) they pick the section first, then the part.
+ * `component` the user picks the part from `parts`; with `pickSection`
+ * they pick the section first and its parts load on demand.
  */
 export function ServiceFormDrawer({
   open,
@@ -85,7 +87,10 @@ export function ServiceFormDrawer({
   car,
   component: fixedComponent,
   parts = [],
-  partsBySection,
+  pickSection = false,
+  partsHistoryLoading = false,
+  partsHistoryError = false,
+  onRetryPartsHistory,
   service,
   onSaved,
 }: {
@@ -94,15 +99,31 @@ export function ServiceFormDrawer({
   car: Car;
   component?: CarComponent | null;
   parts?: GaragePart[];
-  partsBySection?: Partial<Record<SectionId, GaragePart[]>>;
+  pickSection?: boolean;
+  partsHistoryLoading?: boolean;
+  partsHistoryError?: boolean;
+  onRetryPartsHistory?: () => void;
   service?: ServiceRecord | null;
-  onSaved?: (componentId: string) => void;
+  onSaved?: (componentId: string, section: SectionId | null) => void;
 }) {
   const { addService, updateService, deleteService, isSaving } = useGarageMutations(car);
   const [pickedSection, setPickedSection] = useState<SectionId | null>(null);
   const [pickedId, setPickedId] = useState<string | null>(null);
   const vehicleType = vehicleTypeOf(car);
-  const pickable = partsBySection ? ((pickedSection && partsBySection[pickedSection]) || []) : parts;
+  const { settings } = useUserSettings();
+  const selectedSection = open && pickSection ? pickedSection : null;
+  const { components, isLoading, historyLoading, historyError, retryHistory, error: partsError, legacyLoading, legacyError, retryLegacy } =
+    useGarageSection(car, settings, selectedSection, null);
+  const awaitingHistory = pickSection ? historyLoading : partsHistoryLoading;
+  const failedHistory = pickSection ? !!historyError : partsHistoryError;
+  const needsHistory = !fixedComponent && (awaitingHistory || failedHistory);
+  const pickable = useMemo(
+    () => pickSection
+      ? selectedSection ? buildSectionParts(selectedSection, components, vehicleType, settings).filter((part) =>
+          !(part.virtual && part.catalog_id === "filtro_habitaculo" && (legacyLoading || legacyError))) : []
+      : parts,
+    [pickSection, selectedSection, components, vehicleType, settings, parts, legacyLoading, legacyError]
+  );
   const component: CarComponent | null =
     fixedComponent ?? pickable.find((p) => p.id === pickedId) ?? null;
   const [form, setForm] = useState<FormState>(() => initial());
@@ -147,8 +168,9 @@ export function ServiceFormDrawer({
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (needsHistory) return;
     if (!component)
-      return setError(partsBySection && !pickedSection ? "Elegí la sección y la pieza." : "Elegí qué pieza cambiaste.");
+      return setError(pickSection && !pickedSection ? "Elegí la sección y la pieza." : "Elegí qué pieza cambiaste.");
     if (!form.date) return setError("Elegí la fecha del cambio.");
     if (form.date > todayISO()) return setError("La fecha no puede ser futura.");
     const cost = form.cost.trim() ? Number(form.cost.replace(",", ".")) : null;
@@ -175,7 +197,7 @@ export function ServiceFormDrawer({
         if (res.bumpedKm && km) toast(`Kilometraje ${ofTheVehicle(vehicleType)} actualizado a ${formatKm(km)}`);
       }
       onOpenChange(false);
-      onSaved?.(component.id);
+      onSaved?.(component.id, component.section);
     } catch (err) {
       console.error(err);
       setError("No se pudo guardar. Intentá de nuevo.");
@@ -203,12 +225,12 @@ export function ServiceFormDrawer({
           <DrawerHeader className="text-left">
             <DrawerTitle>{service ? "Editar registro" : "Registrar cambio"}</DrawerTitle>
             <DrawerDescription>
-              {component?.name ?? (partsBySection ? "Elegí la sección y la pieza que cambiaste" : "Elegí la pieza que cambiaste")}
+              {component?.name ?? (pickSection ? "Elegí la sección y la pieza que cambiaste" : "Elegí la pieza que cambiaste")}
             </DrawerDescription>
           </DrawerHeader>
           <DrawerBody>
             <form id="service-form" onSubmit={handleSubmit} className="space-y-4">
-            {!fixedComponent && partsBySection && (
+            {!fixedComponent && pickSection && (
               <div className="grid gap-2">
                 <Label htmlFor="svc-section">Sección</Label>
                 <Select
@@ -241,7 +263,7 @@ export function ServiceFormDrawer({
                   parts={pickable}
                   vehicleType={vehicleType}
                   value={pickedId}
-                  disabled={!!partsBySection && !pickedSection}
+                  disabled={needsHistory || (pickSection && (!pickedSection || isLoading || !!partsError))}
                   onChange={(id) => {
                     setPickedId(id);
                     setError(null);
@@ -249,6 +271,20 @@ export function ServiceFormDrawer({
                     setForm((f) => ({ ...f, brand: part?.brand ?? "", model: part?.model ?? "" }));
                   }}
                 />
+                {(isLoading || awaitingHistory) && <p role="status" className="text-sm text-muted-foreground">Cargando piezas…</p>}
+                {failedHistory && (
+                  <div role="alert" className="text-sm text-destructive">
+                    No se pudo cargar el historial de las piezas.
+                    <Button type="button" variant="ghost" onClick={pickSection ? () => void retryHistory() : onRetryPartsHistory}>Reintentar</Button>
+                  </div>
+                )}
+                {legacyError && (
+                  <div role="alert" className="text-sm text-destructive">
+                    No se pudieron cargar las piezas antiguas de esta sección.
+                    <Button type="button" variant="ghost" onClick={() => void retryLegacy()}>Reintentar</Button>
+                  </div>
+                )}
+                {partsError && <p className="text-sm text-destructive">No se pudieron cargar las piezas.</p>}
               </div>
             )}
             <div className="grid grid-cols-2 gap-3">
@@ -304,7 +340,7 @@ export function ServiceFormDrawer({
               </Button>
             )}
             <DrawerCancel />
-            <Button type="submit" form="service-form" size="lg" className="flex-1 lg:flex-none" disabled={isSaving}>
+            <Button type="submit" form="service-form" size="lg" className="flex-1 lg:flex-none" disabled={isSaving || needsHistory}>
               {isSaving ? "Guardando…" : service ? "Guardar" : "Registrar cambio"}
             </Button>
           </DrawerFooter>

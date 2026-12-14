@@ -1,29 +1,21 @@
-"use client";
-
-import { useState } from "react";
-import { motion } from "motion/react";
-import { Plus } from "lucide-react";
-import { DocumentFormDrawer } from "@/components/garage/document-form-drawer";
-import { DocumentRow } from "@/components/garage/document-row";
-import { Button } from "@/components/ui/button";
-import { documentTypesOf, type DocumentWithStatus } from "@/lib/documents";
+import { ChevronRight } from "lucide-react";
+import { StatusPill } from "@/components/garage/status";
+import { documentIconKey, documentTypesOf, type DocumentWithStatus } from "@/lib/documents";
 import { PartIcon } from "@/lib/part-icons";
 import { HOME_SECTIONS } from "@/lib/sections";
-import type { Car, CarDocument, DocumentTypeId } from "@/lib/types";
-import { vehicleTypeOf } from "@/lib/vehicle-types";
+import type { DocumentTypeId } from "@/lib/types";
+import type { VehicleTypeId } from "@/lib/vehicle-types";
 
-type DrawerState = { open: boolean; document: CarDocument | null; type?: DocumentTypeId };
-
-/** Panel of the "Documentación" home section: the vehicle's paperwork and its expiry dates. */
-export function DocumentsPanel({ car, documents }: { car: Car; documents: DocumentWithStatus[] }) {
-  const [drawer, setDrawer] = useState<DrawerState>({ open: false, document: null });
-  const openNew = (type?: DocumentTypeId) => setDrawer({ open: true, document: null, type });
+export function DocumentsPanel({
+  vehicleType,
+  documents,
+  onSelect,
+}: {
+  vehicleType: VehicleTypeId;
+  documents: DocumentWithStatus[];
+  onSelect: (type: DocumentTypeId) => void;
+}) {
   const section = HOME_SECTIONS.documentacion;
-  const vehicleType = vehicleTypeOf(car);
-
-  // Common paperwork not loaded yet, offered as one-tap shortcuts.
-  const missing = documentTypesOf(vehicleType).filter((t) => t.id !== "otro" && !documents.some((d) => d.type === t.id));
-
   return (
     <div className="space-y-4">
       <div className="flex items-center gap-3">
@@ -33,51 +25,31 @@ export function DocumentsPanel({ car, documents }: { car: Car; documents: Docume
           <p className="text-sm text-muted-foreground">{section.description}</p>
         </div>
       </div>
-      <Button size="lg" className="w-full" onClick={() => openNew()}>
-        <Plus /> Agregar documento
-      </Button>
 
-      {documents.length > 0 ? (
-        <div className="space-y-2">
-          <h3 className="px-1 text-sm font-semibold text-muted-foreground">Tus documentos</h3>
-          {documents.map((d, i) => (
-            <motion.div key={d.id} initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: i * 0.03 }}>
-              <DocumentRow document={d} vehicleType={vehicleType} onClick={() => setDrawer({ open: true, document: d })} />
-            </motion.div>
-          ))}
-        </div>
-      ) : (
-        <p className="rounded-[22px] bg-white/50 p-4 text-center text-sm text-muted-foreground">
-          Cargá la VTV, el registro, el seguro y demás papeles para que te avisemos antes de que venzan.
-        </p>
-      )}
-
-      {missing.length > 0 && (
-        <div className="space-y-2">
-          <h3 className="px-1 text-sm font-semibold text-muted-foreground">Sumar</h3>
-          <div className="flex flex-wrap gap-2">
-            {missing.map((t) => (
+      <ul className="grid gap-2 sm:grid-cols-2 lg:grid-cols-1">
+        {documentTypesOf(vehicleType).map((type) => {
+          const document = documents.find((d) => d.type === type.id);
+          return (
+            <li key={type.id} className="min-w-0">
               <button
-                key={t.id}
                 type="button"
-                onClick={() => openNew(t.id)}
-                className="tile-3d flex h-10 items-center gap-2 rounded-full px-4 text-sm font-semibold text-foreground/80 transition-all hover:text-foreground active:scale-95"
+                onClick={() => onSelect(type.id)}
+                className="tile-3d flex h-full w-full items-center gap-3 rounded-[22px] p-3 pr-4 text-left transition active:scale-[0.98]"
               >
-                <t.icon className="size-4 text-primary" />
-                {t.label}
+                <PartIcon iconKey={documentIconKey(type.id, vehicleType)} size="md" />
+                <div className="min-w-0 flex-1">
+                  <p className="font-semibold leading-tight">{type.label}</p>
+                  <p className="text-sm text-muted-foreground">{document ? type.hint : "Sin cargar"}</p>
+                </div>
+                {document && document.statusInfo.status !== "unknown" && (
+                  <StatusPill status={document.statusInfo.status} />
+                )}
+                <ChevronRight aria-hidden="true" className="size-4 shrink-0 text-muted-foreground" />
               </button>
-            ))}
-          </div>
-        </div>
-      )}
-
-      <DocumentFormDrawer
-        open={drawer.open}
-        onOpenChange={(open) => setDrawer((s) => ({ ...s, open }))}
-        car={car}
-        document={drawer.document}
-        defaultType={drawer.type}
-      />
+            </li>
+          );
+        })}
+      </ul>
     </div>
   );
 }

@@ -3,7 +3,7 @@ import { format, parseISO } from "date-fns";
 import { es } from "date-fns/locale";
 import { ChevronRight } from "lucide-react";
 import { StatusPill } from "@/components/garage/status";
-import { documentIconKey, type DocumentWithStatus } from "@/lib/documents";
+import { documentIconKey, documentType, type DocumentWithStatus } from "@/lib/documents";
 import { PartIcon } from "@/lib/part-icons";
 import { formatExpiry } from "@/lib/utils/format";
 import type { VehicleTypeId } from "@/lib/vehicle-types";
@@ -29,7 +29,7 @@ export function DocumentRow({
     <>
       <PartIcon iconKey={documentIconKey(d.type, vehicleType)} size="md" />
       <div className="min-w-0 flex-1">
-        <p className="truncate font-semibold">{d.name}</p>
+        <p className="truncate font-semibold">{documentType(d.type).label}</p>
         <p className="truncate text-sm text-muted-foreground">
           {expiry}
           {d.number && ` · Nº ${d.number}`}

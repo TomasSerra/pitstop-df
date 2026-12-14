@@ -32,18 +32,26 @@ export const queryKeys = {
   components: {
     all: ['components'] as const,
     list: (carId: string) => [...queryKeys.components.all, 'list', carId] as const,
+    summary: (carId: string, uid: string) => [...queryKeys.components.list(carId), 'summary', uid] as const,
+    section: (carId: string, uid: string, section: string) =>
+      [...queryKeys.components.list(carId), 'section', uid, section] as const,
+    detail: (carId: string, uid: string, id: string) =>
+      [...queryKeys.components.list(carId), 'detail', uid, id] as const,
   },
 
   // Service history of a car (flat, one query for the whole timeline)
   services: {
     all: ['services'] as const,
     list: (carId: string) => [...queryKeys.services.all, 'list', carId] as const,
+    forComponents: (carId: string, uid: string, ids: readonly string[]) =>
+      [...queryKeys.services.list(carId), 'components', uid, ids] as const,
   },
 
   // Paperwork of a car (VTV, registro, seguro…)
   documents: {
     all: ['documents'] as const,
     list: (carId: string) => [...queryKeys.documents.all, 'list', carId] as const,
+    summary: (carId: string, uid: string) => [...queryKeys.documents.list(carId), 'summary', uid] as const,
   },
 
   // Wishlist sections

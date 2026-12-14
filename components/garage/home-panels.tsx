@@ -39,7 +39,7 @@ export function SectionGrid({
   return (
     <div className="grid grid-cols-3 gap-3 sm:grid-cols-4 lg:grid-cols-3">
       {homeSectionsOf(vehicleType).map((s, i) => {
-        const sum = summaries[s.id] ?? { status: "unknown", count: 0, total: 0, lastDays: null };
+        const sum = summaries[s.id];
         return (
           <motion.button
             key={s.id}
@@ -52,13 +52,13 @@ export function SectionGrid({
             whileHover={{ y: -2 }}
             className="tile-3d relative flex flex-col items-center gap-2 rounded-[22px] px-2 pb-3 pt-4 motion-safe:active:scale-[0.96]"
           >
-            {(sum.status === "overdue" || sum.status === "critical") && (
+            {(sum?.status === "overdue" || sum?.status === "critical") && (
               <StatusDot status={sum.status} className="absolute right-3 top-3" />
             )}
             <PartIcon iconKey={s.icon} size="md" />
             <span className="text-center text-[13px] font-semibold leading-tight">{s.label}</span>
             <span className="-mt-1.5 text-[11px] text-muted-foreground">
-              {sum.caption ?? `${sum.total} ${sum.total === 1 ? "pieza" : "piezas"}`}
+              {sum ? sum.caption ?? `${sum.total} ${sum.total === 1 ? "pieza" : "piezas"}` : <>&nbsp;</>}
             </span>
           </motion.button>
         );
@@ -73,7 +73,7 @@ export function NextServiceCard({
   title = "Próximo servicio",
   onOpen,
 }: {
-  component: ComponentWithStatus | null;
+  component: Pick<ComponentWithStatus, "name" | "statusInfo"> | null;
   settings: UserSettings;
   title?: string;
   onOpen: () => void;

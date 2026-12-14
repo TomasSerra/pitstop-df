@@ -1,7 +1,7 @@
 "use client";
 
 import React, { Suspense, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
-import { Canvas, useFrame, useStore, useThree } from "@react-three/fiber";
+import { Canvas, useFrame, useStore, useThree, type RootState } from "@react-three/fiber";
 import {
   CameraControls,
   CameraControlsImpl,
@@ -33,6 +33,7 @@ export interface CarSceneProps {
   resetKey?: number;
   onViewRotatedChange?: (rotated: boolean) => void;
   onReady: () => void;
+  active?: boolean;
   mobile?: boolean;
   /** A card covers the top of the stage: frame the section below it. */
   topCard?: boolean;
@@ -215,8 +216,8 @@ function RedrawOnResize() {
   // immediately so the browser cannot composite a cleared canvas in between.
   useLayoutEffect(
     () =>
-      store.subscribe(({ size, gl, scene, camera }, previous) => {
-        if (size.width !== previous.size.width || size.height !== previous.size.height) {
+      store.subscribe(({ size, gl, scene, camera, frameloop }, previous) => {
+        if (frameloop !== "never" && (size.width !== previous.size.width || size.height !== previous.size.height)) {
           gl.render(scene, camera);
         }
       }),
@@ -448,6 +449,7 @@ export default function CarScene({
   resetKey,
   onViewRotatedChange,
   onReady,
+  active = true,
   mobile = false,
   topCard = false,
   chassisColor,
@@ -459,6 +461,15 @@ export default function CarScene({
   const anchorEls: AnchorEls = useRef({});
   // Pointer input comes from the stage only, not from the bleed around it.
   const stageRef = useRef<HTMLDivElement>(null!);
+  const canvasState = useRef<RootState | null>(null);
+  const frameloop = active ? "always" : "never";
+
+  // A detached canvas can measure zero, in which case Canvas skips configuring
+  // its root. Update the existing render loop even when there is no measured size.
+  useLayoutEffect(() => {
+    const state = canvasState.current;
+    if (state && state.get().frameloop !== frameloop) state.setFrameloop(frameloop);
+  }, [frameloop]);
 
   return (
     <div
@@ -479,6 +490,7 @@ export default function CarScene({
         }}
       >
         <Canvas
+          frameloop={frameloop}
           shadows={false}
           dpr={[1, 1.8]}
           gl={{
@@ -499,7 +511,9 @@ export default function CarScene({
               abajo.
             </div>
           }
-          onCreated={({ gl, setEvents }) => {
+          onCreated={(state) => {
+            canvasState.current = state;
+            const { gl, setEvents } = state;
             gl.toneMapping = THREE.ACESFilmicToneMapping;
             gl.toneMappingExposure = 1.05;
             // Events come from the stage but rays are cast over the (larger) canvas.

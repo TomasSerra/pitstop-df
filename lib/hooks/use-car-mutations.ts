@@ -131,6 +131,7 @@ export function useCarMutations() {
     onSuccess: (_data, carId) => {
       queryClient.removeQueries({ queryKey: queryKeys.components.list(carId) });
       queryClient.removeQueries({ queryKey: queryKeys.services.list(carId) });
+      queryClient.removeQueries({ queryKey: queryKeys.documents.list(carId) });
       invalidate();
     },
   });

@@ -3,15 +3,16 @@
 import { useMemo } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import {
-  addDoc,
   collection,
   deleteDoc,
   doc,
   getDocs,
   serverTimestamp,
+  setDoc,
   updateDoc,
 } from "firebase/firestore";
 import { db } from "@/lib/firebase/config";
+import { readVehicleFields } from "@/lib/firebase/read-vehicle-fields";
 import { useAuth } from "@/lib/firebase/auth-context";
 import { queryKeys } from "@/lib/query-keys";
 import {
@@ -22,7 +23,7 @@ import {
   type DocumentWithStatus,
 } from "@/lib/documents";
 import { vehicleTypeOf } from "@/lib/vehicle-types";
-import type { Car, CarDocument, NewDocument, UserSettings } from "@/lib/types";
+import type { Car, CarDocument, DocumentData, DocumentTypeId, UserSettings } from "@/lib/types";
 
 const docsPath = (uid: string, carId: string) => ["users", uid, "cars", carId, "documents"] as const;
 
@@ -44,14 +45,37 @@ async function fetchDocuments(uid: string, carId: string): Promise<CarDocument[]
   return snap.docs.map((d) => normalizeDocument(d.id, d.data()));
 }
 
+export function useDocumentsSummary(car: Car | null, settings: UserSettings) {
+  const { user } = useAuth();
+  const carId = car?.id ?? "";
+  const vehicleType = vehicleTypeOf(car);
+  const { data } = useQuery({
+    queryKey: queryKeys.documents.summary(carId, user?.uid ?? ""),
+    queryFn: async ({ signal }) => {
+      const rows = await readVehicleFields(user!, carId, "documents", ["type", "expiry_date"], signal);
+      return rows.map(({ fields }) => {
+        const { id: type, label: name } = documentType(fields.type as string);
+        return { type, name, expiry_date: (fields.expiry_date as string) ?? null };
+      });
+    },
+    enabled: !!user && !!car,
+  });
+  return useMemo(
+    () => data?.filter((doc) => isDocumentAvailable(doc, vehicleType))
+      .map((doc) => ({ ...doc, statusInfo: getDocumentStatus(doc, settings) }))
+      .sort(compareDocuments),
+    [data, settings, vehicleType]
+  );
+}
+
 /**
  * Paperwork of a vehicle (VTV, registro, seguro…) with its expiry status, most
  * urgent first. Documents that don't apply to the vehicle's type are left out.
  */
-export function useDocuments(car: Car | null, settings?: UserSettings) {
+export function useDocuments(car: Car | null, settings?: UserSettings, active = true) {
   const { user } = useAuth();
   const carId = car?.id ?? "";
-  const enabled = !!user && !!car;
+  const enabled = active && !!user && !!car;
 
   const query = useQuery({
     queryKey: queryKeys.documents.list(carId),
@@ -84,29 +108,20 @@ export function useDocumentMutations(car: Car | null) {
   const carId = car?.id ?? "";
 
   const requireUid = () => {
-    if (!user || !car) throw new Error("No hay un auto seleccionado");
+    if (!user || !car) throw new Error("No hay un vehículo seleccionado");
     return user.uid;
   };
   const invalidate = () => queryClient.invalidateQueries({ queryKey: queryKeys.documents.list(carId) });
 
-  const add = useMutation({
-    mutationFn: async (data: NewDocument) => {
-      const ref = await addDoc(collection(db, ...docsPath(requireUid(), carId)), {
-        ...data,
-        created_at: serverTimestamp(),
-        updated_at: serverTimestamp(),
-      });
-      return ref.id;
-    },
-    onSuccess: invalidate,
-  });
-
-  const update = useMutation({
-    mutationFn: async ({ id, updates }: { id: string; updates: Partial<NewDocument> }) => {
-      await updateDoc(doc(db, ...docsPath(requireUid(), carId), id), {
-        ...updates,
-        updated_at: serverTimestamp(),
-      });
+  const save = useMutation({
+    mutationFn: async ({ id, type, data }: { id?: string; type: DocumentTypeId; data: DocumentData }) => {
+      const ref = doc(db, ...docsPath(requireUid(), carId), id ?? type);
+      const fields = { ...data, updated_at: serverTimestamp() };
+      if (id) {
+        await updateDoc(ref, fields);
+      } else {
+        await setDoc(ref, { ...fields, type, name: documentType(type).label, created_at: serverTimestamp() }, { merge: true });
+      }
     },
     onSuccess: invalidate,
   });
@@ -119,9 +134,8 @@ export function useDocumentMutations(car: Car | null) {
   });
 
   return {
-    addDocument: add.mutateAsync,
-    updateDocument: (id: string, updates: Partial<NewDocument>) => update.mutateAsync({ id, updates }),
+    saveDocument: save.mutateAsync,
     deleteDocument: remove.mutateAsync,
-    isSaving: add.isPending || update.isPending || remove.isPending,
+    isSaving: save.isPending || remove.isPending,
   };
 }
