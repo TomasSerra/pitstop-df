@@ -32,18 +32,19 @@ pnpm splash:build # Rebuild public/splash/*.png (iOS launch images) from lib/spl
 ### Vehicle types
 `lib/vehicle-types.ts` is the registry of vehicle types (`car`, `motorcycle`): label/noun, the sections each type shows (with per-type label/description/icon overrides on top of `SECTIONS`) and its document types. `Car.vehicle_type` (missing = `car`) picks it; UI code goes through `sectionsOf(type)` / `homeSectionsOf(type)` / `sectionConfig(id, type)`, never the global `SECTION_IDS`.
 - The parts catalog is per type (`CATALOGS[type]`). A part id present in several types is the same item (same `cat_<id>` doc, same section) and survives a type change.
-- Switching type hides, never deletes: `useGarage`/`useDocuments` drop components/services/documents that don't exist in the current type (`lib/vehicle-switch.ts`); the car form lists them (`itemsHiddenBySwitch`) before saving, and they come back when switching back.
+- Switching type hides, never deletes: `useGarage`/`useDocuments` drop components/services/documents that don't exist in the current type (`lib/vehicle-switch.ts`); `VehicleBasicsDrawer` lists them (`itemsHiddenBySwitch`) before saving, and they come back when switching back.
 - Adding a type: an entry in `VEHICLE_TYPES`, its defs in `lib/parts-catalog.ts`, its models in `CAR_BODY_TYPES` + `VEHICLE_MODELS` (with a rig/model component if it moves differently), and its zones in `components/car3d/zones.ts`.
 
 ### Adding a vehicle / onboarding
-- New vehicles are added with `VehicleStepperDialog` (`components/garage/vehicle-stepper.tsx`): 4 steps (type → brand/model/year → km, optional → 3D model, color and name, optional). Full screen on mobile (`DrawerContent fullScreen`), a modal on desktop. `CarFormDrawer` only edits.
+- Vehicles have no name of their own: they are called brand + model everywhere, through `vehicleName(car)` (`lib/vehicle-types.ts`). Old docs may still hold an unused `name`.
+- New vehicles are added with `VehicleStepperDialog` (`components/garage/vehicle-stepper.tsx`): 4 steps (type → brand/model/year → km, optional → 3D model and color). Full screen on mobile (`DrawerContent fullScreen`), a modal on desktop. Editing is done from `VehicleSheet`, section by section.
 - The same stepper is the first-time onboarding: `OnboardingGate` in `app/(app)/layout.tsx` opens it (mode `onboarding`, skippable) for a user with no vehicles and no `onboarding_completed`; skipping or finishing sets it.
 - Shared fields live in `components/garage/vehicle-fields.tsx`; validation in `lib/car-input.ts`.
 
 ### Optional vehicle data
 Loaded after the onboarding, never asked by it. `lib/vehicle-details.ts` is the registry of every field (label, group, control, options, unit, copyable, shared by default); forms, section cards and "Compartir ficha" are built from it.
 - Each field lives in one place, its `group` (can differ per vehicle type): `general` (plate, chassis number, trim) or a section (engine, gearbox, brake type, paint code…). Data of a specific part (tires, oil, battery) belongs to that part, not here.
-- `VehicleSheet` (`components/garage/vehicle-sheet.tsx`) shows the general data: full screen on mobile, a modal on desktop. It stays open under the short sheets that edit it.
+- `VehicleSheet` (`components/garage/vehicle-sheet.tsx`) shows the general data: full screen on mobile, a modal on desktop. It stays open under the short sheets that edit each part (`vehicle-edit-drawers.tsx`: `VehicleBasicsDrawer`, `VehicleLookDrawer`, `KmDrawer`); there is no form with everything together. Opened from the home banner and from Configuración.
 - `SectionDetailsCard` shows a section's data over the 3D stage (never inside the parts panel), only for sections with fields. `CarScene`'s `topCard` lowers the framing on phones so the card doesn't cover the part.
 - `VehicleDetailsDrawer` views/edits a list of fields and writes only the ones that changed (`null` = empty).
 - Adding a field: its key in `VehicleDetails` and its entry in `VEHICLE_DETAILS`.
@@ -72,7 +73,7 @@ users/{userId}
   ├── onboarding_completed: boolean   (first-time onboarding done or skipped)
   ├── settings: { critical_km, critical_days }
   └── cars/{carId}
-        ├── name, brand, model, year, current_km, vehicle_type (car|motorcycle), body_type,
+        ├── brand, model, year, current_km, vehicle_type (car|motorcycle), body_type,
         │   chassis_color, schema_version (2), migration_reviewed,
         │   optional (lib/vehicle-details.ts): plate, vin, trim, engine, displacement_cc, power_hp, fuel,
         │   engine_number, gearbox, final_drive, front_brake, rear_brake, abs, paint_code

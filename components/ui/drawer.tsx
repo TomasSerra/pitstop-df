@@ -105,7 +105,7 @@ function DrawerOverlay({
 }
 
 type DrawerContentProps = React.ComponentProps<typeof DrawerPrimitive.Content> & {
-  /** Mobile only: cover the whole screen (no handle, no rounded top). Desktop stays a modal. */
+  /** Mobile only: cover the whole screen (no handle). Desktop stays a modal. */
   fullScreen?: boolean;
 };
 
@@ -145,7 +145,7 @@ function SheetContent({
           "data-[vaul-drawer-direction=bottom]:inset-x-0 data-[vaul-drawer-direction=bottom]:bottom-[var(--sheet-bottom-inset,0px)] data-[vaul-drawer-direction=bottom]:max-h-[var(--sheet-max-height)] data-[vaul-drawer-direction=bottom]:rounded-t-[32px] md:mx-auto md:max-w-lg",
           // Vaul's ::after (a filler below the sheet) has nothing to fill here, and lets the sheet scroll past its end.
           fullScreen &&
-            "mobile-sheet-full after:hidden h-[var(--sheet-max-height)] data-[vaul-drawer-direction=bottom]:rounded-none md:max-w-none",
+            "mobile-sheet-full after:hidden h-[var(--sheet-max-height)] md:max-w-none",
           className
         )}
         {...props}

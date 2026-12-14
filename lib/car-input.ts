@@ -1,7 +1,7 @@
 import { getCarBodyType } from "@/lib/car-body-types";
 import type { ChassisColor } from "@/lib/chassis-colors";
 import type { CarInput } from "@/lib/hooks/use-car-mutations";
-import { myVehicle, type VehicleTypeId } from "@/lib/vehicle-types";
+import type { VehicleTypeId } from "@/lib/vehicle-types";
 
 /** Digits of a free-text number ("50.000 km" → 50000), or null when there are none. */
 export function toInt(v: string): number | null {
@@ -27,14 +27,8 @@ export function parseOptionalKm(v: string): number | null {
   return /\d/.test(v) ? toInt(v) : null;
 }
 
-/** Name suggested for a new vehicle: "Toyota Corolla", or "Mi auto" / "Mi moto". */
-export function defaultVehicleName(brand: string, model: string, type: VehicleTypeId): string {
-  return [brand.trim(), model.trim()].filter(Boolean).join(" ") || myVehicle(type);
-}
-
 export interface VehicleDraft {
   vehicle_type: VehicleTypeId;
-  name: string;
   brand: string;
   model: string;
   year: string;
@@ -51,7 +45,6 @@ export function buildCarInput(draft: VehicleDraft): CarInput {
   if (km === null) throw new Error("Ingresá un kilometraje válido.");
   return {
     vehicle_type: draft.vehicle_type,
-    name: draft.name.trim() || defaultVehicleName(draft.brand, draft.model, draft.vehicle_type),
     brand: draft.brand.trim(),
     model: draft.model.trim(),
     year: toInt(draft.year)!,

@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { buildCarInput, defaultVehicleName, parseOptionalKm, validateCarBasics, type VehicleDraft } from "./car-input";
+import { buildCarInput, parseOptionalKm, validateCarBasics, type VehicleDraft } from "./car-input";
+import { vehicleName } from "./vehicle-types";
 
 const now = new Date(2026, 11, 11);
 
@@ -26,18 +27,17 @@ describe("parseOptionalKm", () => {
   });
 });
 
-describe("defaultVehicleName", () => {
+describe("vehicleName", () => {
   it("joins brand and model, or falls back to the type", () => {
-    expect(defaultVehicleName(" Toyota ", "Corolla", "car")).toBe("Toyota Corolla");
-    expect(defaultVehicleName("Honda", "", "motorcycle")).toBe("Honda");
-    expect(defaultVehicleName("", "", "motorcycle")).toBe("Mi moto");
+    expect(vehicleName({ brand: " Toyota ", model: "Corolla", vehicle_type: "car" })).toBe("Toyota Corolla");
+    expect(vehicleName({ brand: "Honda", model: "", vehicle_type: "motorcycle" })).toBe("Honda");
+    expect(vehicleName({ vehicle_type: "motorcycle" })).toBe("Mi moto");
   });
 });
 
 describe("buildCarInput", () => {
   const draft: VehicleDraft = {
     vehicle_type: "motorcycle",
-    name: "",
     brand: "Honda",
     model: "Twister",
     year: "2021",
@@ -49,7 +49,6 @@ describe("buildCarInput", () => {
   it("fills defaults and keeps the body type within the vehicle type", () => {
     expect(buildCarInput(draft)).toEqual({
       vehicle_type: "motorcycle",
-      name: "Honda Twister",
       brand: "Honda",
       model: "Twister",
       year: 2021,
@@ -57,7 +56,7 @@ describe("buildCarInput", () => {
       chassis_color: "blue",
       body_type: "honda_twister_300",
     });
-    expect(buildCarInput({ ...draft, name: " La negra ", km: "12000" })).toMatchObject({ name: "La negra", current_km: 12000 });
+    expect(buildCarInput({ ...draft, km: "12000" })).toMatchObject({ current_km: 12000 });
   });
 
   it("throws on invalid data", () => {

@@ -14,7 +14,7 @@ export interface Car extends Partial<VehicleDetails> {
   id: string;
   /** Kind of vehicle. Missing = "car" (saved before vehicle types existed). */
   vehicle_type?: VehicleTypeId;
-  name: string;
+  /** Brand + model is also how the vehicle is called: see `vehicleName`. */
   brand: string;
   model: string;
   year: number;

@@ -18,7 +18,7 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { BodyTypePicker, ChassisColorPicker, VehicleTypePicker } from "@/components/garage/vehicle-fields";
 import { getCarBodyType, type CarBodyType } from "@/lib/car-body-types";
-import { buildCarInput, defaultVehicleName, parseOptionalKm, validateCarBasics } from "@/lib/car-input";
+import { buildCarInput, parseOptionalKm, validateCarBasics } from "@/lib/car-input";
 import { CHASSIS_COLORS, type ChassisColor } from "@/lib/chassis-colors";
 import { useAuth } from "@/lib/firebase/auth-context";
 import { useCarMutations } from "@/lib/hooks/use-car-mutations";
@@ -30,8 +30,8 @@ const STEP_COUNT = 4;
 export type VehicleStepperMode = "onboarding" | "add";
 
 /**
- * Step-by-step "add a vehicle" flow: type → brand/model/year → km → 3D model,
- * color and name. Used for the first-time onboarding (skippable) and for adding
+ * Step-by-step "add a vehicle" flow: type → brand/model/year → km → 3D model
+ * and color. Used for the first-time onboarding (skippable) and for adding
  * a vehicle from inside the app. Full screen on mobile, a modal on desktop.
  */
 export function VehicleStepperDialog({
@@ -59,7 +59,6 @@ export function VehicleStepperDialog({
   const [km, setKm] = useState("");
   const [bodyType, setBodyType] = useState<CarBodyType>(getCarBodyType(null).id);
   const [chassisColor, setChassisColor] = useState<ChassisColor>(CHASSIS_COLORS[0].id);
-  const [name, setName] = useState("");
   const [error, setError] = useState<string | null>(null);
   const firstFieldRef = useRef<HTMLInputElement>(null);
   const titleRef = useRef<HTMLHeadingElement>(null);
@@ -78,7 +77,6 @@ export function VehicleStepperDialog({
     setKm("");
     setBodyType(getCarBodyType(null).id);
     setChassisColor(CHASSIS_COLORS[0].id);
-    setName("");
     setError(null);
   }, [open]);
 
@@ -110,7 +108,6 @@ export function VehicleStepperDialog({
     try {
       const input = buildCarInput({
         vehicle_type: vehicleType,
-        name,
         brand,
         model,
         year,
@@ -152,7 +149,7 @@ export function VehicleStepperDialog({
       title: "Kilometraje",
       description: "¿Cuántos km tiene hoy? Si no lo sabés, dejalo vacío y lo cargás después.",
     },
-    { title: "Hacelo tuyo", description: `Elegí cómo se ve ${typeInfo.article} ${typeInfo.noun} y ponele un nombre.` },
+    { title: "Hacelo tuyo", description: `Elegí cómo se ve tu ${typeInfo.noun}.` },
   ];
   const heading = headings[step];
 
@@ -277,18 +274,6 @@ export function VehicleStepperDialog({
                       onChange={setBodyType}
                     />
                     <ChassisColorPicker value={chassisColor} onChange={setChassisColor} />
-                    <div className="grid gap-2">
-                      <Label htmlFor="stepper-name">
-                        Nombre <span className="font-normal text-muted-foreground">(opcional)</span>
-                      </Label>
-                      <Input
-                        id="stepper-name"
-                        autoComplete="off"
-                        placeholder={defaultVehicleName(brand, model, vehicleType)}
-                        value={name}
-                        onChange={(e) => setName(e.target.value)}
-                      />
-                    </div>
                   </>
                 )}
 

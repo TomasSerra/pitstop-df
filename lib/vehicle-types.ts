@@ -126,6 +126,14 @@ export function isHomeSectionIdFor(type: VehicleTypeId, value: unknown): value i
   return typeof value === "string" && (homeSectionIdsOf(type) as string[]).includes(value);
 }
 
+/** What a vehicle is called everywhere: "Toyota Corolla" (or "Mi auto" / "Mi moto" without brand and model). */
+export function vehicleName(
+  vehicle: { brand?: string | null; model?: string | null; vehicle_type?: string | null },
+): string {
+  const name = [vehicle.brand?.trim(), vehicle.model?.trim()].filter(Boolean).join(" ");
+  return name || myVehicle(vehicleTypeOf(vehicle));
+}
+
 /** "del auto" / "de la moto" */
 export function ofTheVehicle(type: VehicleTypeId): string {
   const { article, noun } = VEHICLE_TYPES[type];

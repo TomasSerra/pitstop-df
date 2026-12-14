@@ -1,8 +1,8 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState, type ReactNode } from "react";
 import { toast } from "sonner";
-import { Gauge, MoreHorizontal, Trash2 } from "lucide-react";
+import { Gauge } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import {
   AlertDialog,
@@ -24,17 +24,11 @@ import {
   DrawerHeader,
   DrawerTitle,
 } from "@/components/ui/drawer";
-import {
-  DropdownMenu,
-  DropdownMenuContent,
-  DropdownMenuItem,
-  DropdownMenuTrigger,
-} from "@/components/ui/dropdown-menu";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { BodyTypePicker, ChassisColorPicker, VehicleTypePicker } from "@/components/garage/vehicle-fields";
 import { getCarBodyType, type CarBodyType } from "@/lib/car-body-types";
-import { defaultVehicleName, toInt, validateCarBasics } from "@/lib/car-input";
+import { toInt, validateCarBasics } from "@/lib/car-input";
 import { CHASSIS_COLORS, getChassisColor, type ChassisColor } from "@/lib/chassis-colors";
 import { useCarMutations, type CarInput } from "@/lib/hooks/use-car-mutations";
 import { useDocuments } from "@/lib/hooks/use-documents";
@@ -44,234 +38,230 @@ import { formatKm } from "@/lib/utils/format";
 import {
   DEFAULT_VEHICLE_TYPE,
   getVehicleType,
+  vehicleName,
   vehicleTypeOf,
   type VehicleTypeId,
 } from "@/lib/vehicle-types";
 import { detailDef, detailPlaceholder } from "@/lib/vehicle-details";
 import { itemsHiddenBySwitch, type HiddenItems } from "@/lib/vehicle-switch";
 
-/**
- * Edit (and delete) a vehicle. New vehicles are added with the step-by-step
- * VehicleStepperDialog (components/garage/vehicle-stepper.tsx).
- */
-export function CarFormDrawer({
-  open,
-  onOpenChange,
-  car,
-  onDeleted,
-}: {
+type BasicsUpdates = Pick<CarInput, "vehicle_type" | "brand" | "model" | "trim" | "year">;
+
+interface VehicleDrawerProps {
   open: boolean;
   onOpenChange: (open: boolean) => void;
   car: Car;
-  onDeleted?: () => void;
-}) {
+}
+
+/** What the vehicle is: type, brand, model, trim and year. */
+export function VehicleBasicsDrawer({ open, onOpenChange, car }: VehicleDrawerProps) {
   const { updateCar, isSaving } = useCarMutations();
   // Registered items of the vehicle, to warn about the ones a type change hides.
   const { components, services } = useGarage(car);
   const { documents } = useDocuments(car);
   const [vehicleType, setVehicleType] = useState<VehicleTypeId>(DEFAULT_VEHICLE_TYPE);
-  const [name, setName] = useState("");
   const [brand, setBrand] = useState("");
   const [model, setModel] = useState("");
   const [trim, setTrim] = useState("");
   const [year, setYear] = useState("");
-  const [km, setKm] = useState("");
-  const [chassisColor, setChassisColor] = useState<ChassisColor>(CHASSIS_COLORS[0].id);
-  const [bodyType, setBodyType] = useState<CarBodyType>(getCarBodyType(null).id);
   const [error, setError] = useState<string | null>(null);
-  const [confirmDelete, setConfirmDelete] = useState(false);
-  const [pendingSwitch, setPendingSwitch] = useState<{ input: CarInput; hidden: HiddenItems } | null>(null);
-  const typeInfo = getVehicleType(vehicleType);
+  const [pendingSwitch, setPendingSwitch] = useState<{ updates: BasicsUpdates; hidden: HiddenItems } | null>(null);
 
   useEffect(() => {
     if (!open) return;
-    const type = vehicleTypeOf(car);
-    setVehicleType(type);
-    setName(car.name ?? "");
+    setVehicleType(vehicleTypeOf(car));
     setBrand(car.brand ?? "");
     setModel(car.model ?? "");
     setTrim(car.trim ?? "");
     setYear(car.year ? String(car.year) : "");
-    setKm(String(car.current_km ?? 0));
-    setChassisColor(getChassisColor(car.chassis_color).id);
-    setBodyType(getCarBodyType(car.body_type, type).id);
     setError(null);
     setPendingSwitch(null);
-  }, [open, car]);
+    // Only when it opens: a background refetch must not discard what is being typed.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [open]);
 
-  const pickType = (type: VehicleTypeId) => {
-    setVehicleType(type);
-    setBodyType(getCarBodyType(bodyType, type).id);
-  };
-
-  const save = async (input: CarInput) => {
+  const save = async (updates: BasicsUpdates) => {
     try {
-      await updateCar({ carId: car.id, updates: input });
-      toast.success(input.vehicle_type === "motorcycle" ? "Moto actualizada" : "Auto actualizado");
+      await updateCar({ carId: car.id, updates });
+      toast.success("Datos guardados");
       setPendingSwitch(null);
       onOpenChange(false);
     } catch (err) {
+      console.error(err);
       setPendingSwitch(null);
-      setError(err instanceof Error ? err.message : "No se pudo guardar.");
+      setError("No se pudo guardar. Intentá de nuevo.");
     }
   };
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (isSaving) return;
     const basicsError = validateCarBasics({ brand, model, year });
     if (basicsError) {
       setError(basicsError);
       return;
     }
-    const k = toInt(km);
-    if (k === null) {
-      setError("Ingresá el kilometraje actual.");
-      return;
-    }
-    const input: CarInput = {
+    // `body_type` stays: one of another type falls back to the new type's first 3D model,
+    // and comes back if the type is changed back.
+    const updates: BasicsUpdates = {
       vehicle_type: vehicleType,
-      name: name.trim() || defaultVehicleName(brand, model, vehicleType),
       brand: brand.trim(),
       model: model.trim(),
       trim: trim.trim() || null,
       year: toInt(year)!,
-      current_km: k,
-      chassis_color: chassisColor,
-      body_type: getCarBodyType(bodyType, vehicleType).id,
     };
     // Changing the type hides the registered items the new type doesn't have: confirm first.
     const hidden = itemsHiddenBySwitch(components, services, documents, vehicleTypeOf(car), vehicleType);
     if (hidden.components.length || hidden.documents.length) {
-      setPendingSwitch({ input, hidden });
+      setPendingSwitch({ updates, hidden });
       return;
     }
-    await save(input);
+    await save(updates);
   };
 
   return (
     <>
-      <Drawer open={open} onOpenChange={onOpenChange}>
-        <DrawerContent>
-          <DrawerHeader className="relative pr-16 text-left lg:pr-28">
-            <DrawerTitle>Editar {typeInfo.noun}</DrawerTitle>
-            <DrawerDescription>Actualizá los datos de tu {typeInfo.noun}.</DrawerDescription>
-            <DropdownMenu modal={false}>
-                <DropdownMenuTrigger asChild>
-                  <Button
-                    type="button"
-                    variant="ghost"
-                    size="icon"
-                    aria-label="Más opciones"
-                    className="absolute top-2 right-4 text-muted-foreground lg:top-3 lg:right-16 lg:size-9 lg:bg-muted/70"
-                  >
-                    <MoreHorizontal />
-                  </Button>
-                </DropdownMenuTrigger>
-                <DropdownMenuContent
-                  align="end"
-                  onCloseAutoFocus={(event) => {
-                    if (confirmDelete) event.preventDefault();
-                  }}
-                >
-                  <DropdownMenuItem variant="destructive" onSelect={() => setConfirmDelete(true)}>
-                    <Trash2 /> Eliminar {typeInfo.noun}
-                  </DropdownMenuItem>
-                </DropdownMenuContent>
-              </DropdownMenu>
-          </DrawerHeader>
-          <DrawerBody>
-            <form id="car-form" onSubmit={handleSubmit} className="space-y-4">
-              <VehicleTypePicker value={vehicleType} onChange={pickType} />
-              <div className="grid gap-2">
-                <Label htmlFor="car-name">Nombre</Label>
-                <Input
-                  id="car-name"
-                  placeholder={defaultVehicleName(brand, model, vehicleType)}
-                  value={name}
-                  onChange={(e) => setName(e.target.value)}
-                />
-              </div>
-              <div className="grid grid-cols-2 gap-3">
-                <div className="grid gap-2">
-                  <Label htmlFor="car-brand">Marca</Label>
-                  <Input
-                    id="car-brand"
-                    placeholder={vehicleType === "motorcycle" ? "Honda" : "Toyota"}
-                    value={brand}
-                    onChange={(e) => setBrand(e.target.value)}
-                  />
-                </div>
-                <div className="grid gap-2">
-                  <Label htmlFor="car-model">Modelo</Label>
-                  <Input
-                    id="car-model"
-                    placeholder={vehicleType === "motorcycle" ? "CB 300F Twister" : "Corolla"}
-                    value={model}
-                    onChange={(e) => setModel(e.target.value)}
-                  />
-                </div>
-              </div>
-              <div className="grid gap-2">
-                <Label htmlFor="car-trim">
-                  Versión <span className="font-normal text-muted-foreground">(opcional)</span>
-                </Label>
-                <Input
-                  id="car-trim"
-                  placeholder={detailPlaceholder(detailDef("trim"), vehicleType)}
-                  value={trim}
-                  onChange={(e) => setTrim(e.target.value)}
-                />
-              </div>
-              <div className="grid grid-cols-2 gap-3">
-                <div className="grid gap-2">
-                  <Label htmlFor="car-year">Año</Label>
-                  <Input id="car-year" inputMode="numeric" placeholder="2020" value={year} onChange={(e) => setYear(e.target.value)} />
-                </div>
-                <div className="grid gap-2">
-                  <Label htmlFor="car-km">Kilometraje</Label>
-                  <Input id="car-km" inputMode="numeric" placeholder="50000" value={km} onChange={(e) => setKm(e.target.value)} />
-                </div>
-              </div>
-              <BodyTypePicker
-                vehicleType={vehicleType}
-                value={bodyType}
-                color={chassisColor}
-                onChange={setBodyType}
+      <EditDrawer open={open} onOpenChange={onOpenChange} title="Vehículo" formId="vehicle-basics-form" saving={isSaving}>
+        <form id="vehicle-basics-form" onSubmit={handleSubmit} noValidate className="space-y-4">
+          <VehicleTypePicker value={vehicleType} onChange={setVehicleType} />
+          <div className="grid grid-cols-2 gap-3">
+            <div className="grid gap-2">
+              <Label htmlFor="car-brand">Marca</Label>
+              <Input
+                id="car-brand"
+                autoComplete="off"
+                placeholder={vehicleType === "motorcycle" ? "Honda" : "Toyota"}
+                value={brand}
+                onChange={(e) => setBrand(e.target.value)}
               />
-              <ChassisColorPicker value={chassisColor} onChange={setChassisColor} />
-              {error && <p className="text-sm font-medium text-destructive">{error}</p>}
-            </form>
-          </DrawerBody>
-          <DrawerFooter>
-            <DrawerCancel />
-            <Button type="submit" form="car-form" size="lg" disabled={isSaving} className="lg:order-last">
-              {isSaving ? "Guardando…" : "Guardar cambios"}
-            </Button>
-          </DrawerFooter>
-        </DrawerContent>
-      </Drawer>
+            </div>
+            <div className="grid gap-2">
+              <Label htmlFor="car-model">Modelo</Label>
+              <Input
+                id="car-model"
+                autoComplete="off"
+                placeholder={vehicleType === "motorcycle" ? "CB 300F Twister" : "Corolla"}
+                value={model}
+                onChange={(e) => setModel(e.target.value)}
+              />
+            </div>
+          </div>
+          <div className="grid gap-2">
+            <Label htmlFor="car-trim">
+              Versión <span className="font-normal text-muted-foreground">(opcional)</span>
+            </Label>
+            <Input
+              id="car-trim"
+              autoComplete="off"
+              maxLength={60}
+              placeholder={detailPlaceholder(detailDef("trim"), vehicleType)}
+              value={trim}
+              onChange={(e) => setTrim(e.target.value)}
+            />
+          </div>
+          <div className="grid gap-2">
+            <Label htmlFor="car-year">Año</Label>
+            <Input id="car-year" inputMode="numeric" placeholder="2020" value={year} onChange={(e) => setYear(e.target.value)} />
+          </div>
+          <FormError>{error}</FormError>
+        </form>
+      </EditDrawer>
 
       {pendingSwitch && (
         <SwitchTypeDialog
           from={vehicleTypeOf(car)}
-          to={pendingSwitch.input.vehicle_type}
+          to={pendingSwitch.updates.vehicle_type}
           hidden={pendingSwitch.hidden}
           saving={isSaving}
           onCancel={() => setPendingSwitch(null)}
-          onConfirm={() => save(pendingSwitch.input)}
+          onConfirm={() => save(pendingSwitch.updates)}
         />
       )}
-
-      <DeleteCarDialog
-        open={confirmDelete}
-        onOpenChange={setConfirmDelete}
-        car={car}
-        onDeleted={() => {
-          onOpenChange(false);
-          onDeleted?.();
-        }}
-      />
     </>
+  );
+}
+
+/** How the vehicle looks in the app: 3D model and chassis color. */
+export function VehicleLookDrawer({ open, onOpenChange, car }: VehicleDrawerProps) {
+  const { updateCar, isSaving } = useCarMutations();
+  const type = vehicleTypeOf(car);
+  const [chassisColor, setChassisColor] = useState<ChassisColor>(CHASSIS_COLORS[0].id);
+  const [bodyType, setBodyType] = useState<CarBodyType>(getCarBodyType(null).id);
+  const [error, setError] = useState<string | null>(null);
+
+  useEffect(() => {
+    if (!open) return;
+    setChassisColor(getChassisColor(car.chassis_color).id);
+    setBodyType(getCarBodyType(car.body_type, type).id);
+    setError(null);
+    // Only when it opens: a background refetch must not discard what is being chosen.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [open]);
+
+  const handleSubmit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (isSaving) return;
+    try {
+      await updateCar({ carId: car.id, updates: { chassis_color: chassisColor, body_type: bodyType } });
+      toast.success("Datos guardados");
+      onOpenChange(false);
+    } catch (err) {
+      console.error(err);
+      setError("No se pudo guardar. Intentá de nuevo.");
+    }
+  };
+
+  return (
+    <EditDrawer open={open} onOpenChange={onOpenChange} title="Apariencia" formId="vehicle-look-form" saving={isSaving}>
+      <form id="vehicle-look-form" onSubmit={handleSubmit} className="space-y-5">
+        <BodyTypePicker vehicleType={type} value={bodyType} color={chassisColor} onChange={setBodyType} />
+        <ChassisColorPicker value={chassisColor} onChange={setChassisColor} />
+        <FormError>{error}</FormError>
+      </form>
+    </EditDrawer>
+  );
+}
+
+/** Short sheet that holds one form of the vehicle. */
+function EditDrawer({
+  open,
+  onOpenChange,
+  title,
+  formId,
+  saving,
+  children,
+}: {
+  open: boolean;
+  onOpenChange: (open: boolean) => void;
+  title: string;
+  formId: string;
+  saving: boolean;
+  children: ReactNode;
+}) {
+  return (
+    <Drawer open={open} onOpenChange={onOpenChange}>
+      <DrawerContent aria-describedby={undefined}>
+        <DrawerHeader className="text-left">
+          <DrawerTitle className="text-xl font-bold">{title}</DrawerTitle>
+        </DrawerHeader>
+        <DrawerBody>{children}</DrawerBody>
+        <DrawerFooter>
+          <DrawerCancel />
+          <Button type="submit" form={formId} size="lg" disabled={saving}>
+            {saving ? "Guardando…" : "Guardar"}
+          </Button>
+        </DrawerFooter>
+      </DrawerContent>
+    </Drawer>
+  );
+}
+
+function FormError({ children }: { children: string | null }) {
+  if (!children) return null;
+  return (
+    <p role="alert" className="text-sm font-medium text-destructive">
+      {children}
+    </p>
   );
 }
 
@@ -400,7 +390,7 @@ export function DeleteCarDialog({
         }}
       >
         <AlertDialogHeader>
-          <AlertDialogTitle>¿Eliminar {car.name}?</AlertDialogTitle>
+          <AlertDialogTitle>¿Eliminar {vehicleName(car)}?</AlertDialogTitle>
           <AlertDialogDescription>
             Se borran {typeInfo.article} {typeInfo.noun}, sus componentes, su historial y su wishlist. No se puede
             deshacer.
@@ -425,15 +415,7 @@ export function DeleteCarDialog({
 }
 
 /** Quick "Actualizar km" sheet: everything else depends on the current km. */
-export function KmDrawer({
-  open,
-  onOpenChange,
-  car,
-}: {
-  open: boolean;
-  onOpenChange: (open: boolean) => void;
-  car: Car;
-}) {
+export function KmDrawer({ open, onOpenChange, car }: VehicleDrawerProps) {
   const { updateCar, isSaving } = useCarMutations();
   const [km, setKm] = useState("");
   const [error, setError] = useState<string | null>(null);

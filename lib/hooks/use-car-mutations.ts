@@ -25,7 +25,6 @@ import type { VehicleTypeId } from "@/lib/vehicle-types";
 /** Basics asked when adding a vehicle, plus the optional data loaded later. */
 export interface CarInput extends Partial<VehicleDetails> {
   vehicle_type: VehicleTypeId;
-  name: string;
   brand: string;
   model: string;
   year: number;

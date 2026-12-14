@@ -17,7 +17,7 @@ import {
   User,
 } from "lucide-react";
 import { AppHeader } from "@/components/app-header";
-import { CarFormDrawer } from "@/components/garage/car-form-drawer";
+import { VehicleSheet } from "@/components/garage/vehicle-sheet";
 import { VehicleStepperDialog } from "@/components/garage/vehicle-stepper";
 import { Button } from "@/components/ui/button";
 import {
@@ -38,10 +38,11 @@ import { useCar } from "@/lib/hooks/use-car";
 import { useGarage } from "@/lib/hooks/use-garage";
 import { useUserSettings } from "@/lib/hooks/use-user-settings";
 import { CAR_BODY_TYPES } from "@/lib/car-body-types";
-import { getVehicleType, vehicleTypeOf } from "@/lib/vehicle-types";
+import { getVehicleType, vehicleName, vehicleTypeOf } from "@/lib/vehicle-types";
 import type { Car } from "@/lib/types";
 import { cn } from "@/lib/utils";
 import { formatKm } from "@/lib/utils/format";
+import { formatPlate } from "@/lib/vehicle-details";
 
 export default function ConfiguracionPage() {
   const router = useRouter();
@@ -129,15 +130,21 @@ export default function ConfiguracionPage() {
                         {selected && <Check className="size-3.5" strokeWidth={3} />}
                       </span>
                       <span className="min-w-0">
-                        <span className="block truncate font-semibold">{car.name}</span>
+                        <span className="block truncate font-semibold">{vehicleName(car)}</span>
                         <span className="block truncate text-sm text-muted-foreground">
-                          {getVehicleType(vehicleTypeOf(car)).label} · {car.brand} {car.model} · {formatKm(car.current_km ?? 0)}
+                          {[
+                            getVehicleType(vehicleTypeOf(car)).label,
+                            car.plate && formatPlate(car.plate),
+                            formatKm(car.current_km ?? 0),
+                          ]
+                            .filter(Boolean)
+                            .join(" · ")}
                         </span>
                       </span>
                     </button>
                     <button
                       type="button"
-                      aria-label={`Editar ${car.name}`}
+                      aria-label={`Editar ${vehicleName(car)}`}
                       onClick={() => setCarDrawer({ open: true, car })}
                       className="flex size-9 items-center justify-center rounded-full text-muted-foreground transition-colors hover:bg-white/70 hover:text-foreground active:bg-white/80"
                     >
@@ -178,10 +185,11 @@ export default function ConfiguracionPage() {
       </div>
 
       {carDrawer.car && (
-        <CarFormDrawer
+        <VehicleSheet
           open={carDrawer.open}
           onOpenChange={(open) => setCarDrawer((s) => ({ ...s, open }))}
-          car={carDrawer.car}
+          // The live one, so edits show at once. Once deleted, the last one while the sheet closes.
+          car={cars.find((c) => c.id === carDrawer.car?.id) ?? carDrawer.car}
         />
       )}
       <VehicleStepperDialog open={addCarOpen} onOpenChange={setAddCarOpen} />

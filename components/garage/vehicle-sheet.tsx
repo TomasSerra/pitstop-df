@@ -2,12 +2,17 @@
 
 import { useState, type ReactNode } from "react";
 import { motion, useReducedMotion } from "motion/react";
-import { Gauge, MoreHorizontal, Pencil, Plus, Share, Trash2, XIcon } from "lucide-react";
-import { CarFormDrawer, DeleteCarDialog, KmDrawer } from "@/components/garage/car-form-drawer";
+import { Gauge, MoreHorizontal, Plus, Share, Trash2, XIcon } from "lucide-react";
 import { CopyButton } from "@/components/garage/copy-button";
 import { LicensePlate } from "@/components/garage/license-plate";
 import { ShareVehicleDrawer } from "@/components/garage/share-vehicle-drawer";
 import { VehicleDetailsDrawer } from "@/components/garage/vehicle-details-drawer";
+import {
+  DeleteCarDialog,
+  KmDrawer,
+  VehicleBasicsDrawer,
+  VehicleLookDrawer,
+} from "@/components/garage/vehicle-edit-drawers";
 import { Button } from "@/components/ui/button";
 import { Drawer, DrawerBar, DrawerBody, DrawerContent, DrawerDescription, DrawerTitle } from "@/components/ui/drawer";
 import {
@@ -22,11 +27,11 @@ import type { Car } from "@/lib/types";
 import { cn } from "@/lib/utils";
 import { formatNumber } from "@/lib/utils/format";
 import { detailDef, vinBlocks, type VehicleDetailId } from "@/lib/vehicle-details";
-import { getVehicleType, vehicleTypeOf } from "@/lib/vehicle-types";
+import { getVehicleType, vehicleName, vehicleTypeOf } from "@/lib/vehicle-types";
 
 const IDENTIFICATION: VehicleDetailId[] = ["plate", "vin"];
 
-type Child = "km" | "edit" | "delete" | "share" | null;
+type Child = "km" | "basics" | "look" | "delete" | "share" | null;
 
 const focusRing = "focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none";
 
@@ -62,6 +67,7 @@ export function VehicleSheet({
 
   const type = vehicleTypeOf(car);
   const typeInfo = getVehicleType(type);
+  const bodyType = getCarBodyType(car.body_type, type);
   const color = getChassisColor(car.chassis_color);
   const age = car.year ? ageLabel(car.year) : null;
 
@@ -84,6 +90,7 @@ export function VehicleSheet({
       <Drawer open={open} onOpenChange={onOpenChange}>
         <DrawerContent
           fullScreen
+          {...(car.trim ? {} : { "aria-describedby": undefined })}
           className="bg-[radial-gradient(120%_46%_at_50%_0%,#ffd9de_0%,rgba(255,236,239,0.9)_45%,transparent_100%),linear-gradient(#fffafa,#fffafa)] lg:max-h-[min(90dvh,860px)] lg:max-w-2xl"
         >
           <DrawerBar>
@@ -100,9 +107,6 @@ export function VehicleSheet({
                 </Button>
               </DropdownMenuTrigger>
               <DropdownMenuContent align="end">
-                <DropdownMenuItem onSelect={() => setChild("edit")}>
-                  <Pencil /> Editar {typeInfo.noun}
-                </DropdownMenuItem>
                 <DropdownMenuItem variant="destructive" onSelect={() => setChild("delete")}>
                   <Trash2 /> Eliminar {typeInfo.noun}
                 </DropdownMenuItem>
@@ -120,7 +124,7 @@ export function VehicleSheet({
               >
                 {/* eslint-disable-next-line @next/next/no-img-element -- static render, already sized */}
                 <img
-                  src={bodyTypeHero(getCarBodyType(car.body_type, type).id, color.id)}
+                  src={bodyTypeHero(bodyType.id, color.id)}
                   alt=""
                   width={960}
                   height={540}
@@ -131,11 +135,9 @@ export function VehicleSheet({
 
               <motion.div {...enter(0)} className="mt-1 lg:mt-0">
                 <DrawerTitle className="text-[2rem] leading-[1.1] font-bold tracking-tight text-balance break-words">
-                  {car.name}
+                  {vehicleName(car)}
                 </DrawerTitle>
-                <DrawerDescription className="mt-1.5 text-base">
-                  {[[car.brand, car.model].filter(Boolean).join(" "), car.trim].filter(Boolean).join(" · ")}
-                </DrawerDescription>
+                {car.trim && <DrawerDescription className="mt-1.5 text-base">{car.trim}</DrawerDescription>}
                 <div className="mt-4 flex items-center gap-3">
                   {car.plate ? (
                     <>
@@ -178,13 +180,17 @@ export function VehicleSheet({
                   <Gauge aria-hidden="true" className="size-4" /> Actualizar
                 </span>
               </button>
-              <div className="tile-3d flex flex-col rounded-[24px] p-4">
+              <button
+                type="button"
+                onClick={() => setChild("basics")}
+                className={cn("tile-3d flex flex-col items-start rounded-[24px] p-4 text-left", focusRing)}
+              >
                 <span className="text-xs font-medium text-muted-foreground">Año</span>
                 <span className="mt-1 text-[2.125rem] leading-none font-bold tracking-tight tabular-nums">
                   {car.year || "—"}
                 </span>
                 {age && <span className="mt-auto pt-4 text-sm font-medium text-muted-foreground">{age}</span>}
-              </div>
+              </button>
             </motion.div>
 
             <motion.div {...enter(2)}>
@@ -226,7 +232,7 @@ export function VehicleSheet({
             </motion.div>
 
             <motion.div {...enter(3)}>
-              <Section title="Vehículo" onEdit={() => setChild("edit")}>
+              <Section title="Vehículo" onEdit={() => setChild("basics")}>
                 <dl className="tile-3d grid grid-cols-2 gap-x-4 gap-y-5 rounded-[24px] p-5">
                   <Datum label="Marca">{car.brand || "—"}</Datum>
                   <Datum label="Modelo">{car.model || "—"}</Datum>
@@ -243,6 +249,15 @@ export function VehicleSheet({
                       </button>
                     )}
                   </Datum>
+                  <Datum label="Tipo">{typeInfo.label}</Datum>
+                </dl>
+              </Section>
+            </motion.div>
+
+            <motion.div {...enter(4)}>
+              <Section title="Apariencia" onEdit={() => setChild("look")}>
+                <dl className="tile-3d grid grid-cols-2 gap-x-4 gap-y-5 rounded-[24px] p-5">
+                  <Datum label="Modelo 3D">{bodyType.label}</Datum>
                   <Datum label="Color">
                     <span className="inline-flex items-center gap-2">
                       <span
@@ -271,7 +286,8 @@ export function VehicleSheet({
       />
       <ShareVehicleDrawer {...childProps("share")} />
       <KmDrawer {...childProps("km")} />
-      <CarFormDrawer {...childProps("edit")} onDeleted={close} />
+      <VehicleBasicsDrawer {...childProps("basics")} />
+      <VehicleLookDrawer {...childProps("look")} />
       <DeleteCarDialog {...childProps("delete")} onDeleted={close} />
     </>
   );

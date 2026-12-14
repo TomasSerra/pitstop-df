@@ -174,7 +174,6 @@ describe("onboarding", () => {
   it("doesn't ask for or store any of the optional data", () => {
     const input = buildCarInput({
       vehicle_type: "car",
-      name: "",
       brand: "Toyota",
       model: "Corolla",
       year: "2019",

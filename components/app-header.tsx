@@ -14,6 +14,8 @@ import { HeaderNav } from "@/components/bottom-nav";
 import { RegisterServiceButton } from "@/components/garage/register-service-button";
 import { useCar } from "@/lib/hooks/use-car";
 import { cn } from "@/lib/utils";
+import { formatPlate } from "@/lib/vehicle-details";
+import { vehicleName } from "@/lib/vehicle-types";
 
 export function Logo({
   compact = false,
@@ -89,7 +91,7 @@ export function CarSwitcher() {
           type="button"
           className="glass-strong flex h-11 min-w-0 max-w-[9rem] items-center gap-1 rounded-full px-4 text-sm font-semibold active:scale-95"
         >
-          <span className="truncate">{currentCar.name}</span>
+          <span className="truncate">{vehicleName(currentCar)}</span>
           <ChevronDown className="size-4 shrink-0 text-muted-foreground" />
         </button>
       </DropdownMenuTrigger>
@@ -101,9 +103,9 @@ export function CarSwitcher() {
             className={currentCar.id === car.id ? "bg-accent" : ""}
           >
             <div className="flex flex-col">
-              <span className="font-medium">{car.name}</span>
+              <span className="font-medium">{vehicleName(car)}</span>
               <span className="text-xs text-muted-foreground">
-                {car.brand} {car.model} {car.year}
+                {[car.plate && formatPlate(car.plate), car.year].filter(Boolean).join(" · ")}
               </span>
             </div>
           </DropdownMenuItem>
