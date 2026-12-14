@@ -14,6 +14,7 @@ import { GarageSheet } from "@/components/garage/garage-sheet";
 import { Button } from "@/components/ui/button";
 import { ComponentCard } from "@/components/garage/component-card";
 import { ComponentDetail } from "@/components/garage/component-detail";
+import { ComponentSpecsCard } from "@/components/garage/component-specs-card";
 import { SectionDetailsCard } from "@/components/garage/section-details-card";
 import { ServiceFormDrawer } from "@/components/garage/service-form-drawer";
 import { VehicleSheet } from "@/components/garage/vehicle-sheet";
@@ -442,12 +443,18 @@ function HomeContent() {
                 vehicleType === "motorcycle" && mode === "home" ? "relative lg:absolute" : "absolute",
               )}
             >
-              {/* One card at a time: the vehicle's on the home, the section's own data inside a section. */}
+              {/* One card at a time: the vehicle's on the home, the data of the open section or part otherwise. */}
               <AnimatePresence mode="wait">
                 {showVehicle && currentCar && mode === "home" ? (
                   <CarBanner key="car-banner" car={currentCar} onOpen={() => setVehicleOpen(true)} />
                 ) : showVehicle && currentCar && mode === "section" && section && hasDetailsCard ? (
                   <SectionDetailsCard key={`details-${section}`} car={currentCar} section={section} />
+                ) : showVehicle && currentCar && mode === "component" && selectedComponent ? (
+                  <ComponentSpecsCard
+                    key={`specs-${selectedComponent.id}`}
+                    car={currentCar}
+                    component={selectedComponent}
+                  />
                 ) : null}
               </AnimatePresence>
             </div>
@@ -458,7 +465,7 @@ function HomeContent() {
                     <CarScene
                       section={focus}
                       mobile={!isDesktop}
-                      topCard={hasDetailsCard}
+                      topCard={hasDetailsCard || mode === "component"}
                       chassisColor={currentCar?.chassis_color}
                       bodyType={bodyType}
                       labels={labels}

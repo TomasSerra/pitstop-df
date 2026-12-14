@@ -6,7 +6,7 @@ import { AnimatePresence, motion } from "motion/react";
 import { toast } from "sonner";
 import { ChevronDown, Loader2, Sparkles } from "lucide-react";
 import { AppHeader } from "@/components/app-header";
-import { SectionPicker } from "@/components/garage/component-form-drawer";
+import { SectionPicker } from "@/components/garage/section-picker";
 import { Button } from "@/components/ui/button";
 import { useCar } from "@/lib/hooks/use-car";
 import { useCarMutations } from "@/lib/hooks/use-car-mutations";

@@ -48,6 +48,7 @@ export interface CarComponent {
   /** null only for migrated components the user hasn't assigned yet. */
   section: SectionId | null;
   name: string;
+  /** Brand and model of the part installed in the last change. Read from the history, never stored or edited here. */
   brand: string | null;
   model: string | null;
   /** Key of an icon in lib/part-icons.ts */
@@ -84,7 +85,7 @@ export interface ServiceRecord {
 
 export type NewComponent = Omit<
   CarComponent,
-  "id" | "created_at" | "updated_at" | "legacy_ids"
+  "id" | "brand" | "model" | "created_at" | "updated_at" | "legacy_ids"
 >;
 
 export type NewService = Omit<ServiceRecord, "id" | "created_at" | "legacy_maintenance_id">;

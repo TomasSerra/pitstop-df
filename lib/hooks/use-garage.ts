@@ -32,7 +32,7 @@ import {
   getComponentStatus,
   latestService,
 } from "@/lib/utils/component-status";
-import { currentSection, type ComponentWithStatus } from "@/lib/garage-parts";
+import { currentSection, withInstalledPart, type ComponentWithStatus, type GaragePart } from "@/lib/garage-parts";
 import { vehicleTypeOf } from "@/lib/vehicle-types";
 import { isComponentAvailable } from "@/lib/vehicle-switch";
 
@@ -125,8 +125,12 @@ export function useGarage(car: Car | null, settings?: UserSettings) {
   const vehicleType = vehicleTypeOf(car);
   // Items of another vehicle type stay stored but hidden (see lib/vehicle-switch.ts).
   const components = useMemo(
-    () => (componentsQuery.data ?? []).filter((c) => isComponentAvailable(c, vehicleType)),
-    [componentsQuery.data, vehicleType]
+    () =>
+      withInstalledPart(
+        (componentsQuery.data ?? []).filter((c) => isComponentAvailable(c, vehicleType)),
+        servicesQuery.data ?? []
+      ),
+    [componentsQuery.data, servicesQuery.data, vehicleType]
   );
   const services = useMemo(() => {
     const hidden = new Set(
@@ -157,8 +161,6 @@ function toComponentDoc(c: CarComponent): NewComponent {
   return {
     section: c.section,
     name: c.name,
-    brand: c.brand,
-    model: c.model,
     icon: c.icon,
     catalog_id: c.catalog_id ?? null,
     specs: c.specs,
@@ -297,12 +299,8 @@ export function useGarageMutations(car: Car | null) {
 
         // Use the same date and mileage ordering for the part and its due fields.
         const isLatest = latestService(services)?.id === record.id;
-        const installed = isLatest
-          ? { brand: data.brand ?? component.brand, model: data.model ?? component.model }
-          : {};
         const fields = {
           ...(isLatest || !stored ? deriveServiceFields(component, services) : {}),
-          ...installed,
           updated_at: serverTimestamp(),
         };
 
@@ -379,8 +377,19 @@ export function useGarageMutations(car: Car | null) {
     onSuccess: invalidate,
   });
 
+  /** Saves changes to a part, creating its doc if it was never registered. */
+  const savePart = async (part: GaragePart, updates: Partial<NewComponent>) => {
+    if (part.virtual) {
+      await addComponent.mutateAsync({ data: { ...toComponentDoc(part), ...updates }, id: part.id });
+      return;
+    }
+    // Persist the catalog link (and its canonical name) for matched legacy components.
+    const link = part.catalog_id ? { catalog_id: part.catalog_id, name: part.name } : {};
+    await updateComponent.mutateAsync({ id: part.id, updates: { ...link, ...updates } });
+  };
+
   return {
-    addComponent: (data: NewComponent, id?: string) => addComponent.mutateAsync({ data, id }),
+    savePart,
     updateComponent: (id: string, updates: Partial<NewComponent>) =>
       updateComponent.mutateAsync({ id, updates }),
     deleteComponent: deleteComponent.mutateAsync,

@@ -4,7 +4,7 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 ## Project Overview
 
-PitStop is a vehicle (car or motorcycle) maintenance tracking PWA built with Next.js 16, React 19, TypeScript, and Firebase (Firestore + Auth). The home screen ("Mi auto" / "Mi moto") is an interactive 3D vehicle (react-three-fiber) with a banner summarizing the current car (tap → full-screen sheet with its general data): the user picks a section of the car (Motor, Frenos, …, Documentación), the camera animates to it and opens parts, and a panel lists that section's components with their status. Each component has a sheet with specs, history and "Registrar cambio". The Documentación section lists the car's paperwork (VTV, registro, seguro…) with expiry dates.
+PitStop is a vehicle (car or motorcycle) maintenance tracking PWA built with Next.js 16, React 19, TypeScript, and Firebase (Firestore + Auth). The home screen ("Mi auto" / "Mi moto") is an interactive 3D vehicle (react-three-fiber) with a banner summarizing the current car (tap → full-screen sheet with its general data): the user picks a section of the car (Motor, Frenos, …, Documentación), the camera animates to it and opens parts, and a panel lists that section's components with their status. Each component has a sheet with its status, history and "Registrar cambio", and its own data (specs) in a card over the 3D model. The Documentación section lists the car's paperwork (VTV, registro, seguro…) with expiry dates.
 
 ## Commands
 
@@ -46,6 +46,7 @@ Loaded after the onboarding, never asked by it. `lib/vehicle-details.ts` is the 
 - Each field lives in one place, its `group` (can differ per vehicle type): `general` (plate, chassis number, trim) or a section (engine, gearbox, brake type, paint code…). Data of a specific part (tires, oil, battery) belongs to that part, not here.
 - `VehicleSheet` (`components/garage/vehicle-sheet.tsx`) shows the general data: full screen on mobile, a modal on desktop. It stays open under the short sheets that edit each part (`vehicle-edit-drawers.tsx`: `VehicleBasicsDrawer`, `VehicleLookDrawer`, `KmDrawer`); there is no form with everything together. Opened from the home banner and from Configuración.
 - `SectionDetailsCard` shows a section's data over the 3D stage (never inside the parts panel), only for sections with fields. `CarScene`'s `topCard` lowers the framing on phones so the card doesn't cover the part.
+- `ComponentSpecsCard` is the same card (`StageCard`) for an open part: its `specs`, viewed and edited from there.
 - `VehicleDetailsDrawer` views/edits a list of fields and writes only the ones that changed (`null` = empty).
 - Adding a field: its key in `VehicleDetails` and its entry in `VEHICLE_DETAILS`.
 
@@ -62,6 +63,7 @@ Loaded after the onboarding, never asked by it. `lib/vehicle-details.ts` is the 
   - `use-documents.ts` - Car paperwork (VTV, registro, seguro…) with expiry status, and its mutations
   - `use-wishlist.ts` - Wishlist sections/products
 - **Parts catalog**: `lib/parts-catalog.ts` (fixed parts per section with suggested intervals and name aliases) + `lib/garage-parts.ts` (merges catalog with stored components; never-registered parts are "virtual" with id `cat_<partId>`, and the doc is created with that id on the first change/edit)
+- **Installed part**: a component's `brand`/`model` (red text in the list and in its sheet) always come from its last service, set on read by `withInstalledPart` (`lib/garage-parts.ts`). They are only changed through the history; old component docs may still hold unused values.
 - **Documents**: `lib/documents.ts` (document types with usual validity, expiry status using `critical_days`, sorting)
 - **Domain helpers**: `lib/sections.ts` (7 fixed car sections + keyword mapping; `HOME_SECTION_IDS` adds `documentacion`, a home/3D section that holds documents, not components), `lib/utils/component-status.ts` (next due / status), `lib/utils/format.ts` (es-AR formatting), `lib/part-icons.tsx`
 - **Migration**: `lib/migration/` - one-time move from legacy `maintenances`/`collections` to `components`/`services` (runs in the `(app)` layout when `schema_version < 2`; legacy data is kept)
@@ -77,7 +79,7 @@ users/{userId}
         │   chassis_color, schema_version (2), migration_reviewed,
         │   optional (lib/vehicle-details.ts): plate, vin, trim, engine, displacement_cc, power_hp, fuel,
         │   engine_number, gearbox, final_drive, front_brake, rear_brake, abs, paint_code
-        ├── components/{componentId}   section, name, catalog_id, brand, model, icon, specs[], interval_km/days,
+        ├── components/{componentId}   section, name, catalog_id, icon, specs[], interval_km/days,
         │                              last_service_date/km, next_due_km/date, legacy_ids
         ├── services/{serviceId}       component_id, section, date, km, brand, model, cost, notes
         ├── documents/{documentId}     type (vtv|licencia|seguro|cedula|patente|gnc|otro), name, number,

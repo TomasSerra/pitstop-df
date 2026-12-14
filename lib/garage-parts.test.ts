@@ -2,12 +2,12 @@ import { existsSync } from "node:fs";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 import { documentIconKey, documentTypesOf } from "@/lib/documents";
-import { buildSectionParts, type ComponentWithStatus } from "@/lib/garage-parts";
+import { buildSectionParts, withInstalledPart, type ComponentWithStatus } from "@/lib/garage-parts";
 import { iconKeyForComponent, PART_ICONS } from "@/lib/part-icons";
 import { CATALOGS, matchCatalogPart, partsOfSection } from "@/lib/parts-catalog";
 import { homeSectionsOf, VEHICLE_TYPE_IDS, VEHICLE_TYPES } from "@/lib/vehicle-types";
 import { getComponentStatus } from "@/lib/utils/component-status";
-import type { CarComponent } from "@/lib/types";
+import type { CarComponent, ServiceRecord } from "@/lib/types";
 
 const TODAY = new Date("2026-06-01");
 
@@ -158,5 +158,31 @@ describe("buildSectionParts", () => {
     expect(parts.slice(0, 4).map((p) => p.id)).toEqual(["c", "b", "a", "d"]);
     expect(parts.slice(4).every((p) => p.virtual)).toBe(true);
     expect(parts[4].id).toBe("cat_filtro_aceite"); // catalog order among unregistered parts
+  });
+});
+
+describe("withInstalledPart", () => {
+  const change = (id: string, component_id: string, date: string, brand: string | null, model: string | null): ServiceRecord => ({
+    id, component_id, date, brand, model, section: "motor", km: null, cost: null, notes: null,
+  });
+
+  it("takes the brand and model from each component's last change", () => {
+    const parts = withInstalledPart(
+      [comp({ id: "a", name: "Bujías", brand: "Vieja", model: "X" }), comp({ id: "b", name: "Aceite" })],
+      [
+        change("1", "a", "2025-01-01", "Bosch", "FR7"),
+        change("2", "a", "2026-01-01", "NGK", "IFR7G-9H"),
+        change("3", "b", "2026-02-01", "Shell", null),
+      ]
+    );
+    expect(parts[0]).toMatchObject({ brand: "NGK", model: "IFR7G-9H" });
+    expect(parts[1]).toMatchObject({ brand: "Shell", model: null });
+  });
+
+  it("never mixes in older changes or values stored in the component", () => {
+    const stored = comp({ id: "a", name: "Bujías", brand: "Vieja", model: "X" });
+    const older = change("1", "a", "2025-01-01", "Bosch", "FR7");
+    expect(withInstalledPart([stored], [older, change("2", "a", "2026-01-01", null, null)])[0]).toMatchObject({ brand: null, model: null });
+    expect(withInstalledPart([stored], [])[0]).toMatchObject({ brand: null, model: null });
   });
 });

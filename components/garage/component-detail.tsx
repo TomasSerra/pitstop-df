@@ -30,7 +30,7 @@ import { formatChangeInterval } from "@/lib/utils/change-interval";
 import { formatAgo, formatKm, formatMoney, formatRemaining } from "@/lib/utils/format";
 import { ProgressBar, StatusPill } from "./status";
 import { ServiceFormDrawer } from "./service-form-drawer";
-import { ComponentFormDrawer } from "./component-form-drawer";
+import { ComponentIntervalDrawer } from "./component-interval-drawer";
 
 const fmtDate = (d: string) => format(parseISO(d), "d MMM yyyy", { locale: es });
 
@@ -46,7 +46,7 @@ function Stat({ icon: Icon, label, value, sub }: { icon: typeof Gauge; label: st
   );
 }
 
-/** "Ficha" of a component: status, specs, history and actions. */
+/** "Ficha" of a component: status, history and actions. Its own data goes in `ComponentSpecsCard`. */
 export function ComponentDetail({
   car,
   component,
@@ -61,7 +61,7 @@ export function ComponentDetail({
   const { deleteComponent } = useGarageMutations(car);
   const [serviceOpen, setServiceOpen] = useState(false);
   const [editingService, setEditingService] = useState<ServiceRecord | null>(null);
-  const [editOpen, setEditOpen] = useState(false);
+  const [intervalOpen, setIntervalOpen] = useState(false);
   const [confirmDelete, setConfirmDelete] = useState(false);
 
   const history = useMemo(
@@ -120,8 +120,8 @@ export function ComponentDetail({
                 </Button>
               </DropdownMenuTrigger>
               <DropdownMenuContent align="end">
-                <DropdownMenuItem onClick={() => setEditOpen(true)}>
-                  <Pencil /> {isCatalog ? "Editar datos e intervalo" : "Editar componente"}
+                <DropdownMenuItem onClick={() => setIntervalOpen(true)}>
+                  <Pencil /> Editar intervalo
                 </DropdownMenuItem>
                 {!component.virtual && (
                   <DropdownMenuItem variant="destructive" onClick={() => setConfirmDelete(true)}>
@@ -154,7 +154,7 @@ export function ComponentDetail({
           icon={CalendarClock}
           label="Próximo cambio"
           value={next ? next.replace(/^en /, "En ") : "Sin definir"}
-          sub={nextExact || (interval ? null : "Definí un intervalo")}
+          sub={nextExact || (interval ? `Se cambia ${interval}` : "Definí un intervalo")}
         />
       </div>
       {info.progress !== null && <ProgressBar info={info} className="h-2" />}
@@ -162,27 +162,6 @@ export function ComponentDetail({
       <Button size="lg" className="w-full" onClick={() => setServiceOpen(true)}>
         <Plus /> Registrar cambio
       </Button>
-
-      {/* Specs */}
-      {(component.specs.length > 0 || interval) && (
-        <section className="glass rounded-[24px] p-4">
-          <h3 className="mb-2 font-semibold">Ficha técnica</h3>
-          <dl className="divide-y divide-border/70 text-sm">
-            {interval && (
-              <div className="flex justify-between gap-4 py-2">
-                <dt className="text-muted-foreground">Intervalo</dt>
-                <dd className="text-right font-medium">{interval}</dd>
-              </div>
-            )}
-            {component.specs.map((s, i) => (
-              <div key={i} className="flex justify-between gap-4 py-2">
-                <dt className="text-muted-foreground">{s.key}</dt>
-                <dd className="text-right font-medium">{s.value}</dd>
-              </div>
-            ))}
-          </dl>
-        </section>
-      )}
 
       {/* History */}
       <section>
@@ -233,9 +212,9 @@ export function ComponentDetail({
         component={component}
         service={editingService}
       />
-      <ComponentFormDrawer
-        open={editOpen}
-        onOpenChange={setEditOpen}
+      <ComponentIntervalDrawer
+        open={intervalOpen}
+        onOpenChange={setIntervalOpen}
         car={car}
         component={component}
         hasHistory={history.length > 0}
@@ -248,7 +227,7 @@ export function ComponentDetail({
             </AlertDialogTitle>
             <AlertDialogDescription>
               {isCatalog
-                ? `Se borran su marca, intervalo y ${history.length} registros de historial. La pieza sigue en la lista. No se puede deshacer.`
+                ? `Se borran sus datos, su intervalo y ${history.length} registros de historial. La pieza sigue en la lista. No se puede deshacer.`
                 : `Se borran también sus ${history.length} registros de historial. No se puede deshacer.`}
             </AlertDialogDescription>
           </AlertDialogHeader>

@@ -2,7 +2,7 @@
  * Builds the list of parts shown in a section: every catalog part of the
  * section (loaded or not) plus custom/legacy components that don't map to one.
  */
-import type { CarComponent, UserSettings } from "@/lib/types";
+import type { CarComponent, ServiceRecord, UserSettings } from "@/lib/types";
 import type { SectionId } from "@/lib/sections";
 import type { VehicleTypeId } from "@/lib/vehicle-types";
 import {
@@ -16,6 +16,7 @@ import {
 import {
   compareUrgency,
   getComponentStatus,
+  latestService,
   type ComponentStatusInfo,
 } from "@/lib/utils/component-status";
 
@@ -26,6 +27,23 @@ export interface ComponentWithStatus extends CarComponent {
 export interface GaragePart extends ComponentWithStatus {
   /** True when the part has no Firestore document yet (never registered). */
   virtual: boolean;
+}
+
+/**
+ * Sets each component's brand and model from its last change in the history
+ * (none without changes). Values stored in older component docs are ignored.
+ */
+export function withInstalledPart<T extends CarComponent>(components: T[], services: ServiceRecord[]): T[] {
+  const history = new Map<string, ServiceRecord[]>();
+  for (const s of services) {
+    const own = history.get(s.component_id);
+    if (own) own.push(s);
+    else history.set(s.component_id, [s]);
+  }
+  return components.map((c) => {
+    const last = latestService(history.get(c.id) ?? []);
+    return { ...c, brand: last?.brand ?? null, model: last?.model ?? null };
+  });
 }
 
 /** Placeholder component for a catalog part the user never registered. */
