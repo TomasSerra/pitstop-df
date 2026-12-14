@@ -311,6 +311,7 @@ function AlertSettings() {
 
 const LICENSE_URLS: Record<(typeof CAR_BODY_TYPES)[number]["credit"]["license"], string> = {
   "CC BY 4.0": "https://creativecommons.org/licenses/by/4.0/",
+  "CC BY-NC-SA 4.0": "https://creativecommons.org/licenses/by-nc-sa/4.0/",
   "Sketchfab Standard": "https://sketchfab.com/licenses",
 };
 
@@ -344,7 +345,7 @@ function Credits() {
               <a href={LICENSE_URLS[credit.license]} target="_blank" rel="noreferrer" className="font-semibold text-primary underline-offset-2 hover:underline">
                 {credit.license}
               </a>
-              ), optimizado, recoloreado y con piezas animadas.
+              ). {"adaptation" in credit ? credit.adaptation : "Optimizado, recoloreado y con piezas animadas."}
             </p>
           ))}
           <p>

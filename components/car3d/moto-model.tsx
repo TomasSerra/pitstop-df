@@ -2,13 +2,13 @@
 
 import { useEffect, useLayoutEffect, useMemo, useRef } from "react";
 import { useFrame } from "@react-three/fiber";
-import { useGLTF } from "@react-three/drei";
 import * as THREE from "three";
 import { getChassisColor } from "@/lib/chassis-colors";
 import type { SectionId } from "@/lib/sections";
 import type { VehicleModelProps } from "./car-model";
 import { AxleGlow, prepareMaterials, pulseGlow, restTransforms, useSelectHandlers, type AxleRing } from "./model-shared";
 import { MOTO_WHEELS, rigMoto } from "./rig-moto";
+import { useVehicleGLTF } from "./use-vehicle-gltf";
 import type { MotoModelConfig } from "./vehicle-models";
 import type { VehiclePose } from "./zones";
 
@@ -28,7 +28,7 @@ function sectionFromHit(object: THREE.Object3D): SectionId {
 }
 
 export function MotoModel({ bodyType, config, pose, onSelect, chassisColor, onReady }: VehicleModelProps<MotoModelConfig>) {
-  const { scene } = useGLTF(config.url, false, true);
+  const { scene } = useVehicleGLTF(config.url);
 
   const rig = useMemo(() => {
     const rig = rigMoto(scene, config.rig);

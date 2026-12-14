@@ -76,7 +76,7 @@ export function GarageStageProvider({ children }: { children: ReactNode }) {
               onViewRotatedChange={setViewRotated}
             />
           </div>
-          {visibleSlot && !scene.ready && <CarStageLoading />}
+          {visibleSlot && !scene.ready && <CarStageLoading key={scene.props.bodyType} bodyType={scene.props.bodyType} />}
         </CarStageBoundary>,
         host,
       )}

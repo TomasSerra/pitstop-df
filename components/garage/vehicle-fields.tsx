@@ -126,7 +126,9 @@ export function BodyTypePicker({
                 className="aspect-video w-full object-contain"
               />
               <span className="text-sm font-medium">{type.label}</span>
-              <span className="text-xs text-muted-foreground">{type.description}</span>
+              {type.vehicleType === "motorcycle" && (
+                <span className="text-xs text-muted-foreground">{type.description}</span>
+              )}
             </span>
           </label>
         ))}

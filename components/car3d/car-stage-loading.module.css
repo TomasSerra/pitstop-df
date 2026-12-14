@@ -1,16 +1,88 @@
-.indicator {
-  animation: loading 1.4s ease-in-out infinite alternate;
+.cubeSpace {
+  display: grid;
+  width: 3.25rem;
+  height: 3.25rem;
+  place-items: center;
+  perspective: 8rem;
 }
 
-@keyframes loading {
+.cube {
+  --half-side: 0.875rem;
+
+  position: relative;
+  width: calc(2 * var(--half-side));
+  height: calc(2 * var(--half-side));
+  transform: rotateX(-25deg) rotateY(32deg);
+  transform-style: preserve-3d;
+  animation: spin 2.4s linear infinite;
+}
+
+.cube > span {
+  position: absolute;
+  inset: 0;
+  border-radius: 0.25rem;
+  /* The far faces fill the small gaps where the rounded corners meet. */
+  backface-visibility: visible;
+}
+
+.top {
+  background: currentColor;
+}
+
+.front,
+.back {
+  background: color-mix(in srgb, currentColor 90%, black);
+}
+
+.left,
+.right,
+.bottom {
+  background: color-mix(in srgb, currentColor 72%, black);
+}
+
+.front { transform: translateZ(var(--half-side)); }
+.back { transform: rotateY(180deg) translateZ(var(--half-side)); }
+.left { transform: rotateY(-90deg) translateZ(var(--half-side)); }
+.right { transform: rotateY(90deg) translateZ(var(--half-side)); }
+.top { transform: rotateX(90deg) translateZ(var(--half-side)); }
+.bottom { transform: rotateX(-90deg) translateZ(var(--half-side)); }
+
+@keyframes spin {
   to {
-    transform: translateX(200%);
+    transform: rotateX(-25deg) rotateY(392deg);
   }
 }
 
+.track::before {
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  background: currentColor;
+  transform: translateX(-88%);
+  animation: initial-progress 900ms ease-out both;
+  content: "";
+}
+
+@keyframes initial-progress {
+  from {
+    transform: translateX(-96%);
+  }
+}
+
+.indicator {
+  transition: transform 180ms ease-out;
+}
+
 @media (prefers-reduced-motion: reduce) {
-  .indicator {
+  .cube {
     animation: none;
-    transform: translateX(100%);
+  }
+
+  .track::before {
+    animation: none;
+  }
+
+  .indicator {
+    transition: none;
   }
 }

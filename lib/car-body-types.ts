@@ -11,7 +11,6 @@ export const CAR_BODY_TYPES = [
     id: "audi_a4",
     vehicleType: "car",
     label: "Sedán",
-    description: "Clásico y cómodo",
     credit: {
       title: "Audi A4 (B5)",
       author: "Márcio Meireles",
@@ -23,12 +22,35 @@ export const CAR_BODY_TYPES = [
     id: "porsche_911",
     vehicleType: "car",
     label: "Deportivo",
-    description: "Moderno y bajo",
     credit: {
       title: "2015 - Porsche 911 Carrera S | Mid-Poly",
       author: "chiwei",
       url: "https://sketchfab.com/3d-models/2015-porsche-911-carrera-s-mid-poly-4cef7c1e22ab40fd937507eae9a62cd8",
       license: "CC BY 4.0",
+    },
+  },
+  {
+    id: "volkswagen_amarok_v6_2017",
+    vehicleType: "car",
+    label: "Pickup",
+    credit: {
+      title: "2017 Volkswagen Amarok V6",
+      author: "Ddiaz Design",
+      url: "https://sketchfab.com/3d-models/2017-volkswagen-amarok-v6-3272be01e2f946c4bda1c1b5ed73d3a4",
+      license: "CC BY-NC-SA 4.0",
+      adaptation: "Geometría, animaciones y materiales adaptados para Pitstop.",
+    },
+  },
+  {
+    id: "volkswagen_polo_170_tsi_2024",
+    vehicleType: "car",
+    label: "Hatchback",
+    credit: {
+      title: "2024 Volkswagen Polo 170 TSI",
+      author: "Ddiaz Design",
+      url: "https://sketchfab.com/3d-models/2024-volkswagen-polo-170-tsi-ec0f4dfd1ca84a859725e4002e9cf120",
+      license: "CC BY-NC-SA 4.0",
+      adaptation: "Conversión web de F2W Custom. Capó, animaciones y pintura adaptados para Pitstop.",
     },
   },
   {
@@ -59,8 +81,14 @@ export const CAR_BODY_TYPES = [
   id: string;
   vehicleType: VehicleTypeId;
   label: string;
-  description: string;
-  credit: { title: string; author: string; url: string; license: "CC BY 4.0" | "Sketchfab Standard" };
+  description?: string;
+  credit: {
+    title: string;
+    author: string;
+    url: string;
+    license: "CC BY 4.0" | "CC BY-NC-SA 4.0" | "Sketchfab Standard";
+    adaptation?: string;
+  };
 }>;
 
 export type CarBodyTypeDef = (typeof CAR_BODY_TYPES)[number];
@@ -90,5 +118,6 @@ export function bodyTypesOf(type: VehicleTypeId): CarBodyTypeDef[] {
  */
 export function getCarBodyType(id: string | null | undefined, type: VehicleTypeId = "car"): CarBodyTypeDef {
   const models = bodyTypesOf(type);
-  return models.find((t) => t.id === id) ?? models[0];
+  const modelId = id === "peugeot_208_2021" ? "volkswagen_polo_170_tsi_2024" : id;
+  return models.find((t) => t.id === modelId) ?? models[0];
 }

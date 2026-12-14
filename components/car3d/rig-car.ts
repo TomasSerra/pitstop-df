@@ -14,6 +14,8 @@ export interface PartSpec {
   match: RegExp;
   /** Hinge position on the part's world bounding box (default: center). */
   pivot?: { x?: Edge; y?: Edge; z?: Edge };
+  /** Mechanical hinge in model space when trim extends past the door itself. */
+  hinge?: readonly [number, number, number];
 }
 
 export interface DoorSpec extends PartSpec {
@@ -78,7 +80,7 @@ export function rigCar(scene: THREE.Object3D, spec: RigSpec): CarRig {
       missing.push(name);
       return null;
     }
-    return makePivot(scene, name, nodes, s.pivot);
+    return makePivot(scene, name, nodes, s.pivot, s.hinge);
   };
 
   const bonnet = part("bonnet", spec.bonnet);
@@ -167,6 +169,7 @@ export function makePivot(
   name: string,
   nodes: THREE.Object3D[],
   pivot: PartSpec["pivot"] = {},
+  hinge?: PartSpec["hinge"],
 ) {
   const box = boxOf(nodes);
   const pick = (axis: "x" | "y" | "z") => {
@@ -175,7 +178,11 @@ export function makePivot(
     if (edge === "max") return box.max[axis];
     return (box.min[axis] + box.max[axis]) / 2;
   };
-  const group = addGroup(scene, name, new THREE.Vector3(pick("x"), pick("y"), pick("z")));
+  const group = addGroup(
+    scene,
+    name,
+    hinge ? new THREE.Vector3(...hinge) : new THREE.Vector3(pick("x"), pick("y"), pick("z")),
+  );
   nodes.forEach((n) => group.attach(n));
   return group;
 }

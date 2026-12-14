@@ -12,10 +12,12 @@ import type { VehiclePose } from "./zones";
  */
 export function EngineBay({
   position,
+  batteryOnly = false,
   highlight,
   visible,
 }: {
   position: [number, number, number];
+  batteryOnly?: boolean;
   highlight: VehiclePose["highlight"];
   visible: boolean;
 }) {
@@ -69,35 +71,39 @@ export function EngineBay({
   return (
     // Sits below the closed bonnet line and only shows while the bonnet is open.
     <group ref={group} position={position}>
-      <mesh position={[0, 0.05, 0]} material={mats.block}>
-        <boxGeometry args={[0.5, 0.22, 0.6]} />
-      </mesh>
-      {[-0.16, 0.16].map((x) => (
-        <mesh key={x} position={[x, 0.2, 0]} rotation={[0, 0, x > 0 ? -0.35 : 0.35]} material={mats.red}>
-          <boxGeometry args={[0.13, 0.08, 0.56]} />
-        </mesh>
-      ))}
-      {[-0.18, -0.06, 0.06, 0.18].map((z) => (
-        <mesh key={z} position={[0, 0.27, z]} rotation={[0, 0, Math.PI / 2]} material={mats.chrome}>
-          <cylinderGeometry args={[0.025, 0.025, 0.3, 12]} />
-        </mesh>
-      ))}
-      <mesh position={[0, 0.33, 0.02]} material={mats.dark}>
-        <cylinderGeometry args={[0.13, 0.13, 0.07, 28]} />
-      </mesh>
-      <mesh position={[0, 0.375, 0.02]} material={mats.accent}>
-        <cylinderGeometry args={[0.1, 0.12, 0.02, 28]} />
-      </mesh>
-      {/* Radiator */}
-      <mesh position={[0, 0.05, 0.42]} material={mats.block}>
-        <boxGeometry args={[0.7, 0.3, 0.05]} />
-      </mesh>
-      {/* Coolant reservoir */}
-      <mesh position={[0.34, 0.12, 0.2]} material={mats.coolant}>
-        <boxGeometry args={[0.1, 0.12, 0.14]} />
-      </mesh>
+      {!batteryOnly && (
+        <>
+          <mesh position={[0, 0.05, 0]} material={mats.block}>
+            <boxGeometry args={[0.5, 0.22, 0.6]} />
+          </mesh>
+          {[-0.16, 0.16].map((x) => (
+            <mesh key={x} position={[x, 0.2, 0]} rotation={[0, 0, x > 0 ? -0.35 : 0.35]} material={mats.red}>
+              <boxGeometry args={[0.13, 0.08, 0.56]} />
+            </mesh>
+          ))}
+          {[-0.18, -0.06, 0.06, 0.18].map((z) => (
+            <mesh key={z} position={[0, 0.27, z]} rotation={[0, 0, Math.PI / 2]} material={mats.chrome}>
+              <cylinderGeometry args={[0.025, 0.025, 0.3, 12]} />
+            </mesh>
+          ))}
+          <mesh position={[0, 0.33, 0.02]} material={mats.dark}>
+            <cylinderGeometry args={[0.13, 0.13, 0.07, 28]} />
+          </mesh>
+          <mesh position={[0, 0.375, 0.02]} material={mats.accent}>
+            <cylinderGeometry args={[0.1, 0.12, 0.02, 28]} />
+          </mesh>
+          {/* Radiator */}
+          <mesh position={[0, 0.05, 0.42]} material={mats.block}>
+            <boxGeometry args={[0.7, 0.3, 0.05]} />
+          </mesh>
+          {/* Coolant reservoir */}
+          <mesh position={[0.34, 0.12, 0.2]} material={mats.coolant}>
+            <boxGeometry args={[0.1, 0.12, 0.14]} />
+          </mesh>
+        </>
+      )}
       {/* Battery */}
-      <group position={[-0.38, 0.06, 0.18]}>
+      <group position={batteryOnly ? [0, 0, 0] : [-0.38, 0.06, 0.18]}>
         <mesh material={mats.battery}>
           <boxGeometry args={[0.16, 0.14, 0.24]} />
         </mesh>

@@ -1,7 +1,6 @@
 "use client";
 
 import { Suspense, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
-import { preload } from "react-dom";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { AnimatePresence, motion } from "motion/react";
 import { Focus, Plus, Pointer } from "lucide-react";
@@ -269,10 +268,12 @@ function HomeContent() {
     }
   }, [authLoading, carLoading]);
 
-  if (bodyType && !modelReady) {
-    // Match Three.js FileLoader's fetch so it can reuse the in-flight request.
-    preload(getVehicleModelUrl(bodyType), { as: "fetch", crossOrigin: "anonymous" });
-  }
+  useEffect(() => {
+    if (!bodyType || modelReady) return;
+    void import("@/components/car3d/use-vehicle-gltf")
+      .then(({ preloadVehicleGLTF }) => preloadVehicleGLTF(getVehicleModelUrl(bodyType)))
+      .catch(() => {});
+  }, [bodyType, modelReady]);
 
   const mode = selectedDocumentType
     ? "document"

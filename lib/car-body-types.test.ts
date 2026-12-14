@@ -1,12 +1,14 @@
-import { existsSync } from "node:fs";
+import { existsSync, readFileSync } from "node:fs";
 import path from "node:path";
+import { MeshoptDecoder } from "meshoptimizer";
 import * as THREE from "three";
-import { describe, expect, it } from "vitest";
+import { GLTFLoader } from "three/addons/loaders/GLTFLoader.js";
+import { describe, expect, it, vi } from "vitest";
 import { rigCar } from "@/components/car3d/rig-car";
 import { rigMoto } from "@/components/car3d/rig-moto";
 import { VEHICLE_MODELS } from "@/components/car3d/vehicle-models";
 import { getZone, hasZone, poseFor } from "@/components/car3d/zones";
-import { bodyTypesOf, bodyTypeThumb, CAR_BODY_TYPES, getCarBodyType } from "./car-body-types";
+import { bodyTypesOf, bodyTypeHero, bodyTypeThumb, CAR_BODY_TYPES, getCarBodyType } from "./car-body-types";
 import { CHASSIS_COLORS } from "./chassis-colors";
 import { homeSectionIdsOf, VEHICLE_TYPE_IDS } from "./vehicle-types";
 
@@ -24,15 +26,26 @@ describe("car body types", () => {
     expect(getCarBodyType("yamaha_r1", "car").id).toBe("audi_a4");
   });
 
+  it("resolves a saved Peugeot selection to the Polo hatchback", () => {
+    expect(getCarBodyType("peugeot_208_2021").id).toBe("volkswagen_polo_170_tsi_2024");
+    expect(getCarBodyType("peugeot_208_2021", "motorcycle").id).toBe("honda_twister_300");
+    expect(bodyTypesOf("car").filter((model) => model.label === "Hatchback").map((model) => model.id))
+      .toEqual(["volkswagen_polo_170_tsi_2024"]);
+  });
+
   it.each(VEHICLE_TYPE_IDS)("%s has at least one model", (type) => {
     expect(bodyTypesOf(type).length).toBeGreaterThan(0);
   });
 
-  it.each(CAR_BODY_TYPES.map((t) => t.id))("%s has a model, a thumbnail per color and a credit", (id) => {
+  it.each(CAR_BODY_TYPES.map((t) => t.id))("%s has a model, both renders per color and a credit", (id) => {
     const def = getCarBodyType(id, CAR_BODY_TYPES.find((t) => t.id === id)!.vehicleType);
     expect(VEHICLE_MODELS[id].vehicleType).toBe(def.vehicleType);
     expect(existsSync(publicFile(VEHICLE_MODELS[id].url))).toBe(true);
-    for (const color of CHASSIS_COLORS) expect(existsSync(publicFile(bodyTypeThumb(id, color.id))), color.id).toBe(true);
+    for (const { id: color } of CHASSIS_COLORS) {
+      for (const url of [bodyTypeThumb(id, color), bodyTypeHero(id, color)]) {
+        expect(existsSync(publicFile(url)), url).toBe(true);
+      }
+    }
     expect(def.credit.url).toMatch(/^https:\/\/sketchfab\.com\//);
   });
 
@@ -92,6 +105,77 @@ describe("rigCar", () => {
     // Rigging is done once per (cached) scene.
     expect(rigCar(scene, { doors: [], wheelParts: /x/, brakeParts: /x/ })).toBe(rig);
   });
+
+  it.each(["volkswagen_amarok_v6_2017", "volkswagen_polo_170_tsi_2024"] as const)(
+    "%s maps the packaged meshes to every car animation",
+    async (id) => {
+      const config = VEHICLE_MODELS[id];
+      if (config.vehicleType !== "car") throw new Error("Expected a car model");
+      const encoded = Uint8Array.from(readFileSync(publicFile(config.url)));
+      const loader = new GLTFLoader().setMeshoptDecoder(MeshoptDecoder);
+      // Model geometry and hierarchy are under test. Texture decoding needs browser APIs.
+      vi.stubGlobal("self", globalThis);
+      vi.stubGlobal("createImageBitmap", async () => ({ width: 1, height: 1 }));
+      try {
+        const { scene } = await loader.parseAsync(encoded.buffer, "");
+        const rig = rigCar(scene, config.rig);
+        expect(rig.missing).toEqual([]);
+        expect(rig.bonnet).toBeTruthy();
+        expect(rig.boot).toBeTruthy();
+        expect(rig.doors).toHaveLength(4);
+        const tires: THREE.Material[] = [];
+        for (const corner of ["FL", "FR", "RL", "RR"] as const) {
+          const wheel = rig.wheels[corner];
+          const brakes = scene.getObjectByName(`caliper_${corner}`);
+          expect(wheel).toBeTruthy();
+          expect(brakes?.children.length).toBeGreaterThan(0);
+          expect(brakes?.parent).toBe(wheel?.parent);
+          wheel?.traverse((object) => {
+            if (!(object instanceof THREE.Mesh)) return;
+            const materials = Array.isArray(object.material) ? object.material : [object.material];
+            tires.push(...materials.filter((material) => material.name === "tyre"));
+          });
+        }
+        expect(tires).toHaveLength(4);
+        for (const material of tires) {
+          expect(material).toMatchObject({ transparent: false, depthWrite: true });
+        }
+        if (id === "volkswagen_polo_170_tsi_2024") {
+          const lamp = scene.getObjectByName("Ext_Taillight#Glow_Red_Glow_Red_0");
+          expect(lamp).toBeTruthy();
+          const lampPosition = lamp!.getWorldPosition(new THREE.Vector3());
+          const lining = rig.bonnet!.children.find((child) =>
+            child instanceof THREE.Mesh && child.material.name === "bonnet_lining",
+          );
+          expect(lining).toBeTruthy();
+          for (const door of rig.doors) {
+            const innerPanel = door.object.children.find((child) =>
+              child instanceof THREE.Mesh && child.material instanceof THREE.MeshStandardMaterial
+              && child.material.name === "Leather_R" && child.material.normalMap,
+            );
+            expect(innerPanel).toBeTruthy();
+            door.object.rotation.y = door.side === "L" ? -1.05 : 1.05;
+          }
+          rig.boot!.rotation.x = 1;
+          scene.updateMatrixWorld(true);
+          expect(lamp!.getWorldPosition(new THREE.Vector3()).distanceTo(lampPosition)).toBe(0);
+          for (const x of [1.03, -1.055]) {
+            for (const z of [0.36, -0.8]) {
+              const origin = new THREE.Vector3(x, 0.6, z);
+              const direction = new THREE.Vector3(-Math.sign(x), 0, 0);
+              const [hit] = new THREE.Raycaster(origin, direction).intersectObject(scene);
+              expect(hit?.object.name).toMatch(/^Int_Seats#/);
+            }
+          }
+        }
+        expect(config.engineBay).toBeTruthy();
+        expect(poseFor("carroceria", id)).toMatchObject({ boot: 1, doors: 1 });
+        expect(poseFor("frenos", id)).toMatchObject({ popFront: 1, highlight: "brakes" });
+      } finally {
+        vi.unstubAllGlobals();
+      }
+    },
+  );
 });
 
 describe("rigMoto", () => {

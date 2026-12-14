@@ -2,7 +2,6 @@
 
 import { useEffect, useLayoutEffect, useMemo, useRef } from "react";
 import { useFrame } from "@react-three/fiber";
-import { useGLTF } from "@react-three/drei";
 import * as THREE from "three";
 import type { CarBodyType } from "@/lib/car-body-types";
 import { getChassisColor, type ChassisColor } from "@/lib/chassis-colors";
@@ -10,6 +9,7 @@ import type { SectionId } from "@/lib/sections";
 import { EngineBay } from "./engine-bay";
 import { AxleGlow, prepareMaterials, pulseGlow, restTransforms, useSelectHandlers, type AxleRing } from "./model-shared";
 import { rigCar, WHEELS } from "./rig-car";
+import { useVehicleGLTF } from "./use-vehicle-gltf";
 import type { CarModelConfig } from "./vehicle-models";
 import type { VehiclePose } from "./zones";
 
@@ -35,7 +35,7 @@ export interface VehicleModelProps<Config> {
 }
 
 export function CarModel({ bodyType, config, pose, onSelect, chassisColor, onReady }: VehicleModelProps<CarModelConfig>) {
-  const { scene, animations } = useGLTF(config.url, false, true);
+  const { scene, animations } = useVehicleGLTF(config.url);
 
   const rig = useMemo(() => {
     const rig = rigCar(scene, config.rig);
@@ -60,7 +60,7 @@ export function CarModel({ bodyType, config, pose, onSelect, chassisColor, onRea
   );
 
   const { paintColors, glowMaterials } = useMemo(
-    () => prepareMaterials(scene, { engine: config.engineGlow }),
+    () => prepareMaterials(scene, { engine: config.engineGlow, brakes: config.brakeGlow }),
     [scene, config],
   );
 
@@ -97,7 +97,7 @@ export function CarModel({ bodyType, config, pose, onSelect, chassisColor, onRea
     };
 
     dampRot(rig.bonnet, "x", -0.95 * pose.bonnet);
-    dampRot(rig.boot, "x", 1.0 * pose.boot);
+    dampRot(rig.boot, "x", (config.bootAngle ?? 1) * pose.boot);
     for (const door of rig.doors) dampRot(door.object, "y", (door.side === "L" ? -1.05 : 1.05) * pose.doors);
     dampRot(rig.steer.FL, "y", pose.steer);
     dampRot(rig.steer.FR, "y", pose.steer);
@@ -122,7 +122,7 @@ export function CarModel({ bodyType, config, pose, onSelect, chassisColor, onRea
       o.rotation.x = THREE.MathUtils.damp(o.rotation.x, b.rotation.x + roll, pose.spin ? 50 : k, delta);
     }
 
-    const engineOn = pose.highlight === "engine" || pose.highlight === "battery";
+    const engineOn = pose.highlight === "engine" || (pose.highlight === "battery" && !config.engineBay?.batteryOnly);
     pulseGlow(glowMaterials, { brakes: pose.highlight === "brakes", engine: engineOn, chain: false }, clock.elapsedTime, delta);
   });
 
@@ -159,6 +159,7 @@ export function CarModel({ bodyType, config, pose, onSelect, chassisColor, onRea
         <group {...engineHandlers} name="engine">
           <EngineBay
             position={config.engineBay.position}
+            batteryOnly={config.engineBay.batteryOnly}
             highlight={pose.highlight}
             visible={pose.bonnet > 0}
           />
