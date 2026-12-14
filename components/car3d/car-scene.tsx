@@ -34,6 +34,8 @@ export interface CarSceneProps {
   onViewRotatedChange?: (rotated: boolean) => void;
   onReady: () => void;
   mobile?: boolean;
+  /** A card covers the top of the stage: frame the section below it. */
+  topCard?: boolean;
   chassisColor?: ChassisColor;
   bodyType: CarBodyType;
   className?: string;
@@ -76,6 +78,13 @@ const BLEED_FOV =
 const NARROW_STAGE_PX = 640;
 const NARROW_OVERVIEW_SHIFT = 0.055;
 
+/**
+ * With a card over the top of a phone's stage, the view moves down by this
+ * fraction of the stage height and a bit further away, to fit in what is left.
+ */
+const TOP_CARD_SHIFT = 0.075;
+const TOP_CARD_DISTANCE = 1.08;
+
 const STATUS_DOT: Record<ComponentStatus, string> = {
   ok: "bg-status-ok",
   critical: "bg-status-critical",
@@ -90,7 +99,8 @@ function Rig({
   onViewRotatedChange,
   reducedMotion,
   stageRef,
-}: Pick<CarSceneProps, "section" | "bodyType" | "resetKey" | "onViewRotatedChange"> & {
+  topCard,
+}: Pick<CarSceneProps, "section" | "bodyType" | "resetKey" | "onViewRotatedChange" | "topCard"> & {
   reducedMotion: boolean;
   stageRef: React.RefObject<HTMLDivElement | null>;
 }) {
@@ -101,8 +111,10 @@ function Rig({
   const stageW = size.width / (1 + 2 * BLEED_X);
   const stageH = size.height / (1 + 2 * BLEED_Y);
   const aspect = stageW / Math.max(1, stageH);
-  const distanceScale = Math.round(Math.max(1, 1.15 / aspect) * 20) / 20;
-  const { position, target, focalX } = useMemo(() => {
+  const narrow = stageW < NARROW_STAGE_PX;
+  const makeRoom = narrow && topCard;
+  const distanceScale = (Math.round(Math.max(1, 1.15 / aspect) * 20) / 20) * (makeRoom ? TOP_CARD_DISTANCE : 1);
+  const { position, target, focalX, focalY } = useMemo(() => {
     const zone = section ? getZone(section, bodyType) : overviewFor(bodyType);
     const target = new THREE.Vector3(...zone.target);
     const position = new THREE.Vector3(...zone.camera)
@@ -110,13 +122,11 @@ function Rig({
       .multiplyScalar(distanceScale)
       .add(target);
     // Screen-space shift (focal offset): the car still orbits around its own centre.
-    const focalX =
-      !section && stageW < NARROW_STAGE_PX
-        ? -NARROW_OVERVIEW_SHIFT *
-          2 * position.distanceTo(target) * Math.tan(THREE.MathUtils.degToRad(BASE_FOV / 2)) * aspect
-        : 0;
-    return { position, target, focalX };
-  }, [section, bodyType, distanceScale, aspect, stageW]);
+    const viewHeight = 2 * position.distanceTo(target) * Math.tan(THREE.MathUtils.degToRad(BASE_FOV / 2));
+    const focalX = !section && narrow ? -NARROW_OVERVIEW_SHIFT * viewHeight * aspect : 0;
+    const focalY = makeRoom ? -TOP_CARD_SHIFT * viewHeight : 0;
+    return { position, target, focalX, focalY };
+  }, [section, bodyType, distanceScale, aspect, narrow, makeRoom]);
   const orbitPosition = useMemo(() => new THREE.Vector3(), []);
   const handleControl = useCallback(() => {
     const c = controls.current;
@@ -176,10 +186,10 @@ function Rig({
     const c = controls.current;
     if (!c) return;
     c.setLookAt(position.x, position.y, position.z, target.x, target.y, target.z, !reducedMotion);
-    c.setFocalOffset(focalX, 0, 0, !reducedMotion);
+    c.setFocalOffset(focalX, focalY, 0, !reducedMotion);
     c.normalizeRotations();
     onViewRotatedChange?.(false);
-  }, [position, target, focalX, resetKey, reducedMotion, onViewRotatedChange]);
+  }, [position, target, focalX, focalY, resetKey, reducedMotion, onViewRotatedChange]);
 
   return (
     <CameraControls
@@ -439,6 +449,7 @@ export default function CarScene({
   onViewRotatedChange,
   onReady,
   mobile = false,
+  topCard = false,
   chassisColor,
   bodyType,
   className,
@@ -571,6 +582,7 @@ export default function CarScene({
             onViewRotatedChange={onViewRotatedChange}
             reducedMotion={reducedMotion}
             stageRef={stageRef}
+            topCard={topCard}
           />
           <RedrawOnResize />
         </Canvas>

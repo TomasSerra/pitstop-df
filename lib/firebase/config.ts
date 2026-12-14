@@ -13,8 +13,6 @@ const firebaseConfig = {
 
 // Singleton pattern para evitar múltiples inicializaciones en hot-reload
 let app: FirebaseApp;
-let auth: Auth;
-let db: Firestore;
 
 if (!getApps().length) {
   app = initializeApp(firebaseConfig);
@@ -22,7 +20,7 @@ if (!getApps().length) {
   app = getApps()[0];
 }
 
-auth = getAuth(app);
-db = getFirestore(app);
+const auth: Auth = getAuth(app);
+const db: Firestore = getFirestore(app);
 
 export { app, auth, db };

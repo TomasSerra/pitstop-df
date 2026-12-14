@@ -115,9 +115,12 @@ function DrawerContent({ fullScreen, ...props }: DrawerContentProps) {
 
 function splitDrawerChildren(children: React.ReactNode) {
   const items = React.Children.toArray(children);
-  const isFooter = (child: React.ReactNode) =>
-    React.isValidElement(child) && child.type === DrawerFooter;
-  return { footers: items.filter(isFooter), body: items.filter((child) => !isFooter(child)) };
+  const isA = (child: React.ReactNode, type: unknown) => React.isValidElement(child) && child.type === type;
+  return {
+    bars: items.filter((child) => isA(child, DrawerBar)),
+    footers: items.filter((child) => isA(child, DrawerFooter)),
+    body: items.filter((child) => !isA(child, DrawerBar) && !isA(child, DrawerFooter)),
+  };
 }
 
 function SheetContent({
@@ -126,7 +129,7 @@ function SheetContent({
   fullScreen,
   ...props
 }: DrawerContentProps) {
-  const { footers, body } = splitDrawerChildren(children);
+  const { bars, footers, body } = splitDrawerChildren(children);
   const canSwipe = React.useContext(DrawerSwipeContext);
   const closeRef = React.useRef<HTMLButtonElement>(null);
   const dismiss = React.useCallback(() => closeRef.current?.click(), []);
@@ -140,8 +143,9 @@ function SheetContent({
         className={cn(
           "mobile-sheet glass-strong glass-modal group/drawer-content fixed z-50 flex h-auto flex-col overflow-hidden",
           "data-[vaul-drawer-direction=bottom]:inset-x-0 data-[vaul-drawer-direction=bottom]:bottom-[var(--sheet-bottom-inset,0px)] data-[vaul-drawer-direction=bottom]:max-h-[var(--sheet-max-height)] data-[vaul-drawer-direction=bottom]:rounded-t-[32px] md:mx-auto md:max-w-lg",
+          // Vaul's ::after (a filler below the sheet) has nothing to fill here, and lets the sheet scroll past its end.
           fullScreen &&
-            "mobile-sheet-full h-[var(--sheet-max-height)] data-[vaul-drawer-direction=bottom]:rounded-none md:max-w-none",
+            "mobile-sheet-full after:hidden h-[var(--sheet-max-height)] data-[vaul-drawer-direction=bottom]:rounded-none md:max-w-none",
           className
         )}
         {...props}
@@ -159,6 +163,7 @@ function SheetContent({
             <DrawerPrimitive.Handle preventCycle className="h-1.5! w-12! touch-none! bg-muted-foreground/30!" />
           </div>
         )}
+        {bars}
         <SheetScrollArea onSwipeDismiss={canSwipe ? dismiss : undefined}>{body}</SheetScrollArea>
         {footers}
         {canSwipe && <DrawerPrimitive.Close ref={closeRef} hidden />}
@@ -295,7 +300,7 @@ function ModalContent({
   children,
   ...props
 }: React.ComponentProps<typeof DrawerPrimitive.Content>) {
-  const { footers, body } = splitDrawerChildren(children);
+  const { bars, footers, body } = splitDrawerChildren(children);
 
   return (
     <DialogPrimitive.Portal>
@@ -310,6 +315,7 @@ function ModalContent({
         )}
         {...(props as React.ComponentProps<typeof DialogPrimitive.Content>)}
       >
+        {bars}
         <div onScroll={updateScrollTopFade} className="scroll-top-fade flex min-h-0 flex-1 flex-col overflow-y-auto overflow-x-hidden overscroll-contain pt-2">
           {body}
         </div>
@@ -322,6 +328,20 @@ function ModalContent({
         </DialogPrimitive.Close>
       </DialogPrimitive.Content>
     </DialogPrimitive.Portal>
+  );
+}
+
+/**
+ * Actions pinned above the scrolling content (direct child of DrawerContent).
+ * The desktop modal adds its own close button at the right end.
+ */
+function DrawerBar({ className, ...props }: React.ComponentProps<"div">) {
+  return (
+    <div
+      data-slot="drawer-bar"
+      className={cn("flex shrink-0 items-center gap-2 px-4 pt-3 pb-1 lg:justify-end lg:pt-5 lg:pr-16 lg:pl-6", className)}
+      {...props}
+    />
   );
 }
 
@@ -418,6 +438,7 @@ export {
   DrawerTrigger,
   DrawerClose,
   DrawerContent,
+  DrawerBar,
   DrawerHeader,
   DrawerBody,
   DrawerFooter,

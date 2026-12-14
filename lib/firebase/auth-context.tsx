@@ -6,6 +6,7 @@ import { auth } from "./config";
 import { useRouter, usePathname } from "next/navigation";
 import { Loader2 } from "lucide-react";
 import Image from "next/image";
+import splashLogo from "@/public/logo-splash.png";
 
 interface AuthContextType {
   user: User | null;
@@ -57,22 +58,30 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   );
 }
 
+/**
+ * Continues the iOS launch image (scripts/build-splash.mjs): the logo has the same
+ * size and is exactly centered, so only the spinner seems to appear. Installed on
+ * iOS, dvh leaves out the status bar and would center it higher: lvh is the full screen.
+ */
 function AuthSplash() {
   return (
     <div
-      className="flex min-h-dvh flex-col items-center justify-center gap-6 p-8"
+      className="relative flex min-h-dvh items-center justify-center [@media(display-mode:standalone)]:min-h-lvh"
       role="status"
       aria-live="polite"
     >
       <Image
-        src="/logo.png"
+        src={splashLogo}
         alt="PitStop"
-        width={235}
-        height={168}
+        width={146}
+        height={104}
         priority
-        className="h-14 w-auto drop-shadow-[0_4px_10px_rgba(220,38,38,0.18)]"
+        className="h-auto w-[146px] mix-blend-multiply"
       />
-      <Loader2 className="size-7 animate-spin text-primary" aria-hidden />
+      <Loader2
+        className="absolute top-[calc(50%+84px)] size-7 animate-spin text-primary"
+        aria-hidden
+      />
       <span className="sr-only">Cargando…</span>
     </div>
   );

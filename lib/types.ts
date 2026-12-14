@@ -1,12 +1,16 @@
 import type { SectionId } from "@/lib/sections";
 import type { CarBodyType } from "@/lib/car-body-types";
 import type { ChassisColor } from "@/lib/chassis-colors";
+import type { VehicleDetails } from "@/lib/vehicle-details";
 import type { VehicleTypeId } from "@/lib/vehicle-types";
 
 export type { SectionId };
 
-/** A vehicle of the user (car, motorcycle…). Named `Car` for historical reasons. */
-export interface Car {
+/**
+ * A vehicle of the user (car, motorcycle…). Named `Car` for historical reasons.
+ * Its optional data (plate, chassis number, engine…) is described in lib/vehicle-details.ts.
+ */
+export interface Car extends Partial<VehicleDetails> {
   id: string;
   /** Kind of vehicle. Missing = "car" (saved before vehicle types existed). */
   vehicle_type?: VehicleTypeId;

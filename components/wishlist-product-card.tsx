@@ -121,6 +121,7 @@ export function WishlistProductCard({
           ) : (
             <div className="flex items-center gap-2 min-w-0">
               {faviconUrl && (
+                // eslint-disable-next-line @next/next/no-img-element -- tiny favicon from any site
                 <img
                   src={faviconUrl}
                   alt=""
@@ -241,6 +242,7 @@ export function WishlistProductCard({
                   onClick={(e) => e.stopPropagation()}
                 >
                   {faviconUrl && (
+                    // eslint-disable-next-line @next/next/no-img-element -- tiny favicon from any site
                     <img
                       src={faviconUrl}
                       alt=""

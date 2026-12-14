@@ -5,8 +5,8 @@ const moneyFormatter = new Intl.NumberFormat("es-AR", {
   maximumFractionDigits: 0,
 });
 
-export function formatNumber(n: number): string {
-  return kmFormatter.format(n);
+export function formatNumber(n: number, decimals = 0): string {
+  return decimals ? n.toLocaleString("es-AR", { maximumFractionDigits: decimals }) : kmFormatter.format(n);
 }
 
 export function formatKm(km: number): string {

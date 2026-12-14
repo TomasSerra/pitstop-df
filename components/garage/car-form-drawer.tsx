@@ -47,6 +47,7 @@ import {
   vehicleTypeOf,
   type VehicleTypeId,
 } from "@/lib/vehicle-types";
+import { detailDef, detailPlaceholder } from "@/lib/vehicle-details";
 import { itemsHiddenBySwitch, type HiddenItems } from "@/lib/vehicle-switch";
 
 /**
@@ -57,12 +58,12 @@ export function CarFormDrawer({
   open,
   onOpenChange,
   car,
-  onDone,
+  onDeleted,
 }: {
   open: boolean;
   onOpenChange: (open: boolean) => void;
   car: Car;
-  onDone?: () => void;
+  onDeleted?: () => void;
 }) {
   const { updateCar, isSaving } = useCarMutations();
   // Registered items of the vehicle, to warn about the ones a type change hides.
@@ -72,6 +73,7 @@ export function CarFormDrawer({
   const [name, setName] = useState("");
   const [brand, setBrand] = useState("");
   const [model, setModel] = useState("");
+  const [trim, setTrim] = useState("");
   const [year, setYear] = useState("");
   const [km, setKm] = useState("");
   const [chassisColor, setChassisColor] = useState<ChassisColor>(CHASSIS_COLORS[0].id);
@@ -88,6 +90,7 @@ export function CarFormDrawer({
     setName(car.name ?? "");
     setBrand(car.brand ?? "");
     setModel(car.model ?? "");
+    setTrim(car.trim ?? "");
     setYear(car.year ? String(car.year) : "");
     setKm(String(car.current_km ?? 0));
     setChassisColor(getChassisColor(car.chassis_color).id);
@@ -107,7 +110,6 @@ export function CarFormDrawer({
       toast.success(input.vehicle_type === "motorcycle" ? "Moto actualizada" : "Auto actualizado");
       setPendingSwitch(null);
       onOpenChange(false);
-      onDone?.();
     } catch (err) {
       setPendingSwitch(null);
       setError(err instanceof Error ? err.message : "No se pudo guardar.");
@@ -131,6 +133,7 @@ export function CarFormDrawer({
       name: name.trim() || defaultVehicleName(brand, model, vehicleType),
       brand: brand.trim(),
       model: model.trim(),
+      trim: trim.trim() || null,
       year: toInt(year)!,
       current_km: k,
       chassis_color: chassisColor,
@@ -208,6 +211,17 @@ export function CarFormDrawer({
                   />
                 </div>
               </div>
+              <div className="grid gap-2">
+                <Label htmlFor="car-trim">
+                  Versión <span className="font-normal text-muted-foreground">(opcional)</span>
+                </Label>
+                <Input
+                  id="car-trim"
+                  placeholder={detailPlaceholder(detailDef("trim"), vehicleType)}
+                  value={trim}
+                  onChange={(e) => setTrim(e.target.value)}
+                />
+              </div>
               <div className="grid grid-cols-2 gap-3">
                 <div className="grid gap-2">
                   <Label htmlFor="car-year">Año</Label>
@@ -254,7 +268,7 @@ export function CarFormDrawer({
         car={car}
         onDeleted={() => {
           onOpenChange(false);
-          onDone?.();
+          onDeleted?.();
         }}
       />
     </>

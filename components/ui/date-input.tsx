@@ -3,7 +3,7 @@ import { Calendar } from "lucide-react";
 import { Input } from "@/components/ui/input";
 import { cn } from "@/lib/utils";
 
-interface DateInputProps extends Omit<React.ComponentProps<"input">, "type"> {}
+type DateInputProps = Omit<React.ComponentProps<"input">, "type">;
 
 function DateInput({ className, ...props }: DateInputProps) {
   return (

@@ -5,17 +5,18 @@ import { preload } from "react-dom";
 import dynamic from "next/dynamic";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { AnimatePresence, motion } from "motion/react";
-import { Focus, Plus, Pointer, RotateCcw } from "lucide-react";
+import { Focus, Plus, Pointer } from "lucide-react";
 import { AppHeader } from "@/components/app-header";
 import { CarBanner } from "@/components/garage/car-banner";
 import { VehicleStepperDialog } from "@/components/garage/vehicle-stepper";
-import { CarDetailDrawer } from "@/components/garage/car-detail-drawer";
 import { DocumentsPanel } from "@/components/garage/documents-panel";
 import { GarageSheet } from "@/components/garage/garage-sheet";
 import { Button } from "@/components/ui/button";
 import { ComponentCard } from "@/components/garage/component-card";
 import { ComponentDetail } from "@/components/garage/component-detail";
+import { SectionDetailsCard } from "@/components/garage/section-details-card";
 import { ServiceFormDrawer } from "@/components/garage/service-form-drawer";
+import { VehicleSheet } from "@/components/garage/vehicle-sheet";
 import {
   EmptyPanel,
   NextServiceCard,
@@ -42,6 +43,7 @@ import {
   sectionConfig,
   vehicleTypeOf,
 } from "@/lib/vehicle-types";
+import { detailsOf } from "@/lib/vehicle-details";
 import { worstStatus } from "@/lib/utils/component-status";
 import { formatAgo, formatExpiry } from "@/lib/utils/format";
 import { cn } from "@/lib/utils";
@@ -112,12 +114,13 @@ function HomeContent() {
       ? selectedComponent.section
       : null;
   const section: SectionId | null = focus && focus !== DOCUMENTS_SECTION_ID ? focus : null;
+  const hasDetailsCard = !!section && detailsOf(section, vehicleType).length > 0;
 
   const [resetKey, setResetKey] = useState(0);
   const [viewRotated, setViewRotated] = useState(false);
   const [addCarOpen, setAddCarOpen] = useState(false);
   const [serviceOpen, setServiceOpen] = useState(false);
-  const [carDetailOpen, setCarDetailOpen] = useState(false);
+  const [vehicleOpen, setVehicleOpen] = useState(false);
   const pushedInApp = useRef(0);
   const stageRef = useRef<HTMLDivElement>(null);
   const stageScrollOffset = useRef(0);
@@ -439,10 +442,13 @@ function HomeContent() {
                 vehicleType === "motorcycle" && mode === "home" ? "relative lg:absolute" : "absolute",
               )}
             >
-              <AnimatePresence>
-                {showVehicle && mode === "home" && currentCar && (
-                  <CarBanner key="car-banner" car={currentCar} onOpen={() => setCarDetailOpen(true)} />
-                )}
+              {/* One card at a time: the vehicle's on the home, the section's own data inside a section. */}
+              <AnimatePresence mode="wait">
+                {showVehicle && currentCar && mode === "home" ? (
+                  <CarBanner key="car-banner" car={currentCar} onOpen={() => setVehicleOpen(true)} />
+                ) : showVehicle && currentCar && mode === "section" && section && hasDetailsCard ? (
+                  <SectionDetailsCard key={`details-${section}`} car={currentCar} section={section} />
+                ) : null}
               </AnimatePresence>
             </div>
             <div className="relative h-[var(--garage-stage-height)]">
@@ -452,6 +458,7 @@ function HomeContent() {
                     <CarScene
                       section={focus}
                       mobile={!isDesktop}
+                      topCard={hasDetailsCard}
                       chassisColor={currentCar?.chassis_color}
                       bodyType={bodyType}
                       labels={labels}
@@ -465,7 +472,7 @@ function HomeContent() {
                 {(vehicleLoading || (bodyType && !modelReady)) && <CarStageLoading />}
                 <div inert={!modelReady} className={cn("pointer-events-none absolute inset-x-0 bottom-2 z-20 flex justify-center", !modelReady && "invisible")}>
                   <AnimatePresence mode="wait">
-                    {modelReady && (mode === "home" && !viewRotated ? (
+                    {modelReady && mode === "home" && (!viewRotated ? (
                       <motion.div key="hint" {...panelMotion} className="glass-strong flex items-center gap-2 rounded-full px-4 py-2 text-sm font-medium">
                         <Pointer aria-hidden="true" className="size-4 text-primary" /> Tocá una parte {ofTheVehicle(vehicleType)}
                       </motion.div>
@@ -474,17 +481,10 @@ function HomeContent() {
                         key="reset"
                         {...panelMotion}
                         type="button"
-                        onClick={() => {
-                          setResetKey((k) => k + 1);
-                          if (mode === "section" || mode === "documents") goBack();
-                        }}
+                        onClick={() => setResetKey((k) => k + 1)}
                         className="glass-strong pointer-events-auto flex items-center gap-2 rounded-full px-4 py-2 text-sm font-semibold text-primary"
                       >
-                        {mode === "home" ? (
-                          <><Focus aria-hidden="true" className="size-4" /> Volver a encuadrar</>
-                        ) : (
-                          <><RotateCcw aria-hidden="true" className="size-4" /> 360°</>
-                        )}
+                        <Focus aria-hidden="true" className="size-4" /> Volver a encuadrar
                       </motion.button>
                     ))}
                   </AnimatePresence>
@@ -522,7 +522,7 @@ function HomeContent() {
       </div>
 
       <VehicleStepperDialog open={addCarOpen} onOpenChange={setAddCarOpen} />
-      {currentCar && <CarDetailDrawer open={carDetailOpen} onOpenChange={setCarDetailOpen} car={currentCar} />}
+      {currentCar && <VehicleSheet open={vehicleOpen} onOpenChange={setVehicleOpen} car={currentCar} />}
       {currentCar && (
         <ServiceFormDrawer
           open={serviceOpen}

@@ -75,6 +75,11 @@ export function bodyTypeThumb(bodyType: CarBodyType, color: ChassisColor): strin
   return `/models/thumbs/${bodyType}/${color}.webp`;
 }
 
+/** Large render of a model in a chassis color, for the vehicle sheet (960×540, transparent). */
+export function bodyTypeHero(bodyType: CarBodyType, color: ChassisColor): string {
+  return `/models/heroes/${bodyType}/${color}.webp`;
+}
+
 export function bodyTypesOf(type: VehicleTypeId): CarBodyTypeDef[] {
   return CAR_BODY_TYPES.filter((t) => t.vehicleType === type);
 }

@@ -5,6 +5,7 @@ import { Toaster } from 'sonner'
 import { TouchInteractions } from '@/components/touch-interactions'
 import { QueryProvider } from './providers'
 import { AuthProvider } from '@/lib/firebase/auth-context'
+import { startupImages } from '@/lib/splash-screens'
 import './globals.css'
 
 const _geist = Geist({ subsets: ["latin"] });
@@ -28,7 +29,11 @@ export const metadata: Metadata = {
     capable: true,
     statusBarStyle: 'black-translucent',
     title: 'PitStop',
+    startupImage: startupImages,
   },
+  // Next only emits the unprefixed `mobile-web-app-capable`; iOS needs this one to
+  // show the launch images.
+  other: { 'apple-mobile-web-app-capable': 'yes' },
   icons: {
     icon: [
       { url: '/icon-32x32.png', sizes: '32x32', type: 'image/png' },

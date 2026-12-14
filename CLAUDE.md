@@ -4,7 +4,7 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 ## Project Overview
 
-PitStop is a vehicle (car or motorcycle) maintenance tracking PWA built with Next.js 16, React 19, TypeScript, and Firebase (Firestore + Auth). The home screen ("Mi auto" / "Mi moto") is an interactive 3D vehicle (react-three-fiber) with a banner summarizing the current car (tap → edit all its data): the user picks a section of the car (Motor, Frenos, …, Documentación), the camera animates to it and opens parts, and a panel lists that section's components with their status. Each component has a sheet with specs, history and "Registrar cambio". The Documentación section lists the car's paperwork (VTV, registro, seguro…) with expiry dates.
+PitStop is a vehicle (car or motorcycle) maintenance tracking PWA built with Next.js 16, React 19, TypeScript, and Firebase (Firestore + Auth). The home screen ("Mi auto" / "Mi moto") is an interactive 3D vehicle (react-three-fiber) with a banner summarizing the current car (tap → full-screen sheet with its general data): the user picks a section of the car (Motor, Frenos, …, Documentación), the camera animates to it and opens parts, and a panel lists that section's components with their status. Each component has a sheet with specs, history and "Registrar cambio". The Documentación section lists the car's paperwork (VTV, registro, seguro…) with expiry dates.
 
 ## Commands
 
@@ -15,6 +15,7 @@ pnpm lint         # Run ESLint
 pnpm start        # Start production server
 pnpm test         # Run unit tests (vitest)
 pnpm models:build # Rebuild public/models/*.glb from assets-src/{cars,motos}/ (Sketchfab glTF downloads, gitignored)
+pnpm splash:build # Rebuild public/splash/*.png (iOS launch images) from lib/splash-screens.json
 ```
 
 ## Architecture
@@ -25,7 +26,7 @@ pnpm models:build # Rebuild public/models/*.glb from assets-src/{cars,motos}/ (S
 - **State Management**: TanStack React Query for server state caching
 - **UI**: shadcn/ui (new-york style) with Tailwind CSS v4
 - **Forms**: controlled forms inside vaul Drawers (form `id` + footer button `form=`)
-- **3D**: three + @react-three/fiber + @react-three/drei (`components/car3d/`). The user picks the vehicle's model (`Car.body_type`, `lib/car-body-types.ts`, filtered by vehicle type; missing or of another type = the type's first): cars `audi-a4.glb`, `porsche-911.glb` (CC BY 4.0); motorcycles `honda-twister-300.glb`, `yamaha-r1.glb` (Sketchfab Standard), all in `public/models/` (meshopt + webp, credited in Configuración), thumbnails per chassis color in `public/models/thumbs/<bodyType>/<color>.webp` (`bodyTypeThumb`)
+- **3D**: three + @react-three/fiber + @react-three/drei (`components/car3d/`). The user picks the vehicle's model (`Car.body_type`, `lib/car-body-types.ts`, filtered by vehicle type; missing or of another type = the type's first): cars `audi-a4.glb`, `porsche-911.glb` (CC BY 4.0); motorcycles `honda-twister-300.glb`, `yamaha-r1.glb` (Sketchfab Standard), all in `public/models/` (meshopt + webp, credited in Configuración), thumbnails per chassis color in `public/models/thumbs/<bodyType>/<color>.webp` (`bodyTypeThumb`) and 960×540 renders for the vehicle sheet in `public/models/heroes/<bodyType>/<color>.webp` (`bodyTypeHero`)
 - **Motion**: `motion/react` for UI transitions; visual tokens (`.glass`, `.tile-3d`, `.btn-red`, `.badge-3d`) in `app/globals.css`
 
 ### Vehicle types
@@ -38,6 +39,14 @@ pnpm models:build # Rebuild public/models/*.glb from assets-src/{cars,motos}/ (S
 - New vehicles are added with `VehicleStepperDialog` (`components/garage/vehicle-stepper.tsx`): 4 steps (type → brand/model/year → km, optional → 3D model, color and name, optional). Full screen on mobile (`DrawerContent fullScreen`), a modal on desktop. `CarFormDrawer` only edits.
 - The same stepper is the first-time onboarding: `OnboardingGate` in `app/(app)/layout.tsx` opens it (mode `onboarding`, skippable) for a user with no vehicles and no `onboarding_completed`; skipping or finishing sets it.
 - Shared fields live in `components/garage/vehicle-fields.tsx`; validation in `lib/car-input.ts`.
+
+### Optional vehicle data
+Loaded after the onboarding, never asked by it. `lib/vehicle-details.ts` is the registry of every field (label, group, control, options, unit, copyable, shared by default); forms, section cards and "Compartir ficha" are built from it.
+- Each field lives in one place, its `group` (can differ per vehicle type): `general` (plate, chassis number, trim) or a section (engine, gearbox, brake type, paint code…). Data of a specific part (tires, oil, battery) belongs to that part, not here.
+- `VehicleSheet` (`components/garage/vehicle-sheet.tsx`) shows the general data: full screen on mobile, a modal on desktop. It stays open under the short sheets that edit it.
+- `SectionDetailsCard` shows a section's data over the 3D stage (never inside the parts panel), only for sections with fields. `CarScene`'s `topCard` lowers the framing on phones so the card doesn't cover the part.
+- `VehicleDetailsDrawer` views/edits a list of fields and writes only the ones that changed (`null` = empty).
+- Adding a field: its key in `VehicleDetails` and its entry in `VEHICLE_DETAILS`.
 
 ### Data Layer
 - **Firebase config**: `lib/firebase/config.ts` - Singleton Firebase app initialization
@@ -64,7 +73,9 @@ users/{userId}
   ├── settings: { critical_km, critical_days }
   └── cars/{carId}
         ├── name, brand, model, year, current_km, vehicle_type (car|motorcycle), body_type,
-        │   chassis_color, schema_version (2), migration_reviewed
+        │   chassis_color, schema_version (2), migration_reviewed,
+        │   optional (lib/vehicle-details.ts): plate, vin, trim, engine, displacement_cc, power_hp, fuel,
+        │   engine_number, gearbox, final_drive, front_brake, rear_brake, abs, paint_code
         ├── components/{componentId}   section, name, catalog_id, brand, model, icon, specs[], interval_km/days,
         │                              last_service_date/km, next_due_km/date, legacy_ids
         ├── services/{serviceId}       component_id, section, date, km, brand, model, cost, notes
@@ -100,6 +111,8 @@ npx shadcn@latest add <component-name>
 ```
 Components go to `components/ui/`. Uses Lucide icons.
 
+`DrawerBar` and `DrawerFooter` (`components/ui/drawer.tsx`) are pinned above/below the scrolling content only as direct children of `DrawerContent`.
+
 ### Icons (thiings.co)
 Every section and every item inside a section (catalog parts in `lib/parts-catalog.ts`, document types in `lib/documents.ts`) shows a 3D illustration from [thiings.co](https://www.thiings.co) (free tier, credited in Configuración). **Whenever a new section or a new item within a section is added, look up the matching icon on thiings.co** instead of reusing a loosely related one:
 1. Search: `GET https://www.thiings.co/api/trpc/object.searchItems?batch=1&input=<urlencoded {"0":{"json":{"query":"<english term>"}}}>` → each result has `id`, `name`, `fileId`.
@@ -113,6 +126,12 @@ Every section and every item inside a section (catalog parts in `lib/parts-catal
 - `components/car3d/vehicle-models.ts` holds one config per model, discriminated by `vehicleType`: node regexes for the rig, engine bay/battery position, camera/anchor overrides per section on top of the type's zones (`getZone(section, bodyType)` in `zones.ts`). The Porsche has no opening bonnet: `pose.bonnet` scrubs its spoiler animation clip instead.
 - Rigs build the pivots at load time: `rig-car.ts` (`bonnet`, `boot`, `door_*`, `steer_F*`, `wheel_*`, `caliper_*`) and `rig-moto.ts` (`steer` on the raked steering axis, `wheel_F/R`, `caliper_F/R`, `seat`, `panel_L/R`, plus static `engine`/`chain`/`rear_suspension` groups). `car-model.tsx` / `moto-model.tsx` animate them from the section's `VehiclePose`; `vehicle-model.tsx` picks one by type. Shared materials, glow and tap handling live in `model-shared.tsx`.
 - Adding a model: drop its glTF in `assets-src/{cars,motos}/<dir>/`, add it to `MODELS` in the build script, `CAR_BODY_TYPES` (with its credit and vehicle type) and `VEHICLE_MODELS`, run `pnpm models:build --inspect` to set its node regexes, and capture its 480×270 thumbnails, one per chassis color: the dev-only page `/dev/thumbs?model=<id>&color=<color>` renders it and `window.captureThumb(zoom, cx, cy)` returns the PNG data URL (save it as webp).
+- Its 960×540 heroes come from the same page with `&stage=1920` and `captureThumb(zoom, cx, cy, 960)`; leave a margin around the vehicle. Used so far: audi `(1.6, 0.459, 0.496)`, porsche `(1.6, 0.461, 0.491)`, honda `(1.05, 0.462, 0.478)`, yamaha `(1.1, 0.458, 0.4955)`.
+
+### PWA launch screen
+- iOS: one `apple-touch-startup-image` per screen size, listed in `lib/splash-screens.json` and generated by `scripts/build-splash.mjs`. A new iPhone/iPad size needs an entry there + `pnpm splash:build`.
+- `AuthSplash` (`lib/firebase/auth-context.tsx`) continues that image: keep its logo size and the page background (`globals.css`) in sync with the script.
+- Android builds its own from `manifest.json` (icon + `background_color`, white like the icon).
 
 ### Query invalidation
 Use query key factory from `lib/query-keys.ts`:

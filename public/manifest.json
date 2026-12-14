@@ -4,7 +4,7 @@
   "description": "Registra y gestiona el mantenimiento de tu auto",
   "start_url": "/",
   "display": "standalone",
-  "background_color": "#fdf6f6",
+  "background_color": "#ffffff",
   "theme_color": "#fdf6f6",
   "orientation": "portrait-primary",
   "lang": "es",
