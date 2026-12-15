@@ -66,7 +66,7 @@ export default function ConfiguracionPage() {
 
   return (
     <div className="pb-safe-nav">
-      <AppHeader title="Configuración" subtitle="Vehículos, alertas y cuenta" />
+      <AppHeader title="Configuración" subtitle="Vehículos, alertas y cuenta" showVehicleSwitcher />
 
       <div className="mx-auto w-full max-w-3xl space-y-6 px-4 lg:px-8">
         {!isLoading && !currentCar && (

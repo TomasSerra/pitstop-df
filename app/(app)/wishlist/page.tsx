@@ -11,6 +11,7 @@ export default function WishlistPage() {
   return (
     <div className="pb-safe-nav">
       <AppHeader
+        showVehicleSwitcher
         title="Wishlist"
         subtitle={currentCar ? `Para ${vehicleName(currentCar)}` : undefined}
       />

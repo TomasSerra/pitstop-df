@@ -17,6 +17,7 @@ import {
 } from "@/components/ui/drawer";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { Skeleton } from "@/components/ui/skeleton";
 import { Textarea } from "@/components/ui/textarea";
 import type { Car, CarComponent, ServiceRecord } from "@/lib/types";
 import { useGarageMutations, useGarageSection, type GaragePart } from "@/lib/hooks/use-garage";
@@ -52,17 +53,19 @@ function PartSelect({
   value,
   onChange,
   disabled,
+  loading,
 }: {
   parts: GaragePart[];
   vehicleType: VehicleTypeId;
   value: string | null;
   onChange: (id: string) => void;
   disabled?: boolean;
+  loading: boolean;
 }) {
   return (
-    <Select value={value ?? ""} onValueChange={onChange} disabled={disabled}>
-      <SelectTrigger id="svc-part" aria-label="Pieza">
-        <SelectValue placeholder="Elegí la pieza" />
+    <Select value={value ?? ""} onValueChange={onChange} disabled={loading || disabled}>
+      <SelectTrigger id="svc-part" aria-label="Pieza" aria-busy={loading} className={loading ? "disabled:opacity-100" : undefined}>
+        {loading ? <Skeleton className="h-4 w-36 max-w-full" /> : <SelectValue placeholder="Elegí la pieza" />}
       </SelectTrigger>
       <SelectContent>
         {parts.map((p) => (
@@ -88,6 +91,7 @@ export function ServiceFormDrawer({
   component: fixedComponent,
   parts = [],
   pickSection = false,
+  partsLoading = false,
   partsHistoryLoading = false,
   partsHistoryError = false,
   onRetryPartsHistory,
@@ -100,6 +104,7 @@ export function ServiceFormDrawer({
   component?: CarComponent | null;
   parts?: GaragePart[];
   pickSection?: boolean;
+  partsLoading?: boolean;
   partsHistoryLoading?: boolean;
   partsHistoryError?: boolean;
   onRetryPartsHistory?: () => void;
@@ -116,7 +121,9 @@ export function ServiceFormDrawer({
     useGarageSection(car, settings, selectedSection, null);
   const awaitingHistory = pickSection ? historyLoading : partsHistoryLoading;
   const failedHistory = pickSection ? !!historyError : partsHistoryError;
-  const needsHistory = !fixedComponent && (awaitingHistory || failedHistory);
+  const loadingParts = !fixedComponent && (pickSection ? isLoading || legacyLoading : partsLoading);
+  const loadingSelection = loadingParts || (!fixedComponent && awaitingHistory);
+  const partSelectionBlocked = loadingSelection || (!fixedComponent && failedHistory);
   const pickable = useMemo(
     () => pickSection
       ? selectedSection ? buildSectionParts(selectedSection, components, vehicleType, settings).filter((part) =>
@@ -168,7 +175,7 @@ export function ServiceFormDrawer({
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (needsHistory) return;
+    if (partSelectionBlocked) return;
     if (!component)
       return setError(pickSection && !pickedSection ? "Elegí la sección y la pieza." : "Elegí qué pieza cambiaste.");
     if (!form.date) return setError("Elegí la fecha del cambio.");
@@ -263,7 +270,8 @@ export function ServiceFormDrawer({
                   parts={pickable}
                   vehicleType={vehicleType}
                   value={pickedId}
-                  disabled={needsHistory || (pickSection && (!pickedSection || isLoading || !!partsError))}
+                  loading={loadingSelection}
+                  disabled={partSelectionBlocked || (pickSection && (!pickedSection || !!partsError))}
                   onChange={(id) => {
                     setPickedId(id);
                     setError(null);
@@ -271,7 +279,7 @@ export function ServiceFormDrawer({
                     setForm((f) => ({ ...f, brand: part?.brand ?? "", model: part?.model ?? "" }));
                   }}
                 />
-                {(isLoading || awaitingHistory) && <p role="status" className="text-sm text-muted-foreground">Cargando piezas…</p>}
+                {loadingSelection && <p role="status" className="sr-only">Cargando piezas…</p>}
                 {failedHistory && (
                   <div role="alert" className="text-sm text-destructive">
                     No se pudo cargar el historial de las piezas.
@@ -340,7 +348,7 @@ export function ServiceFormDrawer({
               </Button>
             )}
             <DrawerCancel />
-            <Button type="submit" form="service-form" size="lg" className="flex-1 lg:flex-none" disabled={isSaving || needsHistory}>
+            <Button type="submit" form="service-form" size="lg" className="flex-1 lg:flex-none" disabled={isSaving || partSelectionBlocked}>
               {isSaving ? "Guardando…" : service ? "Guardar" : "Registrar cambio"}
             </Button>
           </DrawerFooter>

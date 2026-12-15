@@ -1,5 +1,6 @@
 import { ChevronRight } from "lucide-react";
 import { StatusPill } from "@/components/garage/status";
+import { Skeleton } from "@/components/ui/skeleton";
 import { documentIconKey, documentTypesOf, type DocumentWithStatus } from "@/lib/documents";
 import { PartIcon } from "@/lib/part-icons";
 import { HOME_SECTIONS } from "@/lib/sections";
@@ -10,10 +11,12 @@ export function DocumentsPanel({
   vehicleType,
   documents,
   onSelect,
+  loading = false,
 }: {
   vehicleType: VehicleTypeId;
   documents: DocumentWithStatus[];
   onSelect: (type: DocumentTypeId) => void;
+  loading?: boolean;
 }) {
   const section = HOME_SECTIONS.documentacion;
   return (
@@ -26,7 +29,8 @@ export function DocumentsPanel({
         </div>
       </div>
 
-      <ul className="grid gap-2 sm:grid-cols-2 lg:grid-cols-1">
+      {loading && <p role="status" className="sr-only">Cargando documentación…</p>}
+      <ul aria-busy={loading} className="grid gap-2 sm:grid-cols-2 lg:grid-cols-1">
         {documentTypesOf(vehicleType).map((type) => {
           const document = documents.find((d) => d.type === type.id);
           return (
@@ -39,9 +43,13 @@ export function DocumentsPanel({
                 <PartIcon iconKey={documentIconKey(type.id, vehicleType)} size="md" />
                 <div className="min-w-0 flex-1">
                   <p className="font-semibold leading-tight">{type.label}</p>
-                  <p className="text-sm text-muted-foreground">{document ? type.hint : "Sin cargar"}</p>
+                  {loading ? (
+                    <span className="flex h-5 items-center"><Skeleton className="h-3 w-24 max-w-full" /></span>
+                  ) : (
+                    <p className="text-sm text-muted-foreground">{document ? type.hint : "Sin cargar"}</p>
+                  )}
                 </div>
-                {document && document.statusInfo.status !== "unknown" && (
+                {loading ? <Skeleton className="h-5 w-14 shrink-0 rounded-full" /> : document && document.statusInfo.status !== "unknown" && (
                   <StatusPill status={document.statusInfo.status} />
                 )}
                 <ChevronRight aria-hidden="true" className="size-4 shrink-0 text-muted-foreground" />

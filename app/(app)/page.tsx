@@ -1,20 +1,22 @@
 "use client";
 
-import { Suspense, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
+import { Suspense, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { AnimatePresence, motion } from "motion/react";
 import { Focus, Plus, Pointer } from "lucide-react";
 import { AppHeader } from "@/components/app-header";
 import { CarBanner } from "@/components/garage/car-banner";
 import { VehicleStepperDialog } from "@/components/garage/vehicle-stepper";
-import { DocumentDetail } from "@/components/garage/document-detail";
+import { DocumentDetail, DocumentDetailSkeleton } from "@/components/garage/document-detail";
 import { DocumentsPanel } from "@/components/garage/documents-panel";
 import { GarageSheet } from "@/components/garage/garage-sheet";
 import { Button } from "@/components/ui/button";
-import { ComponentCard } from "@/components/garage/component-card";
-import { ComponentDetail } from "@/components/garage/component-detail";
+import { Skeleton } from "@/components/ui/skeleton";
+import { ComponentCard, ComponentCardSkeleton } from "@/components/garage/component-card";
+import { ComponentDetail, ComponentDetailSkeleton } from "@/components/garage/component-detail";
 import { ComponentSpecsCard } from "@/components/garage/component-specs-card";
 import { SectionDetailsCard } from "@/components/garage/section-details-card";
+import { StageCardSkeleton } from "@/components/garage/stage-card";
 import { ServiceFormDrawer } from "@/components/garage/service-form-drawer";
 import { VehicleSheet } from "@/components/garage/vehicle-sheet";
 import {
@@ -41,6 +43,7 @@ import { DOCUMENTS_SECTION_ID, HOME_SECTIONS, type HomeSectionId, type SectionId
 import type { DocumentTypeId } from "@/lib/types";
 import {
   VEHICLE_TYPES,
+  VEHICLE_TYPE_IDS,
   hasSection,
   isHomeSectionIdFor,
   ofTheVehicle,
@@ -76,21 +79,34 @@ function isUrgent(c: { statusInfo: ComponentStatusInfo }) {
   return c.statusInfo.kmRemaining !== null || c.statusInfo.daysRemaining !== null;
 }
 
+function SectionPartGroup({ title, pending, children }: { title: string; pending?: boolean; children: ReactNode }) {
+  return (
+    <div className="space-y-2">
+      <h3 className="px-1 text-sm font-semibold text-muted-foreground">{title}</h3>
+      <div className={cn("grid sm:grid-cols-2 lg:grid-cols-1", pending ? "gap-2" : "gap-3")}>
+        {children}
+      </div>
+    </div>
+  );
+}
+
 function HomeContent() {
   const router = useRouter();
   const pathname = usePathname();
   const params = useSearchParams();
   const { loading: authLoading } = useAuth();
   const { currentCar, isLoading: carLoading, error: carError } = useCar();
+  const vehicleLoading = authLoading || carLoading;
   const { settings } = useUserSettings();
   const componentSummary = useGarageSummary(currentCar, settings);
   const documentSummary = useDocumentsSummary(currentCar, settings);
-  const vehicleType = vehicleTypeOf(currentCar);
-  const sectionIds = VEHICLE_TYPES[vehicleType].sections;
-
   const sParam = params.get("s");
   const cParam = params.get("c");
   const dParam = params.get("d");
+  const vehicleType = !currentCar && vehicleLoading
+    ? VEHICLE_TYPE_IDS.find((type) => isHomeSectionIdFor(type, sParam)) ?? vehicleTypeOf(null)
+    : vehicleTypeOf(currentCar);
+  const sectionIds = VEHICLE_TYPES[vehicleType].sections;
   const requestedFocus = isHomeSectionIdFor(vehicleType, sParam) ? sParam : null;
   const showDocuments = requestedFocus === DOCUMENTS_SECTION_ID;
   const requestedComponent = showDocuments ? null : cParam;
@@ -243,12 +259,23 @@ function HomeContent() {
   const sectionInfo = section ? sectionConfig(section, vehicleType) : null;
   const registeredParts = sectionParts.filter((p) => !p.virtual);
   const pendingParts = sectionParts.filter((p) => p.virtual);
+  const sectionListLoading = vehicleLoading || sectionLoading || historyLoading || legacyLoading;
+  const componentLoading = vehicleLoading || sectionLoading || (!selectedComponent && legacyLoading);
+  const componentHistoryLoading = !!selectedComponent && !selectedComponent.virtual && (historyLoading || legacyLoading);
+  const documentsPending = vehicleLoading || documentsLoading;
+  const sectionSummary = section ? summaries[section] : undefined;
+  const registeredPreviews = (componentSummary ?? registeredParts).filter((part) => part.section === section);
+  const registeredPlaceholders = registeredPreviews.length;
+  const componentPreview = requestedComponent ? componentSummary?.find(({ id }) => id === requestedComponent) : undefined;
+  const pendingPlaceholders = section
+    ? Math.max(0, (sectionSummary?.total ?? countSectionParts(section, components, vehicleType)) - registeredPlaceholders)
+    : 0;
+  const hasRegisteredParts = (sectionListLoading ? registeredPlaceholders : registeredParts.length) > 0;
 
-  const vehicleLoading = authLoading || carLoading;
   const showVehicle = !vehicleLoading && (!carError || !!currentCar);
   const bodyType = showVehicle ? getCarBodyType(currentCar?.body_type, vehicleType).id : null;
   const chassisColor = currentCar?.chassis_color;
-  const topCard = hasDetailsCard || !!selectedComponent;
+  const topCard = hasDetailsCard || !!selectedComponent || (!!requestedComponent && componentLoading);
   const scene = useMemo(() => bodyType ? {
     bodyType,
     section: focus,
@@ -312,13 +339,13 @@ function HomeContent() {
   const sheetBody = "px-4 pt-1 pb-[calc(env(safe-area-inset-bottom)+1.25rem)] sm:px-5";
 
   const panelContent = (
-    vehicleLoading ? (
+    vehicleLoading && mode === "home" ? (
       <div className="grid grid-cols-3 gap-3">
         {Array.from({ length: 6 }).map((_, i) => (
           <div key={i} className="tile-3d h-28 animate-pulse rounded-[22px]" />
         ))}
       </div>
-    ) : !currentCar ? (
+    ) : !vehicleLoading && !currentCar ? (
       <EmptyPanel className="pointer-events-auto space-y-3 text-base">
         <p className="text-lg font-semibold text-foreground">Sumá tu primer vehículo</p>
         <p>Registrá tu auto o tu moto para empezar a seguir sus mantenimientos.</p>
@@ -336,15 +363,21 @@ function HomeContent() {
         {mode === "component" ? (
           <motion.div key={`c-${requestedComponent}`} {...panelAnimation} className={panelClass}>
             <div className={sheet ? "px-5 pt-1 pb-[calc(env(safe-area-inset-bottom)+1.25rem)]" : "p-5"}>
-              {sectionLoading || historyLoading || (!selectedComponent && legacyLoading) ? (
-                <EmptyPanel><span role="status">Cargando pieza…</span></EmptyPanel>
-              ) : sectionError || historyError || (!selectedComponent && legacyError) ? (
+              {componentLoading ? (
+                <ComponentDetailSkeleton
+                  hasProgress={componentPreview?.statusInfo.progress != null}
+                  hasLastChange={!!componentPreview?.last_service_date}
+                />
+              ) : sectionError || (!selectedComponent && legacyError) ? (
                 <EmptyPanel>No se pudo cargar el detalle de la pieza.</EmptyPanel>
-              ) : selectedComponent ? (
+              ) : selectedComponent && currentCar ? (
                 <ComponentDetail
                   car={currentCar}
                   component={selectedComponent}
                   services={services}
+                  historyLoading={componentHistoryLoading}
+                  historyError={!selectedComponent.virtual && !!historyError}
+                  onRetryHistory={() => void retryHistory()}
                   onDeleted={goBack}
                 />
               ) : <EmptyPanel>No encontramos esta pieza.</EmptyPanel>}
@@ -353,21 +386,28 @@ function HomeContent() {
         ) : mode === "documents" || mode === "document" ? (
           <motion.div key={selectedDocumentType ? `d-${selectedDocumentType.id}` : "documents"} {...panelAnimation} className={panelClass}>
             <div className={sheet ? sheetBody : "p-4 sm:p-5"}>
-              {documentsLoading ? (
-                <EmptyPanel><span role="status">Cargando documentación…</span></EmptyPanel>
-              ) : documentsError && documents.length === 0 ? (
+              {!documentsPending && documentsError && documents.length === 0 ? (
                 <EmptyPanel>No se pudo cargar la documentación.</EmptyPanel>
               ) : selectedDocumentType ? (
-                <DocumentDetail
-                  key={currentCar.id}
-                  car={currentCar}
-                  type={selectedDocumentType}
-                  documents={documents.filter((d) => d.type === selectedDocumentType.id)}
-                />
+                documentsPending || !currentCar ? (
+                  <DocumentDetailSkeleton
+                    type={selectedDocumentType}
+                    vehicleType={vehicleType}
+                    knownEmpty={documentSummary?.every((doc) => doc.type !== selectedDocumentType.id) ?? false}
+                  />
+                ) : (
+                  <DocumentDetail
+                    key={currentCar.id}
+                    car={currentCar}
+                    type={selectedDocumentType}
+                    documents={documents.filter((d) => d.type === selectedDocumentType.id)}
+                  />
+                )
               ) : (
                 <DocumentsPanel
                   vehicleType={vehicleType}
                   documents={documents}
+                  loading={documentsPending}
                   onSelect={(d) => go({ s: DOCUMENTS_SECTION_ID, d })}
                 />
               )}
@@ -383,7 +423,7 @@ function HomeContent() {
                   <p className="text-sm text-muted-foreground">{sectionInfo.description}</p>
                 </div>
               </div>
-              <Button size="lg" className="w-full" disabled={sectionLoading || !!sectionError} onClick={() => setServiceOpen(true)}>
+              <Button size="lg" className="w-full" disabled={vehicleLoading || sectionLoading || !!sectionError} onClick={() => setServiceOpen(true)}>
                 <Plus /> Registrar cambio
               </Button>
               {legacyError && (
@@ -392,33 +432,28 @@ function HomeContent() {
                   <Button type="button" variant="ghost" onClick={() => void retryLegacy()}>Reintentar</Button>
                 </EmptyPanel>
               )}
-              {sectionLoading ? (
-                <EmptyPanel><span role="status">Cargando piezas…</span></EmptyPanel>
-              ) : sectionError ? (
+              {sectionError ? (
                 <EmptyPanel>No se pudieron cargar las piezas de esta sección.</EmptyPanel>
               ) : (
                 <>
-                  {registeredParts.length > 0 && (
-                    <div className="space-y-2">
-                      <h3 className="px-1 text-sm font-semibold text-muted-foreground">Tus piezas</h3>
-                      <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-1">
-                        {registeredParts.map((c) => (
+                  {sectionListLoading && <span role="status" className="sr-only">Cargando piezas…</span>}
+                  {hasRegisteredParts && (
+                    <SectionPartGroup title="Tus piezas">
+                      {sectionListLoading
+                        ? registeredPreviews.map((part) => <ComponentCardSkeleton key={`loading-${part.id}`} status={part.statusInfo} />)
+                        : registeredParts.map((c) => (
                           <ComponentCard key={c.id} component={c} onClick={() => go({ s: section, c: c.id })} />
                         ))}
-                      </div>
-                    </div>
+                    </SectionPartGroup>
                   )}
-                  {pendingParts.length > 0 && (
-                    <div className="space-y-2">
-                      <h3 className="px-1 text-sm font-semibold text-muted-foreground">
-                        {registeredParts.length ? "Sin registrar" : `Piezas de ${sectionInfo.label.toLowerCase()}`}
-                      </h3>
-                      <div className="grid gap-2 sm:grid-cols-2 lg:grid-cols-1">
-                        {pendingParts.map((c) => (
+                  {(sectionListLoading ? pendingPlaceholders : pendingParts.length) > 0 && (
+                    <SectionPartGroup title={hasRegisteredParts ? "Sin registrar" : `Piezas de ${sectionInfo.label.toLowerCase()}`} pending>
+                      {sectionListLoading
+                        ? Array.from({ length: pendingPlaceholders }, (_, index) => <ComponentCardSkeleton key={index} virtual />)
+                        : pendingParts.map((c) => (
                           <ComponentCard key={c.id} component={c} onClick={() => go({ s: section, c: c.id })} />
                         ))}
-                      </div>
-                    </div>
+                    </SectionPartGroup>
                   )}
                 </>
               )}
@@ -454,7 +489,12 @@ function HomeContent() {
     mode === "component" ? (
       <AppHeader
         onBack={goBack}
-        title={selectedComponent?.name ?? sectionInfo?.label ?? "Pieza"}
+        title={componentLoading ? (
+          <span className="flex h-[1lh] items-center">
+            <span className="sr-only">Pieza</span>
+            <Skeleton className="h-4 w-32 max-w-full" />
+          </span>
+        ) : selectedComponent?.name ?? "Pieza"}
         subtitle={sectionInfo ? sectionInfo.label : "Sin sección"}
       />
     ) : mode === "section" && section && sectionInfo ? (
@@ -474,7 +514,7 @@ function HomeContent() {
         subtitle={documentsSubtitle}
       />
     ) : (
-      <AppHeader />
+      <AppHeader showVehicleSwitcher={!params.has("s") && !params.has("c") && !params.has("d")} />
     );
 
   return (
@@ -506,6 +546,8 @@ function HomeContent() {
                     car={currentCar}
                     component={selectedComponent}
                   />
+                ) : (mode === "component" && componentLoading) || (mode === "section" && hasDetailsCard && vehicleLoading) ? (
+                  <StageCardSkeleton key="loading-stage-card" />
                 ) : null}
               </AnimatePresence>
             </div>
@@ -553,7 +595,7 @@ function HomeContent() {
           {sheet && (
             <GarageSheet
               key="garage-sheet"
-              viewKey={`${mode}:${focus ?? ""}:${cParam ?? dParam ?? ""}`}
+              viewKey={`${mode}:${cParam ?? dParam ?? sParam ?? ""}`}
               stageRef={stageRef}
             >
               {panelContent}
@@ -570,6 +612,7 @@ function HomeContent() {
           onOpenChange={setServiceOpen}
           car={currentCar}
           parts={sectionParts}
+          partsLoading={sectionLoading || legacyLoading}
           partsHistoryLoading={historyLoading}
           partsHistoryError={!!historyError}
           onRetryPartsHistory={() => void retryHistory()}

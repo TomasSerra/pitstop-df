@@ -7,7 +7,34 @@ import { useVehicleType } from "@/lib/hooks/use-car";
 import { sectionConfig } from "@/lib/vehicle-types";
 import { formatDuration, formatKm, formatRemaining } from "@/lib/utils/format";
 import { cn } from "@/lib/utils";
+import type { ComponentStatusInfo } from "@/lib/utils/component-status";
 import { ProgressBar, StatusDot, formatSince } from "./status";
+import { Skeleton } from "@/components/ui/skeleton";
+
+const CARD_LAYOUT = "tile-3d flex w-full items-center gap-3 rounded-[22px] p-3 text-left";
+
+export function ComponentCardSkeleton({ virtual = false, status }: {
+  virtual?: boolean;
+  status?: ComponentStatusInfo;
+}) {
+  const next = status && formatRemaining(status.kmRemaining, status.daysRemaining);
+  return (
+    <div aria-hidden="true" className={cn(CARD_LAYOUT, virtual && "py-2.5")}>
+      <Skeleton className={cn("shrink-0", virtual ? "size-10 rounded-[14px]" : "size-14 rounded-[18px]")} />
+      <div className="min-w-0 flex-1 space-y-0.5">
+        <div className="flex h-6 items-center"><Skeleton className="h-3.5 w-32 max-w-full" /></div>
+        <div className="flex h-5 items-center"><Skeleton className="h-3 w-44 max-w-full" /></div>
+        {next && (
+          <div className="space-y-1 pt-1">
+            {status.progress !== null && <Skeleton className="h-1.5 w-full rounded-full" />}
+            <div className="flex h-4 items-center"><Skeleton className="h-2.5 w-28 max-w-full" /></div>
+          </div>
+        )}
+      </div>
+      <Skeleton className="mx-1.5 h-3 w-2 shrink-0" />
+    </div>
+  );
+}
 
 export function ComponentCard({
   component,
@@ -39,7 +66,8 @@ export function ComponentCard({
       type="button"
       onClick={onClick}
       className={cn(
-        "tile-3d group flex w-full items-center gap-3 rounded-[22px] p-3 text-left motion-safe:active:scale-[0.98] lg:motion-safe:hover:-translate-y-0.5",
+        CARD_LAYOUT,
+        "group motion-safe:active:scale-[0.98] lg:motion-safe:hover:-translate-y-0.5",
         component.virtual && "py-2.5"
       )}
     >

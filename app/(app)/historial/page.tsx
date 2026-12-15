@@ -81,6 +81,7 @@ export default function HistorialPage() {
   return (
     <div className="pb-safe-nav">
       <AppHeader
+        showVehicleSwitcher
         title="Historial"
         subtitle={
           currentCar

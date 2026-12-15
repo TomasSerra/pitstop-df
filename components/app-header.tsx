@@ -124,11 +124,13 @@ export function AppHeader({
   subtitle,
   leading,
   onBack,
+  showVehicleSwitcher = false,
 }: {
   title?: ReactNode;
   subtitle?: ReactNode;
   leading?: ReactNode;
   onBack?: () => void;
+  showVehicleSwitcher?: boolean;
 }) {
   // Fixed (not sticky): sticky follows the rubber-band overscroll at the top/bottom
   // edges, fixed stays pinned to the viewport. The spacer reserves its height plus the fade, so content starts clear of it.
@@ -167,7 +169,7 @@ export function AppHeader({
         </div>
         <HeaderNav className="hidden lg:block" />
         <div className="contents lg:flex lg:min-w-0 lg:items-center lg:justify-end lg:gap-5">
-          <CarSwitcher />
+          {showVehicleSwitcher && <CarSwitcher />}
           <div className="hidden shrink-0 lg:block">
             <RegisterServiceButton variant="desktop" />
           </div>

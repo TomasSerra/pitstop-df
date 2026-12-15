@@ -14,7 +14,7 @@
   height: calc(2 * var(--half-side));
   transform: rotateX(-25deg) rotateY(32deg);
   transform-style: preserve-3d;
-  animation: spin 2.4s linear infinite;
+  animation: cube-spin 2.4s linear infinite;
 }
 
 .cube > span {
@@ -47,7 +47,11 @@
 .top { transform: rotateX(90deg) translateZ(var(--half-side)); }
 .bottom { transform: rotateX(-90deg) translateZ(var(--half-side)); }
 
-@keyframes spin {
+@keyframes cube-spin {
+  from {
+    transform: rotateX(-25deg) rotateY(32deg);
+  }
+
   to {
     transform: rotateX(-25deg) rotateY(392deg);
   }
@@ -75,7 +79,7 @@
 
 @media (prefers-reduced-motion: reduce) {
   .cube {
-    animation: none;
+    animation-duration: 4s;
   }
 
   .track::before {
